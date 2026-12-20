@@ -61,10 +61,10 @@ function LivePreview({ quiz, index }) {
       </div>
       <p className="pv-label">Приклад: запитання {Math.min(index, quiz.questions.length - 1) + 1}</p>
       {view === 'screen' ? (
-        <div className="pv" style={themeVars(quiz.theme, quiz.style)}><QuestionView quiz={quiz} q={q} num={Math.min(index, quiz.questions.length - 1) + 1} /></div>
+        <div className="pv" data-theme={quiz.theme} style={themeVars(quiz.theme, quiz.style)}><QuestionView quiz={quiz} q={q} num={Math.min(index, quiz.questions.length - 1) + 1} /></div>
       ) : (
         <div className="ph-frame">
-          <div className="ph" style={themeVars(quiz.theme, quiz.style)}>
+          <div className="ph" data-theme={quiz.theme} style={themeVars(quiz.theme, quiz.style)}>
             <div className="ph-top"><span>Питання {Math.min(index, quiz.questions.length - 1) + 1} з {quiz.questions.length}</span><span>{quiz.answerSeconds} с</span></div>
             <div className="ph-bar"><i /></div>
             <div className="ph-grid" data-n={shown.length}>
@@ -88,7 +88,7 @@ function QuizPreview({ quiz }) {
       <div className="filters pv-tabs">
         {[['countdown', 'Відлік'], ['question', 'Питання'], ['podium', 'Переможці']].map(([id, name]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>{name}</button>)}
       </div>
-      <div className="pv" style={themeVars(quiz.theme, quiz.style)}>
+      <div className="pv" data-theme={quiz.theme} style={themeVars(quiz.theme, quiz.style)}>
         {view === 'countdown' && (
           <div className="pv-center"><p className="pv-cap">{quiz.caption || quiz.title || 'Назва вашого свята'}</p><div className="pv-num">{cd || 3}</div><p className="pv-sub">Питання 1 з {quiz.questions.length}</p>{cd === 0 && <p className="pv-sub">(відлік вимкнено)</p>}</div>
         )}

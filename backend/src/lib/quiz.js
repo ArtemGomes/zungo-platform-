@@ -1,7 +1,7 @@
 // Вікторини для гри «Вікторина вечора»: перевірка даних, які надсилає ведучий.
 const { z } = require("zod");
 
-const THEMES = ["club", "party", "class"];
+const THEMES = ["club", "party", "class", "newyear"];
 const ANSWER_SECONDS = [10, 15, 20, 30, 45, 60];
 const MAX_QUESTIONS = 20;
 const MAX_QUIZZES_PER_USER = 30;

@@ -239,8 +239,8 @@ const send = host.send;
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
-const defAccent = { club: '#ff4fd8', party: '#c8902e', class: '#f4e285' };
-const defBg = { club: '#0b0716', party: '#7a5a1c', class: '#1f3a2e' };
+const defAccent = { club: '#ff4fd8', party: '#c8902e', class: '#f4e285', newyear: '#ffd166' };
+const defBg = { club: '#0b0716', party: '#7a5a1c', class: '#1f3a2e', newyear: '#0a1b3a' };
 const plural = n => (n % 10 === 1 && n % 100 !== 11 ? 'запитання' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'запитання' : 'запитань');
 let tab = 'mine', mine = [], pub = [], searchTimer = 0, isAdmin = false;
 
