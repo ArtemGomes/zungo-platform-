@@ -90,7 +90,7 @@ function attachLoudRaces(server, { jwtSecret, frontendUrl, canHost }) {
       let allowed = false;
       try { allowed = await canHost(ws.userId); } catch { /* вважаємо, що не можна */ }
       if (!allowed) {
-        return send(ws, { t: "err", code: "forbidden", msg: "Запуск гри недоступний для цього акаунта. Підтвердіть пошту або зверніться до підтримки." });
+        return send(ws, { t: "err", code: "forbidden", msg: "Для запуску гри потрібен активний доступ і підтверджена пошта. Напишіть у підтримку: support@funhost.app." });
       }
       let r = m.room && rooms.get(String(m.room));
       if (!(r && r.key === m.key)) {

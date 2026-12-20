@@ -3,6 +3,7 @@ import './App.css'
 import { api } from './api'
 import { AccountPage, ResetPasswordPage, VerifyEmailPage } from './Account'
 import { LegalPage } from './Legal'
+import { AdminPage } from './Admin'
 
 const allGames = 'Усі ігри'
 
@@ -54,7 +55,7 @@ function readLocal(key, fallback) {
   }
 }
 
-function Cabinet({ name, email, onNameChange, games, favorites, onSelect, onToggleFavorite }) {
+function Cabinet({ name, email, access, onNameChange, games, favorites, onSelect, onToggleFavorite }) {
   const [draft, setDraft] = useState(name)
   const [editing, setEditing] = useState(false)
   const [section, setSection] = useState('games')
@@ -136,11 +137,23 @@ function Cabinet({ name, email, onNameChange, games, favorites, onSelect, onTogg
       {section === 'subscriptions' && <section className="cabinet-section" aria-labelledby="subscriptions-title">
         <span className="eyebrow">Доступ</span>
         <h2 id="subscriptions-title">Підписки</h2>
-        <div className="empty-panel">
-          <strong>Активних підписок поки немає</strong>
-          <p>Перегляньте доступні формати підписки.</p>
-          <a className="small-button panel-link" href="#pricing">Переглянути тарифи →</a>
-        </div>
+        {access?.active ? (
+          <div className="empty-panel">
+            <strong>Доступ до запуску ігор активний</strong>
+            <p>Діє до {new Date(access.until).toLocaleString('uk-UA', { dateStyle: 'long', timeStyle: 'short' })}.</p>
+          </div>
+        ) : access?.pendingDayPasses ? (
+          <div className="empty-panel">
+            <strong>У вас є доступ «День»: {access.pendingDayPasses}</strong>
+            <p>Відлік 24 годин почнеться, коли ви вперше запустите гру.</p>
+          </div>
+        ) : (
+          <div className="empty-panel">
+            <strong>Активного доступу поки немає</strong>
+            <p>Щоб запускати ігри, напишіть нам на <a href="mailto:support@funhost.app">support@funhost.app</a>.</p>
+            <a className="small-button panel-link" href="#pricing">Переглянути тарифи →</a>
+          </div>
+        )}
       </section>}
       {section === 'purchases' && <section className="cabinet-section" aria-labelledby="purchases-title">
         <span className="eyebrow">Оплата</span>
@@ -225,6 +238,7 @@ function App() {
   const inAccount = hashPath === 'account'
   const inVerify = hashPath === 'verify-email'
   const inReset = hashPath === 'reset-password'
+  const inAdmin = hashPath === 'admin'
   const inInfo = hashPath === 'support' || hashPath === 'terms' || hashPath === 'privacy'
 
   useEffect(() => {
@@ -290,6 +304,7 @@ function App() {
             <a href="#how-it-works">Як це працює</a>
             <a href="#pricing" aria-current={inPricing ? 'page' : undefined}>Ціни</a>
             {user ? <>
+              {user.isAdmin && <a href="#admin" aria-current={inAdmin ? 'page' : undefined}>Адмін</a>}
               <a className="cabinet-link" href="#cabinet" aria-current={inCabinet ? 'page' : undefined}>Кабінет</a>
               <button className="nav-button" type="button" onClick={logout}>Вийти</button>
             </> : <a href="#account" aria-current={inAccount ? 'page' : undefined}>Увійти</a>}
@@ -298,9 +313,11 @@ function App() {
       </header>
       {inCabinet ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
-          : user ? <Cabinet name={user.name || 'Гравець'} email={user.email} onNameChange={saveName} games={games} favorites={favorites} onSelect={setSelected} onToggleFavorite={toggleFavorite} />
+          : user ? <Cabinet name={user.name || 'Гравець'} email={user.email} access={user.access} onNameChange={saveName} games={games} favorites={favorites} onSelect={setSelected} onToggleFavorite={toggleFavorite} />
             : <AccountPage notice="Увійдіть, щоб відкрити особистий кабінет." onAuth={handleAuth} />
-      ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} /> : inPricing ? <Pricing /> : inInfo ? (
+      ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} /> : inPricing ? <Pricing /> : inAdmin ? (
+        user?.isAdmin ? <AdminPage /> : <main className="cabinet"><p className="page-intro">Ця сторінка доступна лише адміністраторам.</p></main>
+      ) : inInfo ? (
         <LegalPage key={hashPath} kind={hashPath} />
       ) : inAccount ? (
         user ? <main className="cabinet"><p className="page-intro">Ви вже увійшли як {user.email}. <a className="text-button" href="#cabinet">Перейти до кабінету →</a></p></main>
