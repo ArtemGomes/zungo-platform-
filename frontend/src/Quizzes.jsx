@@ -8,6 +8,9 @@ const letters = ['А', 'Б', 'В', 'Г']
 const blankQuestion = () => ({ text: '', options: ['', '', '', ''], correct: 0, allCorrect: false, imageId: null })
 const blankQuiz = () => ({ id: null, title: '', caption: '', theme: 'club', style: {}, answerSeconds: 20, isPublic: false, questions: [blankQuestion()] })
 
+// Сторінка дозволяє картинки лише зі свого сервера та data:, тому для показу до збереження беремо data-адресу, а не blob:.
+const toDataUrl = (blob) => new Promise((resolve) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob) })
+
 // Стискає картинку в браузері: до 1280 пікселів, JPEG до ~280 КБ.
 async function compress(file) {
   const bitmap = await createImageBitmap(file)
@@ -23,12 +26,62 @@ async function compress(file) {
   return null
 }
 
-// Живий приклад: так гості побачать екран гри з обраним оформленням.
+const imageSrc = (q) => (q?.pending ? q.pending.url : q?.imageId ? `${apiBase}/api/quizzes/images/${q.imageId}` : '')
+const shownOptions = (q) => {
+  const opts = (q?.options || []).map((o, i) => o.trim() || `Варіант ${letters[i]}`)
+  return opts.length >= 2 ? opts : ['Так', 'Ні']
+}
+
+// Екран запитання таким, яким його побачать гості на великому екрані.
+function QuestionView({ quiz, q, num }) {
+  const shown = shownOptions(q)
+  const src = imageSrc(q)
+  return (
+    <div className={`pv-q ${src ? 'has-img' : ''}`}>
+      <div className="pv-top"><span>Питання {num} з {quiz.questions.length}</span><span>{quiz.answerSeconds} с</span></div>
+      <div className="pv-bar"><i /></div>
+      {src && <img className="pv-img" src={src} alt="" />}
+      <p className="pv-text">{q?.text.trim() || 'Тут буде текст запитання?'}</p>
+      <div className="pv-opts" data-n={shown.length}>
+        {shown.map((o, i) => <div key={i} className={`pv-opt o${i + 1} ${i === (q?.correct ?? 0) || q?.allCorrect ? 'ok' : ''}`}><b>{letters[i]}</b><span>{o}</span></div>)}
+      </div>
+    </div>
+  )
+}
+
+// Панель праворуч від запитань: показує запитання, яке зараз редагується, на екрані й на телефоні.
+function LivePreview({ quiz, index }) {
+  const [view, setView] = useState('screen')
+  const q = quiz.questions[index] || quiz.questions[0]
+  const shown = shownOptions(q)
+  return (
+    <div className="pv-wrap">
+      <div className="filters pv-tabs">
+        {[['screen', 'Великий екран'], ['phone', 'Телефон']].map(([id, name]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>{name}</button>)}
+      </div>
+      <p className="pv-label">Приклад: запитання {Math.min(index, quiz.questions.length - 1) + 1}</p>
+      {view === 'screen' ? (
+        <div className="pv" style={themeVars(quiz.theme, quiz.style)}><QuestionView quiz={quiz} q={q} num={Math.min(index, quiz.questions.length - 1) + 1} /></div>
+      ) : (
+        <div className="ph-frame">
+          <div className="ph" style={themeVars(quiz.theme, quiz.style)}>
+            <div className="ph-top"><span>Питання {Math.min(index, quiz.questions.length - 1) + 1} з {quiz.questions.length}</span><span>{quiz.answerSeconds} с</span></div>
+            <div className="ph-bar"><i /></div>
+            <div className="ph-grid" data-n={shown.length}>
+              {shown.map((o, i) => <div key={i} className={`ph-ans o${i + 1}`}><b>{letters[i]}</b><span>{o}</span></div>)}
+            </div>
+          </div>
+        </div>
+      )}
+      <p className="pv-note">{view === 'phone' ? 'На телефоні гравця картинки немає, вона показується лише на великому екрані.' : 'Так це побачать гості на великому екрані.'}</p>
+    </div>
+  )
+}
+
 function QuizPreview({ quiz }) {
   const [view, setView] = useState('question')
-  const q = quiz.questions.find((x) => x.text.trim()) || quiz.questions[0]
-  const opts = (q?.options || []).map((o, i) => o.trim() || `Варіант ${letters[i]}`)
-  const shown = opts.length >= 2 ? opts : ['Так', 'Ні']
+  const qi = Math.max(0, quiz.questions.findIndex((x) => x.text.trim()))
+  const q = quiz.questions[qi]
   const cd = quiz.style?.countdown ?? 3
   return (
     <div className="pv-wrap">
@@ -40,14 +93,7 @@ function QuizPreview({ quiz }) {
           <div className="pv-center"><p className="pv-cap">{quiz.caption || quiz.title || 'Назва вашого свята'}</p><div className="pv-num">{cd || 3}</div><p className="pv-sub">Питання 1 з {quiz.questions.length}</p>{cd === 0 && <p className="pv-sub">(відлік вимкнено)</p>}</div>
         )}
         {view === 'question' && (
-          <div className="pv-q">
-            <div className="pv-top"><span>Питання 1 з {quiz.questions.length}</span><span>{quiz.answerSeconds} с</span></div>
-            <div className="pv-bar"><i /></div>
-            <p className="pv-text">{q?.text.trim() || 'Тут буде текст запитання?'}</p>
-            <div className="pv-opts" data-n={shown.length}>
-              {shown.map((o, i) => <div key={i} className={`pv-opt o${i + 1} ${i === (q?.correct ?? 0) ? 'ok' : ''}`}><b>{letters[i]}</b><span>{o}</span></div>)}
-            </div>
-          </div>
+          <QuestionView quiz={quiz} q={q} num={qi + 1} />
         )}
         {view === 'podium' && (
           <div className="pv-center">
@@ -79,6 +125,7 @@ function QuizEditor({ initial, onClose, onSaved }) {
   const [message, setMessage] = useState({ text: '', ok: false })
   const [busy, setBusy] = useState(false)
   const [ideaTab, setIdeaTab] = useState(0)
+  const [active, setActive] = useState(0)
 
   const setStyle = (patch) => setQuiz((q) => ({ ...q, style: Object.fromEntries(Object.entries({ ...q.style, ...patch }).filter(([, v]) => v !== undefined)) }))
   const setCount = (i, n) => setQuiz((q) => ({ ...q, questions: q.questions.map((x, k) => {
@@ -89,7 +136,7 @@ function QuizEditor({ initial, onClose, onSaved }) {
   const setQuestion = (i, patch) => setQuiz((q) => ({ ...q, questions: q.questions.map((x, k) => (k === i ? { ...x, ...patch } : x)) }))
   const setOption = (i, j, value) => setQuiz((q) => ({ ...q, questions: q.questions.map((x, k) => (k === i ? { ...x, options: x.options.map((o, m) => (m === j ? value : o)) } : x)) }))
   const addQuestion = (text = '') => setQuiz((q) => (q.questions.length >= 20 ? q : { ...q, questions: [...q.questions, { ...blankQuestion(), text }] }))
-  const removeQuestion = (i) => setQuiz((q) => ({ ...q, questions: q.questions.filter((_, k) => k !== i) }))
+  const removeQuestion = (i) => { setQuiz((q) => ({ ...q, questions: q.questions.filter((_, k) => k !== i) })); setActive((a) => Math.max(0, a > i ? a - 1 : a)) }
 
   function validate(q) {
     if (!q.title.trim()) return 'Впишіть назву вікторини.'
@@ -98,38 +145,52 @@ function QuizEditor({ initial, onClose, onSaved }) {
     return bad >= 0 ? `Заповніть запитання й усі чотири варіанти відповіді (запитання ${bad + 1}).` : ''
   }
 
-  async function save(current = quiz, note = 'Збережено.') {
-    const problem = validate(current)
-    if (problem) return setMessage({ text: problem, ok: false })
-    setBusy(true)
-    const body = { title: current.title, caption: current.caption, theme: current.theme, answerSeconds: current.answerSeconds, style: current.style || {}, isPublic: !!current.isPublic, questions: current.questions }
-    const result = current.id ? await api(`/api/quizzes/${current.id}`, { method: 'PUT', body }) : await api('/api/quizzes', { method: 'POST', body })
-    setBusy(false)
-    if (!result.ok) return setMessage({ text: result.data.error || 'Не вдалося зберегти.', ok: false })
-    setQuiz(result.data.quiz)
-    setMessage({ text: note, ok: true })
-    onSaved()
-  }
-
-  async function uploadImage(i, file) {
-    if (!file || !quiz.id) return
+  // Картинки лишаються в браузері й завантажуються під час збереження, тому їх можна додавати до першого збереження.
+  async function pickImage(i, file) {
+    if (!file) return
     setBusy(true)
     try {
       const blob = await compress(file)
       if (!blob) throw new Error('Картинка завелика, оберіть меншу.')
-      const response = await fetch(`${apiBase}/api/quizzes/${quiz.id}/images`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'image/jpeg' }, body: blob })
-      const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error || 'Не вдалося завантажити картинку.')
-      const next = { ...quiz, questions: quiz.questions.map((x, k) => (k === i ? { ...x, imageId: data.imageId } : x)) }
-      setQuiz(next)
-      setBusy(false)
-      if (validate(next)) setMessage({ text: 'Картинку додано. Заповніть решту й натисніть «Зберегти».', ok: true })
-      else await save(next, 'Картинку додано й збережено.')
-      return
+      setQuestion(i, { imageId: null, pending: { blob, url: await toDataUrl(blob) } })
+      setMessage({ text: 'Картинку додано. Вона збережеться разом із вікториною.', ok: true })
     } catch (error) {
-      setMessage({ text: error.message || 'Не вдалося завантажити картинку.', ok: false })
+      setMessage({ text: error.message || 'Не вдалося обробити картинку.', ok: false })
     }
     setBusy(false)
+  }
+
+  async function save(current = quiz, note = 'Збережено.') {
+    const problem = validate(current)
+    if (problem) return setMessage({ text: problem, ok: false })
+    setBusy(true)
+    const clean = (ids = {}) => current.questions.map((q, i) => ({ text: q.text, options: q.options, correct: q.correct, allCorrect: !!q.allCorrect, imageId: ids[i] ?? q.imageId ?? null }))
+    const payload = (ids) => ({ title: current.title, caption: current.caption, theme: current.theme, answerSeconds: current.answerSeconds, style: current.style || {}, isPublic: !!current.isPublic, questions: clean(ids) })
+    const put = (id, ids) => api(`/api/quizzes/${id}`, { method: 'PUT', body: payload(ids) })
+    let result = current.id ? await put(current.id) : await api('/api/quizzes', { method: 'POST', body: payload() })
+    if (!result.ok) { setBusy(false); return setMessage({ text: result.data.error || 'Не вдалося зберегти.', ok: false }) }
+    const saved = result.data.quiz
+    const pendingIdx = current.questions.map((q, i) => (q.pending ? i : -1)).filter((i) => i >= 0)
+    if (pendingIdx.length) {
+      const ids = {}
+      for (const i of pendingIdx) {
+        const response = await fetch(`${apiBase}/api/quizzes/${saved.id}/images`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'image/jpeg' }, body: current.questions[i].pending.blob }).catch(() => null)
+        const data = response ? await response.json().catch(() => ({})) : {}
+        if (!response || !response.ok) {
+          // Вікторину вже збережено; картинки лишаємо в редакторі, щоб повторити.
+          setQuiz({ ...saved, questions: saved.questions.map((q, k) => ({ ...q, pending: current.questions[k]?.pending || null })) })
+          setBusy(false); onSaved()
+          return setMessage({ text: `Вікторину збережено, але картинку до запитання ${i + 1} не вдалося завантажити${data.error ? ': ' + data.error : ''}. Натисніть «Зберегти» ще раз.`, ok: false })
+        }
+        ids[i] = data.imageId
+      }
+      result = await put(saved.id, ids)
+      if (!result.ok) { setBusy(false); return setMessage({ text: result.data.error || 'Не вдалося зберегти картинки.', ok: false }) }
+    }
+    setBusy(false)
+    setQuiz(result.data.quiz)
+    setMessage({ text: note, ok: true })
+    onSaved()
   }
 
   return (
@@ -193,11 +254,12 @@ function QuizEditor({ initial, onClose, onSaved }) {
         </div>
       </section>
 
+      <div className="q-split">
       <section className="q-card">
         <h2>Запитання <small>({quiz.questions.length} з 20)</small></h2>
         <p className="page-intro">Впишіть запитання й від двох до чотирьох варіантів. Правильний позначте колом ліворуч.</p>
         {quiz.questions.map((q, i) => (
-          <div className="q-item" key={i}>
+          <div className={`q-item ${i === Math.min(active, quiz.questions.length - 1) ? 'active' : ''}`} key={i} onFocusCapture={() => setActive(i)} onClick={() => setActive(i)}>
             <div className="q-head">
               <span className="q-num">{i + 1}</span>
               <textarea value={q.text} maxLength={200} rows={2} onChange={(e) => setQuestion(i, { text: e.target.value })} placeholder="Текст запитання" aria-label={`Запитання ${i + 1}`} />
@@ -217,15 +279,15 @@ function QuizEditor({ initial, onClose, onSaved }) {
             </div>
             <label className="q-check"><input type="checkbox" checked={q.allCorrect} onChange={(e) => setQuestion(i, { allCorrect: e.target.checked })} /> Усі варіанти правильні (жартівливе запитання)</label>
             <div className="q-image">
-              {q.imageId && <><img src={`${apiBase}/api/quizzes/images/${q.imageId}`} alt="" /><button className="text-button" type="button" onClick={() => setQuestion(i, { imageId: null })}>Прибрати картинку</button></>}
-              {!q.imageId && (quiz.id
-                ? <label className="small-button q-upload">Додати картинку<input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={busy} onChange={(e) => { uploadImage(i, e.target.files[0]); e.target.value = '' }} /></label>
-                : <span className="q-hint">Картинки можна додати після першого збереження.</span>)}
+              {imageSrc(q) && <><img src={imageSrc(q)} alt="" /><button className="text-button" type="button" onClick={() => setQuestion(i, { imageId: null, pending: null })}>Прибрати картинку</button></>}
+              {!imageSrc(q) && <label className="small-button q-upload">Додати картинку<input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={busy} onChange={(e) => { pickImage(i, e.target.files[0]); e.target.value = '' }} /></label>}
             </div>
           </div>
         ))}
         <button className="small-button" type="button" disabled={quiz.questions.length >= 20} onClick={() => addQuestion()}>+ Додати запитання</button>
       </section>
+      <aside className="q-live"><LivePreview quiz={quiz} index={active} /></aside>
+      </div>
 
       <section className="q-card">
         <h2>Ідеї запитань</h2>

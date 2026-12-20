@@ -3,6 +3,7 @@
 const crypto = require("crypto");
 
 const MAX_SCORE = 1000;
+const REVEAL_MIN_MS = 800;      // коротка пауза перед відповіддю, щоб остання відповідь встигла прийти
 const MIN_CORRECT = 500;        // правильна, але в останню мить
 
 const AVATARS = 24;     // кількість смайликів-аватарок у списку клієнта (play.html)
@@ -13,6 +14,7 @@ function cleanAvatar(a) {
 const pub = (p) => ({ id: p.id, name: p.name, hue: p.hue, av: p.av });
 
 function correctSet(q) { return q.allCorrect ? q.options.map((_, i) => i) : [q.correct]; }
+function onlinePlayers(r) { return [...r.players.values()].filter((p) => p.bot || p.ws); }
 function ranking(r) { return [...r.players.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)); }
 
 function resetScores(r) {
@@ -111,8 +113,10 @@ module.exports = {
     if (r.phase === "lobby" && tick % 30 === 0) dropOffline(r, 45000);
     if (r.phase === "question") {
       for (const p of r.players.values()) if (p.bot && p.answer === -1 && now >= p.botAt) record(r, p, Math.floor(Math.random() * 4), now);
-      // Питання триває весь час таймера, навіть якщо всі вже відповіли.
-      if (now >= r.qEnd) reveal(r, now);
+      // Відповідь показується одразу, щойно відповіли всі гравці в мережі, або по закінченні таймера.
+      const online = onlinePlayers(r);
+      const allDone = online.length > 0 && online.every((p) => p.answer !== -1);
+      if (now >= r.qEnd || (allDone && now - r.qStart > REVEAL_MIN_MS)) reveal(r, now);
     }
     return false;
   },
