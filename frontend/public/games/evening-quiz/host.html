@@ -70,6 +70,20 @@ body[data-phase=pick] .tools button{display:none}
 .chip button{all:unset;cursor:pointer;opacity:.5;font-size:.9em;line-height:1;padding:.2em .35em;border-radius:50%}
 .chip button:hover{opacity:1;background:#ffffff22}
 .empty{color:var(--muted);margin-top:1.4vh;font-size:clamp(14px,1.5vw,24px)}
+/* швидкі налаштування */
+.setov{position:fixed;inset:0;z-index:50;background:#000a;display:grid;place-items:center;padding:3vh 3vw}
+.setcard{width:min(520px,100%);background:var(--card);border:2px solid var(--line);border-radius:22px;padding:28px;display:flex;flex-direction:column;gap:12px}
+.setcard h2{font:800 22px var(--display);text-align:center;margin-bottom:4px}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border-radius:14px;background:#00000030;font:700 18px var(--body);cursor:pointer}
+.setrow input{position:absolute;opacity:0;pointer-events:none}
+.sw{flex:none;width:64px;height:36px;border-radius:10px;background:#8888;position:relative;transition:background .2s}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:8px;background:#fff;transition:transform .2s}
+.setrow input:checked+.sw{background:var(--accent)}
+.setrow input:checked+.sw::after{transform:translateX(28px)}
+.setrow input:focus-visible+.sw{outline:3px solid #fff}
+.setgo{all:unset;cursor:pointer;margin-top:8px;text-align:center;padding:16px;border-radius:14px;background:#fff;color:#222;font:800 20px var(--body)}
+.setgo:hover{filter:brightness(.93)}
+body.noav .av{display:none!important}
 /* питання */
 .qtop{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-weight:600;font-size:clamp(16px,2vw,32px)}
 #qcap{flex:1;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2vw;font-size:.85em}
@@ -216,7 +230,7 @@ let apiLast = null;
 
 const host = FunHost.host({
   game: 'evening-quiz', title: 'ВІКТОРИНА ВЕЧОРА', manual: true,
-  hello: () => ({ quiz: chosen }),
+  hello: () => ({ quiz: chosen, settings }),
   setupLink: { href: '/#quizzes', text: 'Мої вікторини' },
   onState: render,
   onRoom: m => { $('code').textContent = m.id.replace(/(\d{3})(\d{3})/, '$1 $2'); },
@@ -239,6 +253,31 @@ function card(q, actions, badge, author) {
 }
 function button(text, cls, fn) { const b = el('button', cls, text); b.onclick = fn; return b; }
 function link(text, href) { const a = el('a', '', text); a.href = href; return a; }
+let settings = { showQuestion: true, avatars: true, shuffleOptions: true, shuffleQuestions: false };
+try { Object.assign(settings, JSON.parse(localStorage.getItem('fh_quiz_settings') || '{}')); } catch (e) {}
+const SET_ROWS = [
+  ['showQuestion', 'Показати запитання на пристроях', 'На телефонах гравців над кнопками буде текст запитання.'],
+  ['avatars', 'Персонажі', 'Гравці обирають смайлик-аватар і бачать його в рейтингу.'],
+  ['shuffleOptions', 'Перемішати відповіді', 'Варіанти відповідей кожного запитання йдуть у випадковому порядку (Так/Ні не чіпаємо).'],
+  ['shuffleQuestions', 'Перемішати запитання', 'Запитання йдуть у випадковому порядку.'],
+];
+// Картка швидких налаштувань перед створенням кімнати.
+function askSettings(id) {
+  const ov = el('div', 'setov'), card = el('div', 'setcard');
+  card.append(el('h2', '', 'Швидкі налаштування'));
+  SET_ROWS.forEach(([k, label, hint]) => {
+    const row = el('label', 'setrow'); row.title = hint;
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!settings[k];
+    cb.onchange = () => { settings[k] = cb.checked; };
+    const sw = el('i', 'sw');
+    row.append(el('span', '', label), cb, sw); card.append(row);
+  });
+  const go = button('Продовжити', 'setgo', () => {
+    try { localStorage.setItem('fh_quiz_settings', JSON.stringify(settings)); } catch (e) {}
+    ov.remove(); launch(id);
+  });
+  card.append(go); ov.append(card); document.body.append(ov); go.focus();
+}
 function launch(id) { chosen = id; $('picks').innerHTML = ''; host.connect(); }
 
 function drawPick() {
@@ -252,12 +291,12 @@ function drawPick() {
       const r = await fetch('/api/admin/quizzes/' + q.id + '/unpublish', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       if (r.ok) loadPub(); else $('pickMsg').textContent = 'Не вдалося зняти з публікації.';
     })] : [];
-    if (tab === 'mine') box.append(card(q, [button('▶ Запустити', 'go', () => launch(q.id)), link('Редагувати', '/#quizzes?edit=' + q.id)], q.isPublic ? '🌍 Публічна' : '🔒 Приватна', 'ви'));
+    if (tab === 'mine') box.append(card(q, [button('▶ Запустити', 'go', () => askSettings(q.id)), link('Редагувати', '/#quizzes?edit=' + q.id)], q.isPublic ? '🌍 Публічна' : '🔒 Приватна', 'ви'));
     else if (q.mine) box.append(card(q, [button('▶ Запустити', 'go', () => launch(q.id)), ...takeDown], '', 'ви'));
     else box.append(card(q, [button('Скопіювати й запустити', 'go', async () => {
       const r = await fetch('/api/quizzes/library/' + q.id + '/copy', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       const j = await r.json().catch(() => ({}));
-      if (r.ok) launch(j.quiz.id); else $('pickMsg').textContent = j.error || 'Не вдалося скопіювати.';
+      if (r.ok) askSettings(j.quiz.id); else $('pickMsg').textContent = j.error || 'Не вдалося скопіювати.';
     }), ...takeDown], '', q.author || 'гість'));
   });
 }
@@ -273,7 +312,7 @@ $('tabMine').onclick = () => setTab('mine'); $('tabPub').onclick = () => setTab(
 $('pickSearch').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => (tab === 'pub' ? loadPub() : drawPick()), 250); };
 
 async function init() {
-  if (chosen) return host.connect();
+  if (chosen) { let saved = false; try { saved = !!JSON.parse(localStorage.getItem('funhost_host_evening-quiz_' + chosen) || '{}').id; } catch (e) {} return saved ? host.connect() : askSettings(chosen); }
   let res;
   try { res = await fetch('/api/quizzes', { credentials: 'include' }); } catch (e) { $('pickMsg').textContent = 'Немає зв’язку із сервером. Оновіть сторінку.'; return; }
   if (res.status === 401) {
@@ -293,6 +332,7 @@ init();
 
 function render(s) {
   document.body.dataset.phase = s.phase;
+  document.body.classList.toggle('noav', !!s.settings && s.settings.avatars === false);
   QuizStyle.apply(document.body, s.theme, s.style);
   if (s.phase !== 'podium') podiumKey = '';
   if (s.phase !== 'standings') standKey = '';
