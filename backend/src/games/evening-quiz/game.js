@@ -17,7 +17,7 @@ function ranking(r) { return [...r.players.values()].sort((a, b) => b.score - a.
 
 function resetScores(r) {
   r.phase = "lobby"; r.qi = -1;
-  for (const p of r.players.values()) { p.score = 0; p.answer = -1; p.gain = 0; }
+  for (const p of r.players.values()) { p.score = 0; p.answer = -1; p.gain = 0; p.prevPlace = 0; }
 }
 function dropOffline(r, afterMs) {
   const now = Date.now();
@@ -44,6 +44,7 @@ function reveal(r, now) {
   const ok = correctSet(q);
   const total = r.quiz.answerSeconds * 1000;
   r.counts = q.options.map(() => 0);
+  ranking(r).forEach((p, i) => { p.prevPlace = i + 1; });   // місце до цього питання, для стрілок у рейтингу
   for (const p of r.players.values()) {
     if (p.answer >= 0) r.counts[p.answer]++;
     if (p.answer >= 0 && ok.includes(p.answer)) {
@@ -89,7 +90,9 @@ module.exports = {
       if (r.qi + 1 >= r.quiz.questions.length) {
         r.phase = "podium";
         api.emit({ type: "game_finished", userId: r.hostUserId, players: [...r.players.values()].filter((p) => !p.bot).length });
-      } else startQuestion(r, now);
+      } else r.phase = "standings";      // рейтинг після кожного питання, крім останнього
+    } else if (m.t === "next" && r.phase === "standings") {
+      startQuestion(r, now);
     } else if (m.t === "reset") {
       dropOffline(r, 0); resetScores(r);
     } else if (m.t === "bot" && r.players.size < this.maxPlayers) {
@@ -130,8 +133,8 @@ module.exports = {
       state.question = { text: q.text, options: q.options, imageId: q.imageId || null };
     }
     if (r.phase === "reveal") { state.correct = correctSet(q); state.counts = r.counts; }
-    if (r.phase === "reveal" || r.phase === "podium") {
-      state.top = ranking(r).slice(0, r.phase === "podium" ? 10 : 5).map((p) => ({ ...pub(p), score: p.score, gain: p.gain }));
+    if (r.phase === "standings" || r.phase === "podium") {
+      state.top = ranking(r).slice(0, 10).map((p, i) => ({ ...pub(p), score: p.score, gain: p.gain, place: i + 1, delta: p.prevPlace ? p.prevPlace - (i + 1) : 0 }));
     }
     return state;
   },

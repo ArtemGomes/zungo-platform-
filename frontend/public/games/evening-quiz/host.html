@@ -11,7 +11,7 @@ body{display:flex;flex-direction:column;padding:2vh 2.4vw 10vh;gap:2vh;min-heigh
 h1{font-family:var(--display);font-size:clamp(26px,4.4vw,72px);line-height:1.05;text-align:center}
 .cap{text-align:center;color:var(--muted);font-size:clamp(16px,2vw,32px)}
 .screen{display:none;flex:1;flex-direction:column;gap:2vh}
-body[data-phase=pick] #sPick,body[data-phase=lobby] #sLobby,body[data-phase=question] #sQuestion,body[data-phase=reveal] #sQuestion,body[data-phase=podium] #sPodium,body[data-phase=countdown] #sCountdown{display:flex}
+body[data-phase=pick] #sPick,body[data-phase=lobby] #sLobby,body[data-phase=question] #sQuestion,body[data-phase=reveal] #sQuestion,body[data-phase=standings] #sStand,body[data-phase=podium] #sPodium,body[data-phase=countdown] #sCountdown{display:flex}
 .tools{position:fixed;left:50%;transform:translateX(-50%);bottom:1.6vh;display:flex;gap:.6vw;flex-wrap:wrap;justify-content:center;max-width:96vw;z-index:10;opacity:.85}
 body[data-phase=pick] .tools{position:static;transform:none;margin:2vh auto 0}
 .tools button,.tools a{font:600 clamp(11px,.95vw,14px) var(--body);color:var(--text);background:var(--card);border:2px solid var(--line);border-radius:10px;padding:.45em .85em;text-decoration:none;cursor:pointer}
@@ -82,8 +82,19 @@ body[data-phase=reveal] #qimg{display:none!important}
 body[data-phase=reveal] .opt.no{opacity:.35}
 body[data-phase=reveal] .opt.yes{background:color-mix(in srgb,var(--ok) 22%,var(--card));border-color:var(--ok)}
 .answered{text-align:center;color:var(--muted);font-size:clamp(16px,2vw,30px)}
-#board{display:none;gap:.6vh;flex-direction:column;max-width:44vw;margin:0 auto;width:100%}
-body[data-phase=reveal] #board{display:flex}
+/* рейтинг після питання */
+#sStand{align-items:center;gap:1vh}
+#sStand h1{font-size:clamp(24px,min(3.6vw,6vh),56px)}
+#stRows{display:flex;flex-direction:column;gap:.7vh;width:min(62vw,900px)}
+.srow{display:grid;grid-template-columns:2.2em auto 1fr auto auto 2.6em;align-items:center;gap:.8em;background:var(--card);border-radius:14px;padding:.2em .9em;font-weight:700;font-size:clamp(14px,min(2vw,3vh),32px);opacity:0;transform:translateY(14px);animation:srin .5s ease-out forwards}
+.srow .pl{font-family:var(--display);color:var(--accent)}
+.srow .av{width:1.5em;height:1.5em}
+.srow.p1{border:3px solid var(--accent);box-shadow:var(--glow)}
+.srow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow .sc{font-variant-numeric:tabular-nums}
+.srow em{font-style:normal;color:var(--ok);font-size:.8em;min-width:3.2em;text-align:right}
+.srow .dl{font-size:.8em;text-align:center}.srow .dl.up{color:var(--ok)}.srow .dl.dn{color:var(--bad,#ff5c7a)}
+@keyframes srin{to{opacity:1;transform:none}}
 .row{display:flex;justify-content:space-between;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:.5em 1em;font-weight:600;font-size:clamp(16px,2vw,32px)}
 .row em{color:var(--ok);font-style:normal;margin-left:.6em}
 /* відлік */
@@ -161,7 +172,12 @@ body[data-phase=reveal] #board{display:flex}
   <div id="qtext"></div>
   <div id="opts"></div>
   <p class="answered" id="answered"></p>
-  <div id="board"></div>
+</section>
+
+<section class="screen" id="sStand">
+  <h1 id="stTitle">Рейтинг</h1>
+  <p class="cap" id="stCap"></p>
+  <div id="stRows"></div>
 </section>
 
 <section class="screen" id="sPodium">
@@ -261,6 +277,7 @@ function render(s) {
   document.body.dataset.phase = s.phase;
   QuizStyle.apply(document.body, s.theme, s.style);
   if (s.phase !== 'podium') podiumKey = '';
+  if (s.phase !== 'standings') standKey = '';
   if (s.phase === 'countdown') renderCountdown(s);
   $('count').textContent = s.players.length;
   $('names').classList.toggle('many', s.players.length > 8);
@@ -274,10 +291,10 @@ function render(s) {
     c.append(QuizStyle.avatar(p.av), document.createTextNode(p.name));
     const x = el('button', '', '×'); x.title = 'Прибрати'; x.onclick = () => send({ t: 'kick', pid: p.id }); c.append(x); names.append(c);
   });
-  $('bNext').style.display = s.phase === 'reveal' ? '' : 'none';
-  $('bNext').textContent = s.qi + 1 >= s.total ? 'Показати переможців →' : 'Далі →';
+  $('bNext').style.display = s.phase === 'reveal' || s.phase === 'standings' ? '' : 'none';
+  $('bNext').textContent = s.phase === 'standings' ? 'Наступне питання →' : s.qi + 1 >= s.total ? 'Показати переможців →' : 'Рейтинг →';
   if (s.phase === 'question' || s.phase === 'reveal') renderQuestion(s);
-  if (s.phase === 'reveal') renderBoard(s);
+  if (s.phase === 'standings') renderStand(s);
   if (s.phase === 'podium') renderPodium(s);
 }
 let shownQ = -1, cdShown = '';
@@ -311,9 +328,19 @@ function renderQuestion(s) {
     d.querySelector('.cnt').textContent = s.phase === 'reveal' ? s.counts[i] : '';
   });
 }
-function renderBoard(s) {
-  const b = $('board'); b.textContent = '';
-  s.top.forEach((p, i) => { const r = el('div', 'row'); r.append(el('span', '', (i + 1) + '. ' + p.name)); const sc = el('span', '', String(p.score)); if (p.gain) sc.append(el('em', '', '+' + p.gain)); r.append(sc); b.append(r); });
+let standKey = '';
+function renderStand(s) {
+  $('stCap').textContent = 'Після питання ' + (s.qi + 1) + ' з ' + s.total;
+  const key = s.qi + ':' + s.top.map(p => p.id + p.score).join();
+  if (key === standKey) return;   // стан приходить часто, не перемальовуємо без змін
+  standKey = key;
+  const box = $('stRows'); box.textContent = '';
+  s.top.forEach((p, i) => {
+    const r = el('div', 'srow p' + p.place); r.style.animationDelay = (i * 0.12) + 's';
+    const dl = el('span', 'dl' + (p.delta > 0 ? ' up' : p.delta < 0 ? ' dn' : ''), p.delta > 0 ? '▲' + p.delta : p.delta < 0 ? '▼' + -p.delta : '');
+    r.append(el('span', 'pl', String(p.place)), QuizStyle.avatar(p.av), el('span', 'nm', p.name), el('span', 'sc', String(p.score)), el('em', '', p.gain ? '+' + p.gain : ''), dl);
+    box.append(r);
+  });
 }
 let podiumKey = '';
 function confetti() {

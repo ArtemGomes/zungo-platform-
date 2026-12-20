@@ -186,6 +186,13 @@ function onMe(m) {
     $('resPlace').append('Твоє місце: ', b, ' · очок: ' + m.score);
     return show('sRes');
   }
+  if (m.phase === 'standings') {
+    $('resMark').textContent = '#' + m.place; $('resMark').className = 'big';
+    $('resText').textContent = m.gain ? `+${m.gain} очок за це питання` : 'Рейтинг після питання ' + (m.qi + 1);
+    $('resPlace').innerHTML = ''; const b2 = document.createElement('b'); b2.textContent = m.place + ' з ' + m.n;
+    $('resPlace').append('Твоє місце: ', b2, ' · очок: ' + m.score);
+    return show('sRes');
+  }
   if (m.phase === 'podium') {
     $('endPlace').textContent = m.place === 1 ? '🏆 1' : '#' + m.place;
     $('endText').textContent = (m.place === 1 ? 'Ти переміг! ' : m.place <= 3 ? 'Ти на п’єдесталі! ' : 'Гарна гра! ') + 'Очок: ' + m.score;
