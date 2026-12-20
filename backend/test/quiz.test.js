@@ -330,3 +330,27 @@ test("join by code: 6-digit room codes are shared across games and resolve to th
     assert.equal((await fetch(`http://localhost:${port}/api/rooms/abc`)).status, 404);
   } finally { conns.forEach((c) => c.terminate()); hub.close(); server.close(); }
 });
+
+test("sample quizzes: valid for the editor rules, published once for the admin", async () => {
+  const { SAMPLES, seedSampleQuizzes } = require("../src/lib/sampleQuizzes");
+  const { quizSchema } = require("../src/lib/quiz");
+  assert.equal(SAMPLES.length, 2);
+  for (const s of SAMPLES) {
+    const r = quizSchema.safeParse({ ...s, isPublic: true });
+    assert.ok(r.success, s.title + ": " + (r.error && JSON.stringify(r.error.issues[0])));
+    assert.equal(s.questions.length, 10);
+  }
+  const db = { quizzes: [], logs: [], users: [{ id: "adm", email: "boss@x.com" }] };
+  const prisma = {
+    auditLog: { findFirst: async ({ where }) => db.logs.find((l) => l.action === where.action) ?? null, create: async ({ data }) => { db.logs.push(data); return data; } },
+    user: { findUnique: async ({ where }) => db.users.find((u) => u.email === where.email) ?? null },
+    quiz: { findFirst: async ({ where }) => db.quizzes.find((x) => x.userId === where.userId && x.title === where.title) ?? null, create: async ({ data }) => { db.quizzes.push(data); return data; } },
+  };
+  assert.deepEqual(await seedSampleQuizzes(prisma, { ADMIN_EMAILS: "nobody@x.com" }), { created: 0, reason: "no-admin" });
+  assert.equal(db.logs.length, 0, "без адміністратора позначка не ставиться, щоб спробувати при наступному деплої");
+  assert.equal((await seedSampleQuizzes(prisma, { ADMIN_EMAILS: "Boss@x.com, other@x.com" })).created, 2);
+  assert.ok(db.quizzes.every((x) => x.isPublic && x.publishedAt && x.userId === "adm"));
+  db.quizzes.length = 0;                          // власник видалив приклади
+  assert.equal((await seedSampleQuizzes(prisma, { ADMIN_EMAILS: "boss@x.com" })).reason, "already");
+  assert.equal(db.quizzes.length, 0, "видалені приклади не повертаються");
+});

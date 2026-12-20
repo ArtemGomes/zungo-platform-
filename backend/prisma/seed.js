@@ -32,6 +32,15 @@ async function seed() {
   } catch {
     console.error("Не вдалося наповнити каталог. Перевірте доступність бази та стан міграцій.");
     process.exitCode = 1;
+  }
+
+  // Приклади вікторин для бібліотеки: окремо, щоб їхня помилка не ламала каталог.
+  try {
+    const { seedSampleQuizzes } = require("../src/lib/sampleQuizzes");
+    const r = await seedSampleQuizzes(prisma);
+    if (r.created) console.log(`Додано приклади вікторин: ${r.created}.`);
+  } catch {
+    console.error("Не вдалося додати приклади вікторин (на роботу сайту це не впливає).");
   } finally {
     await prisma.$disconnect();
   }
