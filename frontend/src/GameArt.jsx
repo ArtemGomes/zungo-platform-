@@ -1,4 +1,14 @@
+const covers = { 'loud-races': '/games/loud-races/cover.svg' }
+
 export function GameArt({ game, large = false }) {
+  const cover = covers[game.id]
+  if (cover) {
+    return (
+      <div className={`game-art cover-art ${large ? 'large-art' : ''}`} aria-hidden="true">
+        <img src={cover} alt="" loading="lazy" />
+      </div>
+    )
+  }
   return (
     <div className={`game-art ${game.color} ${large ? 'large-art' : ''}`} aria-hidden="true">
       <span className="art-orbit orbit-one" />

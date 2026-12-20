@@ -238,3 +238,6 @@ footer a:hover, nav a[aria-current="page"] { color: #b696ff; }
   .card-actions { flex-wrap: wrap; }
 }
 nav { align-items: center; }
+.game-art.cover-art { background: #2b1a55; display: block; }
+.cover-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover-art.large-art { transform: none; }
