@@ -297,3 +297,26 @@ test("evening quiz: countdown before the question, avatars, two-option question"
     assert.equal(rev.top[0].av.c, 10);
   } finally { conns.forEach((c) => c.terminate()); handle.close(); server.close(); }
 });
+
+test("join by code: 6-digit room codes are shared across games and resolve to the game", async () => {
+  const { attachGames } = require("../src/games/registry");
+  const prisma = fakePrisma();
+  prisma.db.quizzes.push({ id: "qz", userId: "u1", title: "T", caption: "", theme: "club", answerSeconds: 10, style: {}, questions: quizBody().questions });
+  const app = createApp({ prisma, mailer: {}, jwtSecret: SECRET, frontendUrl: "http://x" });
+  const server = http.createServer(app);
+  const hub = attachGames(server, { jwtSecret: SECRET, frontendUrl: "http://x", canHost: async () => true, services: { prisma }, onEvent: () => {} });
+  app.locals.findRoom = hub.findRoom;
+  await new Promise((r) => server.listen(0, r));
+  const port = server.address().port; const conns = [];
+  try {
+    const host = open(port, cookie("u1")); conns.push(host.ws); await host.ready;
+    host.send({ t: "host", quiz: "qz" });
+    const room = await host.wait((m) => m.t === "room");
+    assert.match(room.id, /^\d{6}$/);
+    const ok = await fetch(`http://localhost:${port}/api/rooms/${room.id.slice(0, 3)}%20${room.id.slice(3)}`);
+    assert.equal(ok.status, 200);
+    assert.equal((await ok.json()).game, "evening-quiz");
+    assert.equal((await fetch(`http://localhost:${port}/api/rooms/000000`)).status, 404);
+    assert.equal((await fetch(`http://localhost:${port}/api/rooms/abc`)).status, 404);
+  } finally { conns.forEach((c) => c.terminate()); hub.close(); server.close(); }
+});

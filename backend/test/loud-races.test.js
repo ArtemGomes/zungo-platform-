@@ -86,7 +86,7 @@ test("host creates a room, guest joins without an account, race starts", async (
     await host.opened; await guest.opened;
     host.send({ t: "host" });
     const room = await host.wait((m) => m.t === "room");
-    assert.match(room.id, /^[A-Z0-9]{5}$/);
+    assert.match(room.id, /^\d{6}$/);
 
     guest.send({ t: "join", room: room.id, name: "  Олег <b> " });
     const joined = await guest.wait((m) => m.t === "joined");

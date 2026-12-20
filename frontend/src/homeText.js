@@ -1,7 +1,7 @@
 // Ціни в гривнях. Якщо міняєте, оновіть також priceUah у backend/src/lib/access.js (PLANS).
 export const T = {
   uk: {
-    nav: { games: 'Ігри', how: 'Як це працює', prices: 'Ціни', faq: 'Питання', quizzes: 'Вікторини', admin: 'Адмін', cabinet: 'Кабінет', logout: 'Вийти', login: 'Увійти', catalog: 'Повний каталог' },
+    nav: { play: 'Грати', create: 'Створити', join: 'Приєднатися', games: 'Ігри', how: 'Як це працює', prices: 'Ціни', faq: 'Питання', quizzes: 'Вікторини', admin: 'Адмін', cabinet: 'Кабінет', logout: 'Вийти', login: 'Увійти', catalog: 'Повний каталог' },
     hello: (name) => `Привіт, ${name}!`,
     guestTitle: 'Ігри для твоїх подій.',
     lead: 'Обирай гру, отримуй доступ і запускай її для гостей — просто з телефонів.',
@@ -35,7 +35,7 @@ export const T = {
     foot: { support: 'Підтримка', terms: 'Умови', privacy: 'Конфіденційність' },
   },
   en: {
-    nav: { games: 'Games', how: 'How it works', prices: 'Pricing', faq: 'FAQ', quizzes: 'Quizzes', admin: 'Admin', cabinet: 'Account', logout: 'Log out', login: 'Log in', catalog: 'Full catalog' },
+    nav: { play: 'Play', create: 'Create', join: 'Join', games: 'Games', how: 'How it works', prices: 'Pricing', faq: 'FAQ', quizzes: 'Quizzes', admin: 'Admin', cabinet: 'Account', logout: 'Log out', login: 'Log in', catalog: 'Full catalog' },
     hello: (name) => `Hello, ${name}!`,
     guestTitle: 'Games for your events.',
     lead: 'Pick a game, get access and run it for your guests — right from their phones.',

@@ -51,7 +51,7 @@ function createQuizzesRouter({ prisma, jwtSecret }) {
     const where = { isPublic: true, ...(q ? { title: { contains: q, mode: "insensitive" } } : {}) };
     const list = await prisma.quiz.findMany({ where, include: { user: { select: { name: true } } }, orderBy: { publishedAt: "desc" }, take: 60 });
     res.json({ quizzes: list.map((x) => ({
-      id: x.id, title: x.title, caption: x.caption, theme: x.theme, answerSeconds: x.answerSeconds,
+      id: x.id, title: x.title, caption: x.caption, theme: x.theme, style: x.style || {}, answerSeconds: x.answerSeconds,
       count: Array.isArray(x.questions) ? x.questions.length : 0, mine: x.userId === req.user.id,
       author: x.user?.name || "Автор", publishedAt: x.publishedAt,
       sample: (Array.isArray(x.questions) ? x.questions : []).slice(0, 3).map((k) => k.text),
