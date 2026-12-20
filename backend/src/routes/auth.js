@@ -22,6 +22,7 @@ const schemas = {
   emailOnly: z.object({ email }),
   tokenOnly: z.object({ token }),
   reset: z.object({ token, password }),
+  profile: z.object({ name }),
 };
 
 function publicUser(user) {
@@ -125,6 +126,13 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false }) {
 
   router.get("/me", requireAuth, (req, res) => {
     res.json({ user: publicUser(req.user) });
+  });
+
+  router.patch("/me", requireAuth, async (req, res) => {
+    const data = parse(schemas.profile, req, res);
+    if (!data) return;
+    const user = await prisma.user.update({ where: { id: req.user.id }, data: { name: data.name } });
+    res.json({ user: publicUser(user) });
   });
 
   router.post("/forgot-password", async (req, res) => {

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import { api } from './api'
+import { AccountPage, ResetPasswordPage, VerifyEmailPage } from './Account'
 
 const allGames = 'Усі ігри'
 
@@ -29,36 +31,6 @@ function Pricing() {
   )
 }
 
-function AccountPreview() {
-  const [mode, setMode] = useState('login')
-  const [showRecovery, setShowRecovery] = useState(false)
-  const register = mode === 'register'
-  return (
-    <main className="account-page">
-      <section className="account-card">
-        <span className="eyebrow">ZUNGO · Прототип</span>
-        <h1>{showRecovery ? 'Відновлення доступу' : register ? 'Створити акаунт' : 'Вхід до ZUNGO'}</h1>
-        <p className="page-intro">Попередній перегляд інтерфейсу. Введення даних поки недоступне.</p>
-        {!showRecovery && <div className="account-tabs">
-          <button type="button" aria-pressed={!register} onClick={() => setMode('login')}>Увійти</button>
-          <button type="button" aria-pressed={register} onClick={() => setMode('register')}>Реєстрація</button>
-        </div>}
-        <div className="preview-fields">
-          {register && !showRecovery && <label>Ім’я<input disabled placeholder="Ваше ім’я" /></label>}
-          <label>Електронна пошта<input disabled placeholder="name@example.com" /></label>
-          {!showRecovery && <label>Пароль<input disabled type="password" placeholder="Пароль" /></label>}
-          <button className="primary-button" type="button" disabled>
-            {showRecovery ? 'Надіслати лист' : register ? 'Створити акаунт' : 'Увійти'}
-          </button>
-        </div>
-        {!register && !showRecovery && <button className="text-button" type="button" onClick={() => setShowRecovery(true)}>Забули пароль?</button>}
-        {showRecovery && <button className="text-button" type="button" onClick={() => setShowRecovery(false)}>← Назад до входу</button>}
-        <a className="small-button panel-link" href="#cabinet">Переглянути кабінет →</a>
-      </section>
-    </main>
-  )
-}
-
 function GameArt({ game, large = false }) {
   return (
     <div className={`game-art ${game.color} ${large ? 'large-art' : ''}`} aria-hidden="true">
@@ -81,7 +53,7 @@ function readLocal(key, fallback) {
   }
 }
 
-function Cabinet({ name, onNameChange, games, favorites, onSelect, onToggleFavorite }) {
+function Cabinet({ name, email, onNameChange, games, favorites, onSelect, onToggleFavorite }) {
   const [draft, setDraft] = useState(name)
   const [editing, setEditing] = useState(false)
   const [section, setSection] = useState('games')
@@ -95,11 +67,10 @@ function Cabinet({ name, onNameChange, games, favorites, onSelect, onToggleFavor
   ]
   const favoriteGames = games.filter((game) => favorites.includes(game.id))
 
-  function saveName(event) {
+  async function saveName(event) {
     event.preventDefault()
     if (!draft.trim()) return
-    onNameChange(draft.trim())
-    setEditing(false)
+    if (await onNameChange(draft.trim())) setEditing(false)
   }
 
   return (
@@ -125,7 +96,7 @@ function Cabinet({ name, onNameChange, games, favorites, onSelect, onToggleFavor
               <button className="small-button" type="button" onClick={() => { setDraft(name); setEditing(false) }}>Скасувати</button>
             </form>
           ) : <h2>{name}</h2>}
-          <p>Локальний профіль у цьому браузері</p>
+          <p>{email}</p>
         </div>
         {!editing && <button className="small-button" type="button" onClick={() => setEditing(true)}>Змінити ім’я</button>}
       </section>}
@@ -206,10 +177,8 @@ function App() {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(null)
   const [hash, setHash] = useState(() => window.location.hash)
-  const [name, setName] = useState(() => {
-    const stored = readLocal('zungo-profile-name', 'Гравець')
-    return typeof stored === 'string' && stored.trim() ? stored : 'Гравець'
-  })
+  const [user, setUser] = useState(null)
+  const [authStatus, setAuthStatus] = useState('loading')
   const [favorites, setFavorites] = useState(() => {
     const stored = readLocal('zungo-favorites', [])
     return Array.isArray(stored) ? stored : []
@@ -238,12 +207,24 @@ function App() {
     setCatalogAttempt((attempt) => attempt + 1)
   }
 
+  useEffect(() => {
+    api('/api/auth/me').then((result) => {
+      setUser(result.ok ? result.data.user : null)
+      setAuthStatus('ready')
+    })
+  }, [])
+
+  const hashPath = hash.slice(1).split('?')[0]
+  const hashToken = new URLSearchParams(hash.split('?')[1] || '').get('token') || ''
+
   const categories = [allGames, ...new Set(games.map((game) => game.category))]
-  const inCabinet = hash === '#cabinet'
-  const inCatalog = hash === '#catalog'
-  const inPricing = hash === '#pricing'
-  const inAccount = hash === '#account'
-  const inInfo = hash === '#support' || hash === '#terms'
+  const inCabinet = hashPath === 'cabinet'
+  const inCatalog = hashPath === 'catalog'
+  const inPricing = hashPath === 'pricing'
+  const inAccount = hashPath === 'account'
+  const inVerify = hashPath === 'verify-email'
+  const inReset = hashPath === 'reset-password'
+  const inInfo = hashPath === 'support' || hashPath === 'terms'
 
   useEffect(() => {
     const onHashChange = () => {
@@ -255,14 +236,25 @@ function App() {
   }, [])
 
   useEffect(() => {
-    const target = hash.slice(1)
-    if (target) document.getElementById(target)?.scrollIntoView()
+    if (hashPath) document.getElementById(hashPath)?.scrollIntoView()
     else window.scrollTo(0, 0)
-  }, [hash])
+  }, [hashPath])
 
-  function saveName(value) {
-    setName(value)
-    try { localStorage.setItem('zungo-profile-name', JSON.stringify(value)) } catch { /* Storage may be unavailable. */ }
+  async function saveName(value) {
+    const result = await api('/api/auth/me', { method: 'PATCH', body: { name: value } })
+    if (result.ok) setUser(result.data.user)
+    return result.ok
+  }
+
+  function handleAuth(nextUser) {
+    setUser(nextUser)
+    window.location.hash = '#cabinet'
+  }
+
+  async function logout() {
+    await api('/api/auth/logout', { method: 'POST' })
+    setUser(null)
+    window.location.hash = '#top'
   }
 
   function toggleFavorite(id) {
@@ -296,19 +288,26 @@ function App() {
             <a href="#catalog" aria-current={inCatalog ? 'page' : undefined}>Ігри</a>
             <a href="#how-it-works">Як це працює</a>
             <a href="#pricing" aria-current={inPricing ? 'page' : undefined}>Ціни</a>
-            <a href="#account" aria-current={inAccount ? 'page' : undefined}>Увійти</a>
-            <a className="cabinet-link" href="#cabinet" aria-current={inCabinet ? 'page' : undefined}>Кабінет</a>
+            {user ? <>
+              <a className="cabinet-link" href="#cabinet" aria-current={inCabinet ? 'page' : undefined}>Кабінет</a>
+              <button className="nav-button" type="button" onClick={logout}>Вийти</button>
+            </> : <a href="#account" aria-current={inAccount ? 'page' : undefined}>Увійти</a>}
           </nav>
         </div>
       </header>
-      {inCabinet ? <Cabinet name={name} onNameChange={saveName} games={games} favorites={favorites} onSelect={setSelected} onToggleFavorite={toggleFavorite} /> : inPricing ? <Pricing /> : inInfo ? (
+      {inCabinet ? (
+        authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
+          : user ? <Cabinet name={user.name || 'Гравець'} email={user.email} onNameChange={saveName} games={games} favorites={favorites} onSelect={setSelected} onToggleFavorite={toggleFavorite} />
+            : <AccountPage notice="Увійдіть, щоб відкрити особистий кабінет." onAuth={handleAuth} />
+      ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} /> : inPricing ? <Pricing /> : inInfo ? (
         <main className="cabinet">
           <span className="eyebrow">ZUNGO</span>
-          <h1>{hash === '#support' ? 'Підтримка' : 'Умови'}</h1>
-          <p className="page-intro">{hash === '#support' ? 'Контакти підтримки з’являться пізніше.' : 'Умови користування будуть опубліковані пізніше.'}</p>
+          <h1>{hashPath === 'support' ? 'Підтримка' : 'Умови'}</h1>
+          <p className="page-intro">{hashPath === 'support' ? 'Контакти підтримки з’являться пізніше.' : 'Умови користування будуть опубліковані пізніше.'}</p>
         </main>
       ) : inAccount ? (
-        <AccountPreview />
+        user ? <main className="cabinet"><p className="page-intro">Ви вже увійшли як {user.email}. <a className="text-button" href="#cabinet">Перейти до кабінету →</a></p></main>
+          : <AccountPage onAuth={handleAuth} />
       ) : <main id="top">
         {!inCatalog && <section className="hero-section">
           <div className="hero-copy">

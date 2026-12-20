@@ -147,6 +147,14 @@ footer a:hover, nav a[aria-current="page"] { color: #b696ff; }
 .account-tabs button[aria-pressed="true"] { background: #8054e7; color: white; }
 .preview-fields { display: grid; gap: 14px; margin-top: 20px; }
 .preview-fields label { display: grid; gap: 6px; font-size: 14px; color: #d2cce2; }
-.preview-fields input { width: 100%; padding: 12px; border: 1px solid #403953; border-radius: 10px; background: #151522; color: #b6b2ca; opacity: 1; }
-.preview-fields .primary-button { justify-content: center; margin-top: 0; border: 0; opacity: .65; cursor: default; }
+.preview-fields input { width: 100%; padding: 12px; border: 1px solid #403953; border-radius: 10px; background: #151522; color: #fff; opacity: 1; }
+.preview-fields input:focus { border-color: #b696ff; outline: 0; }
+.preview-fields .primary-button { justify-content: center; margin-top: 0; border: 0; }
+.preview-fields .primary-button:disabled, .preview-fields .small-button:disabled { opacity: .65; cursor: default; }
 .text-button { display: block; border: 0; background: transparent; color: #bda4ff; padding: 0; margin-top: 16px; }
+
+.form-message { padding: 10px 12px; border-radius: 10px; font-size: 14px; line-height: 1.5; border: 1px solid; }
+.form-message.error { color: #ffb4b4; background: #3a1d28; border-color: #6a2e3f; }
+.form-message.success { color: #b9f0cf; background: #1b3329; border-color: #2f6149; }
+.nav-button { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; padding: 0; }
+.nav-button:hover { color: white; }

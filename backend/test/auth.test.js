@@ -88,6 +88,12 @@ test("full flow: register, verify email, login, me, logout", async () => {
     assert.equal(me.json.user.email, "artem@example.com");
     assert.equal((await call("/auth/me")).status, 401);
 
+    const renamed = await call("/auth/me", { name: "  Нове ім’я " }, { method: "PATCH", cookie });
+    assert.equal(renamed.status, 200);
+    assert.equal(renamed.json.user.name, "Нове ім’я");
+    assert.equal((await call("/auth/me", { name: "" }, { method: "PATCH", cookie })).status, 400);
+    assert.equal((await call("/auth/me", { name: "Хакер" }, { method: "PATCH" })).status, 401);
+
     const out = await call("/auth/logout", {}, { cookie });
     assert.equal(out.status, 200);
   } finally { close(); }
