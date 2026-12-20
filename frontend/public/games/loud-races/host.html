@@ -20,28 +20,32 @@ body{background:var(--asphalt);color:var(--text);font-family:var(--body);overflo
 header{display:flex;align-items:center;gap:1.6vw}
 h1{font-family:var(--display);font-size:clamp(28px,5.6vw,92px);line-height:1;letter-spacing:-.01em;
   color:var(--yellow);flex:1;text-align:center;text-shadow:0 .06em 0 var(--flame)}
-.tools{display:flex;gap:.8vw;position:fixed;left:2.4vw;bottom:2.4vh;opacity:.75;z-index:10} /* над доріжками (z-index до 6), інакше під час гонки кнопки не натискаються */.tools:hover{opacity:1}
+.tools{display:flex;gap:.6vw;position:fixed;left:50%;transform:translateX(-50%);width:max-content;max-width:96vw;bottom:1.6vh;opacity:.8;z-index:10;align-items:center}
+.tools button,.tools .btn{font-size:clamp(11px,.95vw,15px);padding:.5em .9em;border-radius:10px;border-width:1px;white-space:nowrap}
+.tools button.go{font-size:clamp(11px,.95vw,15px);padding:.5em 1.1em;font-weight:800;border-width:1px}
+body:not([data-phase=lobby]) #bStart{display:none} /* над доріжками (z-index до 6), інакше під час гонки кнопки не натискаються */.tools:hover{opacity:1}
 button{font:600 clamp(13px,1.3vw,20px) var(--body);color:var(--text);background:#232838;border:2px solid var(--line);
   border-radius:12px;padding:.7em 1.1em;cursor:pointer}
 button:hover,.btn:hover{border-color:var(--yellow)}
 .btn{font:600 clamp(13px,1.3vw,20px) var(--body);color:var(--text);background:#232838;border:2px solid var(--line);
   border-radius:12px;padding:.7em 1.1em;text-decoration:none;display:inline-flex;align-items:center}
 button:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
-button.go{background:var(--yellow);color:#17140a;border-color:var(--yellow);font-weight:800;font-size:clamp(18px,2.2vw,34px);padding:.6em 1.6em}
+button.go{background:var(--yellow);color:#17140a;border-color:var(--yellow);font-weight:800;font-size:clamp(14px,1.5vw,22px);padding:.6em 1.6em}
 button.go:disabled{background:#2a2e3c;color:#6c7186;border-color:#2a2e3c;cursor:not-allowed}
 .sub{text-align:center;color:var(--muted);font-size:clamp(14px,1.8vw,28px)}
 main{flex:1;min-height:0;display:flex}
+h1{font-size:clamp(26px,4.6vw,76px)}
 
 /* ---- лобі ---- */
-#lobby{display:none;flex:1;gap:3vw;align-items:center;justify-content:center}
+#lobby{display:none;flex:1;min-height:0;gap:3vw;align-items:center;justify-content:center}
 body[data-phase=lobby] #lobby{display:flex}
-.steps{font-size:clamp(18px,2.4vw,40px);line-height:1.55;font-weight:600;max-width:30vw}
+.steps{font-size:clamp(14px,1.55vw,26px);line-height:1.5;font-weight:600;max-width:30vw;text-align:center}
 .steps b{color:var(--yellow)}
 .steps small{display:block;margin-top:2vh;font-size:clamp(11px,1.05vw,16px);color:var(--muted);word-break:break-all;font-weight:400}
 .qrbox{background:#fff;border-radius:2.2vh;padding:2vh;border:.6vh solid #473c1a;line-height:0}
-#qr svg{width:min(46vh,34vw);height:min(46vh,34vw);display:block}
+#qr svg{width:min(42vh,30vw);height:min(42vh,30vw);display:block}
 .roster{flex:1;max-width:26vw;align-self:stretch;display:flex;flex-direction:column;padding-top:2vh}
-.roster h2{font-family:var(--display);font-size:clamp(18px,2.4vw,40px);display:flex;justify-content:space-between}
+.roster h2{font-family:var(--display);font-size:clamp(15px,1.7vw,28px);display:flex;justify-content:space-between}
 .roster h2 span{color:var(--yellow)}
 #names{display:flex;flex-wrap:wrap;gap:.7vh .6vw;margin-top:2vh;overflow:hidden;align-content:flex-start}
 .chip{background:#232838;border-radius:999px;padding:.35em .9em;font-size:clamp(13px,1.5vw,24px);display:flex;gap:.5em;align-items:center}
@@ -59,7 +63,7 @@ body:not([data-phase=lobby]) #track{display:flex;margin-bottom:max(8vh,60px)} /*
   background-size:100% 2px;background-repeat:repeat-x;background-position:0 50%}
 .lane .lab{position:absolute;left:1vw;top:50%;transform:translateY(-50%);font-weight:800;
   font-size:clamp(12px,1.6vw,26px);z-index:2;text-shadow:0 2px 6px #000;pointer-events:none;max-width:16vw;overflow:hidden;white-space:nowrap}
-.lane .car{--p:0;position:absolute;top:50%;left:calc(4vw + var(--p)*(100% - 4vw - 7vh));
+.lane .car{--p:0;--cw:7vh;position:absolute;top:50%;left:calc(4vw + var(--p)*(100% - 4vw - var(--cw)));
   transform:translateY(-50%) scaleX(-1);font-size:clamp(24px,6vh,70px);line-height:1;transition:left .14s linear;z-index:1}
 .lane .car{filter:drop-shadow(0 3px 4px #000a)}
 .finish{position:absolute;right:0;top:0;bottom:0;width:1.6vw;border-radius:0 10px 10px 0;z-index:0;
@@ -73,16 +77,27 @@ body[data-phase=done] .win{display:flex}
 .win .who{font-family:var(--display);font-size:clamp(34px,8vw,130px);color:var(--yellow);text-shadow:0 .05em 0 var(--flame);max-width:90%;overflow-wrap:anywhere}
 .win ol{font-size:clamp(18px,2.6vw,42px);font-weight:600;list-style:none;padding:0;display:grid;gap:.5vh;text-align:left}
 .win ol li span{color:var(--muted);margin-right:.6em}
-@media (prefers-reduced-motion:reduce){.lane .car{transition:none}}
+/* тема «Новий рік»: сині сутінки, сніг, олені з санями замість машинок */
+body[data-theme=newyear]{--asphalt:#0a1b3a;--lane:#142b52;--line:#2f5a9a;--muted:#a9c4e6;background:var(--asphalt)}
+body[data-theme=newyear] .lane{background-image:repeating-linear-gradient(90deg,transparent 0 3.2vw,#ffffff22 3.2vw 4.4vw);box-shadow:inset 0 -.6vh 0 #ffffff33}
+body[data-theme=newyear] .lane .car{--cw:11vh;font-size:clamp(22px,5vh,58px);letter-spacing:-.15em}
+body[data-theme=newyear] .cd,body[data-theme=newyear] .win{background:#0a1b3aee}
+body[data-theme=newyear]::before{content:"";position:fixed;left:0;top:-400px;width:100%;height:calc(100% + 400px);z-index:7;pointer-events:none;opacity:.55;will-change:transform;
+  background-image:radial-gradient(circle,#fff 0 1.8px,transparent 2.8px),radial-gradient(circle,#ffffffcc 0 1.3px,transparent 2.2px),radial-gradient(circle,#fff 0 2.3px,transparent 3.3px);
+  background-size:200px 200px,400px 400px,400px 400px;background-position:20px 30px,150px 200px,330px 300px;animation:fhsnow 24s linear infinite}
+@keyframes fhsnow{to{transform:translateY(400px)}}
+@media (prefers-reduced-motion:reduce){.lane .car{transition:none}body[data-theme=newyear]::before{animation:none}}
 </style>
 </head>
 <body data-phase="lobby">
 <div class="tools">
+  <button class="go" id="bStart" disabled>▶ Старт</button>
   <a class="btn" href="/">← FunHost</a>
   <button id="bFull">⛶ На весь екран</button>
   <button id="bBot">+ Тестовий гонщик</button>
   <button id="bReset">↺ Скинути гонку</button>
   <button id="bClear">✕ Прибрати всіх</button>
+  <button id="bTheme" title="Змінити тему гри"></button>
 </div>
 <header><h1>ГУЧНІ ПЕРЕГОНИ</h1></header>
 <p class="sub">Хто голосніше кричить, той швидше їде. Першим на фініші — переможець!</p>
@@ -95,7 +110,7 @@ body[data-phase=done] .win{display:flex}
       3. Дозволь <b>мікрофон</b><br>
       4. Чекай старту і <b>КРИЧИ!</b>
       <small id="link"></small>
-      <p style="margin:.6em 0 0;font-weight:700">Або на <b>funhost.app/#join</b> введіть код:</p><div id="code" style="font:800 clamp(28px,4vw,64px) var(--display, inherit);letter-spacing:.06em"></div>
+      <p style="margin:.8em 0 0;font-weight:700;font-size:.9em">Або на <b>funhost.app/#join</b> введіть код:</p><div id="code" style="font:800 clamp(24px,3vw,48px) var(--display, inherit);letter-spacing:.06em"></div>
     </div>
     <div class="qrbox"><div id="qr"></div></div>
     <div class="roster">
@@ -116,13 +131,17 @@ body[data-phase=done] .win{display:flex}
   </section>
 </main>
 
-<div class="lobbybar" id="lobbybar"><button class="go" id="bStart" disabled>▶ Старт</button></div>
 
 <script src="../_shared/qrcode.js"></script>
 <script src="../_shared/funhost-game.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let room = null, built = '', lastPlayers = [];
+// Тема гри (лише на екрані ведучого): звичайна з машинками або новорічна з оленями й санями.
+const THEMES = { default: { name: '🏎️ Звичайна', car: '🏎️' }, newyear: { name: '🎄 Новорічна', car: '🦌🛷' } };
+let theme = 'default';
+try { const t = localStorage.getItem('fh_races_theme'); if (THEMES[t]) theme = t; } catch (e) {}
+function applyTheme() { document.body.dataset.theme = theme; $('bTheme').textContent = 'Тема: ' + THEMES[theme].name; built = ''; if (lastPlayers.length && document.body.dataset.phase !== 'lobby') { buildTrack(lastPlayers); built = lastPlayers.map(p => p.id).join(','); } }
 
 const game = FunHost.host({
   game: 'loud-races',
@@ -138,7 +157,6 @@ function render(s) {
   $('count').textContent = ps.length;
   $('empty').style.display = ps.length ? 'none' : 'block';
   $('bStart').disabled = !ps.length;
-  $('lobbybar').style.display = s.phase === 'lobby' ? 'flex' : 'none';
   $('names').innerHTML = ps.map(p => `<span class="chip ${p.on ? '' : 'off'}"><i style="background:hsl(${p.hue} 85% 58%)"></i>${esc(p.name)}<button class="x" data-kick="${p.id}" title="Прибрати" aria-label="Прибрати ${esc(p.name)}">×</button></span>`).join('');
 
   if (s.phase === 'lobby') { built = ''; return; }
@@ -158,12 +176,14 @@ function buildTrack(ps) {
   for (const p of ps) {
     const l = document.createElement('div'); l.className = 'lane';
     l.innerHTML = `<span class="lab" style="color:hsl(${p.hue} 90% 70%)">${esc(p.name)}</span>
-      <span class="car" id="c${p.id}" style="filter:hue-rotate(${(p.hue + 150) % 360}deg) drop-shadow(0 3px 4px #000a)">🏎️</span><i class="finish"></i>`;
+      <span class="car" id="c${p.id}" style="filter:hue-rotate(${(p.hue + 150) % 360}deg) drop-shadow(0 3px 4px #000a)">${THEMES[theme].car}</span><i class="finish"></i>`;
     t.insertBefore(l, t.querySelector('.win'));
   }
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+$('bTheme').onclick = () => { theme = theme === 'default' ? 'newyear' : 'default'; try { localStorage.setItem('fh_races_theme', theme); } catch (e) {} applyTheme(); };
+applyTheme();
 $('bStart').onclick = () => send({ t: 'start' });
 $('bAgain').onclick = () => send({ t: 'reset' });
 $('bBot').onclick = () => send({ t: 'bot' });
