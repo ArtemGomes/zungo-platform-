@@ -8,7 +8,7 @@ body[data-theme=class]{--bg:#1f3a2e;--card:#2a4a3b;--line:#456b58;--text:#f2f5ee
   --o1:#f4a261;--o2:#8ecae6;--o3:#b7e4a1;--o4:#f28482;--ok:#9be39b;--bad:#ff8f8f;--glow:none}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%}
-body{background:var(--bg);color:var(--text);font-family:var(--body);-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:var(--body);font-variant-numeric:lining-nums;-webkit-tap-highlight-color:transparent}
 button{font:700 18px var(--body);cursor:pointer}
 .opt-1{--c:var(--o1)}.opt-2{--c:var(--o2)}.opt-3{--c:var(--o3)}.opt-4{--c:var(--o4)}
 

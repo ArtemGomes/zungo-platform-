@@ -42,8 +42,12 @@ body[data-phase=pick] .tools button{display:none}
 /* лобі */
 #sLobby{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:2.4vh;height:calc(100vh - 14vh);min-height:0;overflow:hidden}
 #sLobby.on{display:flex}
+#fh-demo{top:auto!important;bottom:34px}   /* плашка демо не закриває таймер угорі */
 .lhead{text-align:center}
-#lobbyTitle{text-transform:uppercase;margin-bottom:1.2vh}
+#lobbyTitle{text-transform:uppercase;margin-bottom:1.2vh;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+#lobbyTitle[data-len=m]{font-size:clamp(22px,3.2vw,54px)}
+#lobbyTitle[data-len=l]{font-size:clamp(18px,2.4vw,40px)}
+#lobbyTitle[data-len=xl]{font-size:clamp(16px,1.9vw,32px)}
 .steps{display:flex;justify-content:center;gap:2.4vw;flex-wrap:wrap;font-size:clamp(14px,min(1.7vw,2.6vh),28px);font-weight:600;color:var(--muted)}
 .steps b{color:var(--accent)}
 .lmain{flex:1;min-height:0;display:grid;grid-template-columns:1fr auto 1fr;gap:3vw;align-items:start}
@@ -68,11 +72,12 @@ body[data-phase=pick] .tools button{display:none}
 .empty{color:var(--muted);margin-top:1.4vh;font-size:clamp(14px,1.5vw,24px)}
 /* питання */
 .qtop{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-weight:600;font-size:clamp(16px,2vw,32px)}
+#qcap{flex:1;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2vw;font-size:.85em}
 .timer{height:14px;background:var(--card);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
 .timer i{display:block;height:100%;width:100%;background:var(--accent);transition:width 1s linear}
 body[data-phase=reveal] .timer{visibility:hidden}
 body[data-phase=reveal] #qimg{display:none!important}
-.tools .next{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:800;font-size:clamp(16px,1.8vw,26px);box-shadow:var(--glow)}
+.tools #bMain{width:15em;text-align:center}
 #qtext{font:800 clamp(26px,4vw,68px)/1.15 var(--body);text-align:center;margin:1vh 2vw}
 #qimg{display:none;max-height:26vh;max-width:70vw;margin:0 auto;border-radius:16px;object-fit:contain;border:2px solid var(--line)}
 #opts{display:grid;grid-template-columns:1fr 1fr;gap:1.4vw}
@@ -99,7 +104,10 @@ body[data-phase=reveal] .opt.yes{background:color-mix(in srgb,var(--ok) 22%,var(
 .row em{color:var(--ok);font-style:normal;margin-left:.6em}
 /* відлік */
 #sCountdown{align-items:center;justify-content:center;text-align:center;gap:3vh}
-#cdCap{font:800 clamp(22px,3.4vw,56px) var(--body);color:var(--muted)}
+#cdCap{font:800 clamp(22px,3.4vw,56px) var(--body);color:var(--muted);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-align:center}
+#cdCap[data-len=m]{font-size:clamp(20px,2.8vw,46px)}
+#cdCap[data-len=l]{font-size:clamp(18px,2.2vw,36px)}
+#cdCap[data-len=xl]{font-size:clamp(16px,1.8vw,30px)}
 #cdNum{font:800 clamp(140px,34vh,420px)/1 var(--display);color:var(--accent);text-shadow:var(--glow);animation:pop 1s ease-out}
 @keyframes pop{0%{transform:scale(2.2);opacity:0}25%{transform:scale(1);opacity:1}85%{transform:scale(.92);opacity:1}100%{transform:scale(.7);opacity:.2}}
 #cdQ{font:600 clamp(18px,2.4vw,40px) var(--body)}
@@ -128,10 +136,9 @@ body[data-phase=reveal] .opt.yes{background:color-mix(in srgb,var(--ok) 22%,var(
 <body data-phase="pick" data-theme="club">
 <div class="tools">
   <a href="/">← FunHost</a>
-  <button id="bNext" class="next" style="display:none">Далі →</button>
   <button id="bFull">⛶ На весь екран</button>
   <button id="bBot">+ Тестовий гравець</button>
-  <button id="bSkip">⏭ Показати відповідь</button>
+  <button id="bMain" style="display:none">⏭ Показати відповідь</button>
   <button id="bReset">↺ Почати спочатку</button>
   <button id="bClear">✕ Прибрати всіх</button>
 </div>
@@ -284,22 +291,25 @@ function render(s) {
   $('names').classList.toggle('huge', s.players.length > 24);
   $('empty').style.display = s.players.length ? 'none' : 'block';
   $('bStart').disabled = !s.players.length;
-  $('lobbyTitle').textContent = s.caption || s.title;
+  fit($('lobbyTitle'), s.caption || s.title);
   const names = $('names'); names.textContent = '';
   s.players.forEach(p => {
     const c = el('span', 'chip' + (p.on ? '' : ' off'));
     c.append(QuizStyle.avatar(p.av), document.createTextNode(p.name));
     const x = el('button', '', '×'); x.title = 'Прибрати'; x.onclick = () => send({ t: 'kick', pid: p.id }); c.append(x); names.append(c);
   });
-  $('bNext').style.display = s.phase === 'reveal' || s.phase === 'standings' ? '' : 'none';
-  $('bNext').textContent = s.phase === 'standings' ? 'Наступне питання →' : s.qi + 1 >= s.total ? 'Показати переможців →' : 'Рейтинг →';
+  // Одна кнопка в одному місці: відповідь → рейтинг → наступне питання (або переможці).
+  const mb = $('bMain'), ph = s.phase;
+  mb.style.display = ph === 'question' || ph === 'reveal' || ph === 'standings' ? '' : 'none';
+  mb.dataset.act = ph === 'question' ? 'skip' : 'next';
+  mb.textContent = ph === 'question' ? '⏭ Показати відповідь' : ph === 'standings' ? 'Наступне питання →' : s.qi + 1 >= s.total ? 'Показати переможців →' : 'Рейтинг →';
   if (s.phase === 'question' || s.phase === 'reveal') renderQuestion(s);
   if (s.phase === 'standings') renderStand(s);
   if (s.phase === 'podium') renderPodium(s);
 }
 let shownQ = -1, cdShown = '';
 function renderCountdown(s) {
-  $('cdCap').textContent = s.caption || s.title;
+  fit($('cdCap'), s.caption || s.title);
   $('cdQ').textContent = s.qi === 0 ? 'Гра починається! Приготуйтесь' : `Питання ${s.qi + 1} з ${s.total}`;
   const key = s.qi + ':' + s.cdLeft;
   if (key === cdShown) return;
@@ -328,6 +338,8 @@ function renderQuestion(s) {
     d.querySelector('.cnt').textContent = s.phase === 'reveal' ? s.counts[i] : '';
   });
 }
+// Довгі підписи зменшуємо за довжиною, щоб вони вміщалися у два рядки.
+function fit(node, text) { node.textContent = text; node.dataset.len = text.length > 60 ? 'xl' : text.length > 44 ? 'l' : text.length > 24 ? 'm' : 's'; }
 let standKey = '';
 function renderStand(s) {
   $('stCap').textContent = 'Після питання ' + (s.qi + 1) + ' з ' + s.total;
@@ -374,8 +386,7 @@ function renderPodium(s) {
   if (!steps[0]) rest.classList.add('on');
 }
 $('bStart').onclick = () => send({ t: 'start' });
-$('bNext').onclick = () => send({ t: 'next' });
-$('bSkip').onclick = () => send({ t: 'skip' });
+$('bMain').onclick = () => send({ t: $('bMain').dataset.act || 'next' });
 $('bBot').onclick = () => send({ t: 'bot' });
 $('bReset').onclick = () => send({ t: 'reset' });
 $('bAgain').onclick = () => send({ t: 'reset' });
