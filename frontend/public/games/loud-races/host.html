@@ -59,7 +59,7 @@ body[data-phase=lobby] #lobby{display:flex}
 
 /* ---- траса ---- */
 #track{display:none;flex:1;flex-direction:column;gap:.8vh;position:relative}
-body:not([data-phase=lobby]) #track{display:flex}
+body:not([data-phase=lobby]) #track{display:flex;margin-bottom:max(8vh,60px)} /* місце під панель кнопок, щоб не перекривала траси */
 .lane{flex:1;min-height:0;max-height:12vh;background:var(--lane);border-radius:10px;position:relative;
   background-image:repeating-linear-gradient(90deg,transparent 0 3.2vw,#1f2331 3.2vw 4.4vw);
   background-size:100% 2px;background-repeat:repeat-x;background-position:0 50%}
