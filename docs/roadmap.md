@@ -53,3 +53,7 @@
 - Пізніше саме в `canHost` (`backend/src/server.js`) додамо перевірку тарифу або разового запуску.
 - У production бекенд віддає й зібраний сайт (`frontend/dist`), тому весь проєкт публікується одним сервісом. Для вебсокетів потрібен хостинг із постійно працюючим Node.js (не serverless).
 - Локально: `npm run dev` у `backend` і `npm run dev` у `frontend`, сайт на `http://localhost:5173`.
+
+## Публікація
+
+Покрокова інструкція для Railway: `docs/deploy-railway.md`. Збірка й запуск описані в кореневому `package.json` (`npm run build`, `npm start`): сайт, акаунти й гра публікуються одним сервісом.

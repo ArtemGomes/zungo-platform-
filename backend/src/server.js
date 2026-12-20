@@ -6,9 +6,14 @@ const prisma = require("./config/prisma");
 const { attachLoudRaces } = require("./games/loud-races");
 
 const isProduction = process.env.NODE_ENV === "production";
-const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+// Публічна адреса сайту: потрібна для посилань у листах. Railway підставляє свій домен автоматично.
+const frontendUrl = process.env.FRONTEND_URL
+  || (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : "http://localhost:5173");
 const jwtSecret = process.env.JWT_SECRET;
 
+if (isProduction && frontendUrl.startsWith("http://localhost")) {
+  throw new Error("FRONTEND_URL must be set to the public site address (e.g. https://zungo.example.com) in production");
+}
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set (see backend/.env.example)");
 if (!jwtSecret || jwtSecret.length < 32) throw new Error("JWT_SECRET must be set and at least 32 characters long");
 
