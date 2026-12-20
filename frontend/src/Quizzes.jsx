@@ -4,7 +4,6 @@ import { ideaGroups, themes, answerOptions, accentPresets, bgPresets, fontChoice
 import { themeVars } from './quizStyle'
 
 const apiBase = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
-const plural = (n) => (n % 10 === 1 && n % 100 !== 11 ? 'запитання' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'запитання' : 'запитань')
 const letters = ['А', 'Б', 'В', 'Г']
 const blankQuestion = () => ({ text: '', options: ['', '', '', ''], correct: 0, allCorrect: false, imageId: null })
 const blankQuiz = () => ({ id: null, title: '', caption: '', theme: 'club', style: {}, answerSeconds: 20, isPublic: false, questions: [blankQuestion()] })
@@ -135,7 +134,7 @@ function QuizEditor({ initial, onClose, onSaved }) {
 
   return (
     <div className="quiz-editor">
-      <button className="text-button" type="button" onClick={onClose}>← До списку вікторин</button> <a className="text-button" href="/games/evening-quiz/host.html">До запуску гри</a>
+      <button className="text-button" type="button" onClick={onClose}>← До бібліотеки вікторин</button>
       <h1>{quiz.id ? 'Редагування вікторини' : 'Нова вікторина'}</h1>
 
       <section className="q-card">
@@ -253,132 +252,27 @@ function QuizEditor({ initial, onClose, onSaved }) {
   )
 }
 
-export function QuizzesPage({ isAdmin = false }) {
-  const [list, setList] = useState(null)
-  const [editing, setEditing] = useState(() => (new URLSearchParams(window.location.hash.split('?')[1] || '').get('new') ? blankQuiz() : null))
+const LIBRARY = '/games/evening-quiz/host.html'
+
+// Лише редактор вікторини. Бібліотека (список, опубліковані, запуск) живе на сторінці запуску гри.
+export function QuizzesPage() {
+  const params = new URLSearchParams(window.location.hash.split('?')[1] || '')
+  const editId = params.get('edit')
+  const [editing, setEditing] = useState(() => (params.get('new') ? blankQuiz() : null))
   const [error, setError] = useState('')
-  const [tick, setTick] = useState(0)
-  const [tab, setTab] = useState('mine')
-  const [library, setLibrary] = useState(null)
-  const [search, setSearch] = useState('')
-  const [deep] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || ''))
+  const hasTarget = Boolean(editing || editId)
 
   useEffect(() => {
-    let alive = true
-    api('/api/quizzes').then((result) => {
-      if (!alive) return
-      if (result.ok) setList(result.data.quizzes)
-      else setError(result.data.error || 'Не вдалося завантажити вікторини.')
-    })
-    return () => { alive = false }
-  }, [tick])
-
-  useEffect(() => {
-    if (tab !== 'library') return undefined
-    let alive = true
-    const timer = setTimeout(() => {
-      api(`/api/quizzes/library?q=${encodeURIComponent(search.trim())}`).then((result) => {
-        if (!alive) return
-        if (result.ok) setLibrary(result.data.quizzes)
-        else setError(result.data.error || 'Не вдалося завантажити бібліотеку.')
+    if (!hasTarget) { window.location.replace(LIBRARY); return }
+    if (editId) {
+      api(`/api/quizzes/${editId}`).then((result) => {
+        if (result.ok) setEditing(result.data.quiz)
+        else setError(result.data.error || 'Не вдалося відкрити вікторину.')
       })
-    }, 250)
-    return () => { alive = false; clearTimeout(timer) }
-  }, [tab, search, tick])
+    }
+  }, [hasTarget, editId])
 
-  async function copy(quiz) {
-    const result = await api(`/api/quizzes/library/${quiz.id}/copy`, { method: 'POST', body: {} })
-    if (!result.ok) return setError(result.data.error || 'Не вдалося скопіювати.')
-    setError('')
-    setEditing(result.data.quiz)
-  }
-  async function unpublish(quiz) {
-    if (!window.confirm(`Зняти «${quiz.title}» з публікації?`)) return
-    const result = await api(`/api/admin/quizzes/${quiz.id}/unpublish`, { method: 'POST', body: {} })
-    if (result.ok) setTick((t) => t + 1)
-    else setError(result.data.error || 'Не вдалося зняти з публікації.')
-  }
-  useEffect(() => {
-    if (deep.get('edit')) api(`/api/quizzes/${deep.get('edit')}`).then((result) => { if (result.ok) setEditing(result.data.quiz) })
-  }, [deep])
-
-  async function open(id) {
-    const result = await api(`/api/quizzes/${id}`)
-    if (result.ok) setEditing(result.data.quiz)
-    else setError(result.data.error || 'Не вдалося відкрити вікторину.')
-  }
-  async function remove(quiz) {
-    if (!window.confirm(`Видалити вікторину «${quiz.title}»?`)) return
-    const result = await api(`/api/quizzes/${quiz.id}`, { method: 'DELETE' })
-    if (result.ok) setTick((t) => t + 1)
-    else setError(result.data.error || 'Не вдалося видалити.')
-  }
-
-  if (editing) return <main className="cabinet quizzes"><QuizEditor key={editing.id || 'new'} initial={editing} onClose={() => { setEditing(null); setTick((t) => t + 1) }} onSaved={() => setTick((t) => t + 1)} /></main>
-
-  const mineShown = (list || []).filter((q) => q.title.toLocaleLowerCase('uk').includes(search.trim().toLocaleLowerCase('uk')))
-
-  return (
-    <main className="cabinet quizzes">
-      <div className="lib-head">
-        <div>
-          <a className="text-button" href="/games/evening-quiz/host.html">← До запуску гри</a>
-          <h1>Бібліотека вікторин</h1>
-        </div>
-        <button className="primary-button" type="button" onClick={() => setEditing(blankQuiz())}>+ Створити</button>
-      </div>
-      <div className="lib-bar">
-        <div className="quiz-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={tab === 'mine'} onClick={() => setTab('mine')}>Мої</button>
-          <button type="button" role="tab" aria-selected={tab === 'library'} onClick={() => setTab('library')}>Опубліковані</button>
-        </div>
-        <input className="library-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Пошук за назвою…" />
-      </div>
-      {error && <p className="form-message" role="status">{error}</p>}
-
-      {tab === 'library' ? (
-        library === null ? <p className="empty">Завантаження…</p> : library.length === 0
-          ? <p className="empty">Тут поки порожньо. Зробіть свою вікторину публічною — і вона з’явиться в цій бібліотеці.</p>
-          : <div className="qgrid">{library.map((q) => (
-            <QuizCard key={q.id} q={q} author={q.mine ? 'ви' : q.author || 'гість'}
-              actions={<>
-                {!q.mine && <button className="card-action primary" type="button" onClick={() => copy(q)}>Скопіювати до себе</button>}
-                {q.mine && <a className="card-action primary" href={`/games/evening-quiz/host.html?quiz=${q.id}`}>▶ Запустити</a>}
-                {isAdmin && <button className="card-action" type="button" onClick={() => unpublish(q)}>Зняти</button>}
-              </>} />
-          ))}</div>
-      ) : list === null ? <p className="empty">Завантаження…</p> : list.length === 0 ? (
-        <div className="lib-empty"><p>Поки що немає жодної вікторини.</p><button className="primary-button" type="button" onClick={() => setEditing(blankQuiz())}>+ Створити першу</button></div>
-      ) : (
-        <div className="qgrid">{mineShown.map((q) => (
-          <QuizCard key={q.id} q={q} author="ви" badge={q.isPublic ? '🌍 Публічна' : '🔒 Приватна'}
-            actions={<>
-              <a className="card-action primary" href={`/games/evening-quiz/host.html?quiz=${q.id}`}>▶ Запустити</a>
-              <button className="card-action" type="button" onClick={() => open(q.id)}>Редагувати</button>
-              <button className="card-action" type="button" onClick={() => remove(q)} aria-label={`Видалити ${q.title}`}>🗑</button>
-            </>} />
-        ))}</div>
-      )}
-    </main>
-  )
-}
-
-// Картушка вікторини: обкладинка в кольорах її оформлення, кількість запитань, автор і дії.
-function QuizCard({ q, author, badge, actions }) {
-  const vars = themeVars(q.theme, q.style)
-  return (
-    <article className="qcard">
-      <div className="qcover" style={{ ...vars, background: `linear-gradient(135deg, ${vars['--bg']}, color-mix(in srgb, ${vars['--accent']} 55%, ${vars['--bg']}))` }}>
-        <span className="qcover-title" style={{ color: vars['--text'], fontFamily: vars['--display'] }}>{q.caption || q.title}</span>
-        <span className="qcount">{q.count} {plural(q.count)}</span>
-        {badge && <span className="qbadge">{badge}</span>}
-      </div>
-      <div className="qbody">
-        <h3>{q.title}</h3>
-        <p className="admin-none">{author} · {q.answerSeconds} с · «{themes.find((t) => t.id === q.theme)?.name || q.theme}»</p>
-        {q.sample?.length > 0 && <p className="library-sample">{q.sample.join(' · ')}</p>}
-        <div className="qactions">{actions}</div>
-      </div>
-    </article>
-  )
+  if (error) return <main className="cabinet quizzes"><p className="form-message" role="status">{error}</p><a className="text-button" href={LIBRARY}>← До бібліотеки вікторин</a></main>
+  if (!editing) return <main className="cabinet quizzes"><p className="empty">Завантаження…</p></main>
+  return <main className="cabinet quizzes"><QuizEditor key={editing.id || 'new'} initial={editing} onClose={() => { window.location.href = LIBRARY }} onSaved={() => {}} /></main>
 }
