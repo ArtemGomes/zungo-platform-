@@ -438,8 +438,8 @@ nav { align-items: center; }
 /* ===== Тема сайту (вмикається в адмінці): html[data-site-theme] ===== */
 .santa-hat { display: none; }
 html[data-site-theme="newyear"] .brand-mark { position: relative; overflow: visible; }
-html[data-site-theme="newyear"] .santa-hat { display: block; position: absolute; width: 112%; aspect-ratio: 64 / 56; top: -64%; left: -34%; right: auto; transform: scaleX(-1) rotate(16deg); pointer-events: none;
-  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 56'><path d='M6 46C8 22 24 6 46 6c-4 8-2 16 4 22 4 4 8 10 8 18z' fill='%23e5252f'/><path d='M6 46C8 30 14 20 24 12c-4 10-4 22-2 34z' fill='%23b3141e' opacity='.55'/><rect x='2' y='40' width='60' height='14' rx='7' fill='%23fff'/><circle cx='50' cy='8' r='7' fill='%23fff'/></svg>") center / contain no-repeat; filter: drop-shadow(0 2px 2px #0006); }
+html[data-site-theme="newyear"] .santa-hat { display: block; position: absolute; width: 132%; aspect-ratio: 80 / 60; top: -58%; left: -20%; right: auto; transform: rotate(-9deg); transform-origin: 60% 80%; pointer-events: none;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 60'><path d='M14 44C12 30 28 16 52 18C64 19 70 28 70 44Z' fill='%23e5252f'/><path d='M14 44C12 34 8 36 5 44C3 48 6 52 12 52Z' fill='%23e5252f'/><path d='M14 44C13 34 22 21 40 18C28 26 26 34 28 44Z' fill='%23b3141e' opacity='.5'/><circle cx='6' cy='48' r='6.5' fill='%23fff'/><rect x='8' y='41' width='66' height='14' rx='7' fill='%23fff'/></svg>") center / contain no-repeat; filter: drop-shadow(0 2px 2px #0006); }
 /* гірлянда під шапкою: різнокольорові вогники, що м'яко мерехтять */
 html[data-site-theme="newyear"] .site-header { position: relative; border-bottom-color: transparent; }
 html[data-site-theme="newyear"] .site-header::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 5px; pointer-events: none;
