@@ -15,7 +15,7 @@ const plans = [
 function Pricing() {
   return (
     <main className="cabinet">
-      <span className="eyebrow">ZUNGO</span>
+      <span className="eyebrow">FunHost</span>
       <h1>Тарифи</h1>
       <p className="page-intro">Оберіть формат доступу для своєї події.</p>
       <div className="plan-grid">
@@ -180,7 +180,7 @@ function App() {
   const [user, setUser] = useState(null)
   const [authStatus, setAuthStatus] = useState('loading')
   const [favorites, setFavorites] = useState(() => {
-    const stored = readLocal('zungo-favorites', [])
+    const stored = readLocal('funhost-favorites', readLocal('zungo-favorites', []))
     return Array.isArray(stored) ? stored : []
   })
   useEffect(() => {
@@ -260,7 +260,7 @@ function App() {
   function toggleFavorite(id) {
     const next = favorites.includes(id) ? favorites.filter((item) => item !== id) : [...favorites, id]
     setFavorites(next)
-    try { localStorage.setItem('zungo-favorites', JSON.stringify(next)) } catch { /* Storage may be unavailable. */ }
+    try { localStorage.setItem('funhost-favorites', JSON.stringify(next)) } catch { /* Storage may be unavailable. */ }
   }
 
   useEffect(() => {
@@ -281,8 +281,8 @@ function App() {
     <>
       <header className="site-header">
         <div className="header-inner">
-          <a className="brand" href="#top" aria-label="ZUNGO, на початок">
-            <span className="brand-mark">Z</span> ZUNGO
+          <a className="brand" href="#top" aria-label="FunHost, на початок">
+            <span className="brand-mark">F</span> FunHost
           </a>
           <nav aria-label="Основна навігація">
             <a href="#catalog" aria-current={inCatalog ? 'page' : undefined}>Ігри</a>
@@ -301,7 +301,7 @@ function App() {
             : <AccountPage notice="Увійдіть, щоб відкрити особистий кабінет." onAuth={handleAuth} />
       ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} /> : inPricing ? <Pricing /> : inInfo ? (
         <main className="cabinet">
-          <span className="eyebrow">ZUNGO</span>
+          <span className="eyebrow">FunHost</span>
           <h1>{hashPath === 'support' ? 'Підтримка' : 'Умови'}</h1>
           <p className="page-intro">{hashPath === 'support' ? 'Контакти підтримки з’являться пізніше.' : 'Умови користування будуть опубліковані пізніше.'}</p>
         </main>
@@ -355,7 +355,7 @@ function App() {
           <p>Перегляньте каталог, оберіть гру та ознайомтеся з її описом. Запуск ігрових сесій з’явиться пізніше.</p>
         </section>}
       </main>}
-      <footer><span>© ZUNGO</span><a href="#support">Підтримка</a><a href="#terms">Умови</a></footer>
+      <footer><span>© FunHost</span><a href="#support">Підтримка</a><a href="#terms">Умови</a></footer>
       {selected && (
         <div className="modal-backdrop" onClick={() => setSelected(null)}>
           <section className="modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title" onClick={(event) => event.stopPropagation()}>

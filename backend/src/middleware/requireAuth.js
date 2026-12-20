@@ -1,6 +1,6 @@
 const jwt = require("jsonwebtoken");
 
-const COOKIE_NAME = "zungo_token";
+const COOKIE_NAME = "funhost_token";
 
 function createRequireAuth({ prisma, jwtSecret }) {
   return async function requireAuth(req, res, next) {

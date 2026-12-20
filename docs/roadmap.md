@@ -1,4 +1,4 @@
-# План ZUNGO Platform
+# План FunHost Platform
 
 ## Перша версія
 

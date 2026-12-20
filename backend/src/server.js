@@ -12,14 +12,14 @@ const frontendUrl = process.env.FRONTEND_URL
 const jwtSecret = process.env.JWT_SECRET;
 
 if (isProduction && frontendUrl.startsWith("http://localhost")) {
-  throw new Error("FRONTEND_URL must be set to the public site address (e.g. https://zungo.example.com) in production");
+  throw new Error("FRONTEND_URL must be set to the public site address (e.g. https://funhost.example.com) in production");
 }
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set (see backend/.env.example)");
 if (!jwtSecret || jwtSecret.length < 32) throw new Error("JWT_SECRET must be set and at least 32 characters long");
 
 const mailer = createMailer({
   apiKey: process.env.RESEND_API_KEY,
-  from: process.env.MAIL_FROM || "ZUNGO <onboarding@resend.dev>",
+  from: process.env.MAIL_FROM || "FunHost <onboarding@resend.dev>",
   frontendUrl,
 });
 
@@ -28,7 +28,7 @@ const app = createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction });
 const PORT = process.env.PORT || 3000;
 
 const server = app.listen(PORT, () => {
-  console.log(`ZUNGO API running on http://localhost:${PORT}`);
+  console.log(`FunHost API running on http://localhost:${PORT}`);
 });
 
 // Гра «Гучні перегони» працює на тому ж сервері (вебсокет /ws/loud-races).

@@ -1,8 +1,8 @@
 {
-  "name": "zungo-platform",
+  "name": "funhost-platform",
   "version": "1.0.0",
   "private": true,
-  "description": "ZUNGO — ігрова платформа для подій (сайт, акаунти, ігри) в одному сервісі",
+  "description": "FunHost — ігрова платформа для подій (сайт, акаунти, ігри) в одному сервісі",
   "engines": {
     "node": "22.x"
   },

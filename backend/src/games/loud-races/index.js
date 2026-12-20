@@ -1,6 +1,6 @@
-// Гучні перегони — ігровий сервер, вбудований у бекенд ZUNGO.
+// Гучні перегони — ігровий сервер, вбудований у бекенд FunHost.
 // Працює на тому ж HTTP-сервері через вебсокет /ws/loud-races. Кімнати живуть у пам'яті.
-// Гості підключаються без акаунта, а створити кімнату (бути ведучим) може лише користувач ZUNGO.
+// Гості підключаються без акаунта, а створити кімнату (бути ведучим) може лише користувач FunHost.
 const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 const { WebSocketServer } = require("ws");
@@ -45,7 +45,7 @@ function readCookie(header, name) {
 
 /**
  * @param server       http.Server, на якому працює бекенд
- * @param jwtSecret    секрет сесій ZUNGO (щоб розпізнати користувача за cookie)
+ * @param jwtSecret    секрет сесій FunHost (щоб розпізнати користувача за cookie)
  * @param frontendUrl  адреса сайту (для перевірки Origin у режимі розробки)
  * @param canHost      async (userId) => boolean — чи може користувач запускати гру
  */
@@ -85,7 +85,7 @@ function attachLoudRaces(server, { jwtSecret, frontendUrl, canHost }) {
 
     if (m.t === "host") {
       if (!ws.userId) {
-        return send(ws, { t: "err", code: "auth", msg: "Щоб запустити гру, увійдіть у свій акаунт ZUNGO." });
+        return send(ws, { t: "err", code: "auth", msg: "Щоб запустити гру, увійдіть у свій акаунт FunHost." });
       }
       let allowed = false;
       try { allowed = await canHost(ws.userId); } catch { /* вважаємо, що не можна */ }

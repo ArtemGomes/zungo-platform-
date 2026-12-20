@@ -33,7 +33,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use(cookieParser());
 
   app.get("/api/health", (req, res) => {
-    res.json({ status: "ok", platform: "ZUNGO", message: "API is running" });
+    res.json({ status: "ok", platform: "FunHost", message: "API is running" });
   });
 
   app.use("/api/games", catalogRouter);
