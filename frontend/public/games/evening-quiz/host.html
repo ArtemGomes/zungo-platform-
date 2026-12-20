@@ -7,13 +7,14 @@
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&family=Unbounded:wght@800&family=Playfair+Display:wght@800&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css">
 <style>
-body{display:flex;flex-direction:column;padding:2vh 2.4vw 13vh;gap:2vh;min-height:100vh}
+body{display:flex;flex-direction:column;padding:2vh 2.4vw 10vh;gap:2vh;min-height:100vh}
 h1{font-family:var(--display);font-size:clamp(26px,4.4vw,72px);line-height:1.05;text-align:center}
 .cap{text-align:center;color:var(--muted);font-size:clamp(16px,2vw,32px)}
 .screen{display:none;flex:1;flex-direction:column;gap:2vh}
 body[data-phase=pick] #sPick,body[data-phase=lobby] #sLobby,body[data-phase=question] #sQuestion,body[data-phase=reveal] #sQuestion,body[data-phase=podium] #sPodium,body[data-phase=countdown] #sCountdown{display:flex}
-.tools{position:fixed;left:2vw;bottom:2vh;display:flex;gap:.8vw;flex-wrap:wrap;z-index:10;opacity:.85}
-.tools button,.tools a{font:600 clamp(13px,1.2vw,18px) var(--body);color:var(--text);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:.6em 1em;text-decoration:none;cursor:pointer}
+.tools{position:fixed;left:50%;transform:translateX(-50%);bottom:1.6vh;display:flex;gap:.6vw;flex-wrap:wrap;justify-content:center;max-width:96vw;z-index:10;opacity:.85}
+body[data-phase=pick] .tools{position:static;transform:none;margin:2vh auto 0}
+.tools button,.tools a{font:600 clamp(11px,.95vw,14px) var(--body);color:var(--text);background:var(--card);border:2px solid var(--line);border-radius:10px;padding:.45em .85em;text-decoration:none;cursor:pointer}
 .tools button:hover,.tools a:hover{border-color:var(--accent)}
 .big{font:800 clamp(18px,2.2vw,34px) var(--body);padding:.7em 1.6em;border-radius:16px;border:0;background:var(--accent);color:var(--accent-text);box-shadow:var(--glow)}
 .big:disabled{opacity:.4;cursor:not-allowed}
@@ -39,25 +40,32 @@ body[data-phase=pick] #sPick,body[data-phase=lobby] #sLobby,body[data-phase=ques
 .fhlib-card .fhlib-act .go{background:var(--accent);color:var(--accent-text);border-color:transparent}
 body[data-phase=pick] .tools button{display:none}
 /* лобі */
-#sLobby{flex-direction:row;align-items:center;justify-content:center;gap:3vw;height:calc(100vh - 19vh);min-height:0;overflow:hidden}
+#sLobby{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:2.4vh;height:calc(100vh - 14vh);min-height:0;overflow:hidden}
 #sLobby.on{display:flex}
-.steps{font-size:clamp(14px,min(2.1vw,3.2vh),34px);line-height:1.5;font-weight:600;max-width:28vw}
+.lhead{text-align:center}
+#lobbyTitle{text-transform:uppercase;margin-bottom:1.2vh}
+.steps{display:flex;justify-content:center;gap:2.4vw;flex-wrap:wrap;font-size:clamp(14px,min(1.7vw,2.6vh),28px);font-weight:600;color:var(--muted)}
 .steps b{color:var(--accent)}
-#qrbox{background:#fff;padding:1.2vw;border-radius:20px;width:min(28vw,48vh);aspect-ratio:1;box-shadow:var(--glow)}
+.lmain{flex:1;min-height:0;display:grid;grid-template-columns:1fr auto 1fr;gap:3vw;align-items:start}
+.lcenter{grid-column:2;display:flex;flex-direction:column;align-items:center;text-align:center}
+#qrbox{background:#fff;padding:1.1vw;border-radius:20px;width:min(26vw,40vh);aspect-ratio:1;box-shadow:var(--glow)}
 #qrbox svg{width:100%;height:100%}
-#join{color:var(--muted);text-align:center;margin-top:1.4vh;font-size:clamp(13px,1.4vw,22px)}#join b{color:var(--text)}
-#code{font:800 clamp(30px,4.6vw,76px) var(--display);text-align:center;color:var(--accent);letter-spacing:.06em}
-#link{color:var(--muted);margin-top:1vh;text-align:center;font-size:clamp(12px,1.2vw,18px)}
-.roster{min-width:16vw;max-width:34vw;flex:1;height:100%;display:flex;flex-direction:column;min-height:0}
-.roster .startrow{margin:1vh 0}
-#names{overflow-y:auto;align-content:flex-start;min-height:0}
-#names.many{gap:5px}#names.many .chip{font-size:clamp(11px,.95vw,15px);padding:.1em .5em;gap:4px}#names.huge .chip{font-size:clamp(10px,.8vw,13px);padding:.05em .4em}
-.roster h2{font-size:clamp(20px,2.2vw,34px);display:flex;justify-content:space-between}
-#names{display:flex;flex-wrap:wrap;gap:8px;margin-top:1.2vh}
-.chip{display:inline-flex;gap:8px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:99px;padding:.3em .9em;font-weight:600;font-size:clamp(14px,1.5vw,24px)}
+#join{color:var(--muted);text-align:center;margin-top:1.2vh;font-size:clamp(13px,1.3vw,21px)}#join b{color:var(--text)}
+#code{font:800 clamp(30px,4.4vw,72px) var(--display);text-align:center;color:var(--accent);letter-spacing:.06em}
+#link{color:var(--muted);margin-top:1vh;text-align:center;font-size:clamp(12px,1.1vw,17px)}
+.roster{min-width:0;height:100%;display:flex;flex-direction:column;min-height:0;grid-column:3}
+.rhead{display:flex;align-items:center;justify-content:space-between;gap:1.2vw}
+.rhead h2{font-size:clamp(20px,2.2vw,34px);display:flex;gap:.5em;align-items:baseline}
+.rhead h2 span{color:var(--accent)}
+.rhead .big{font-size:clamp(15px,1.6vw,26px);padding:.5em 1.2em;border-radius:14px}
+#names{overflow-y:auto;align-content:flex-start;min-height:0;display:flex;flex-wrap:wrap;gap:8px;margin-top:1.2vh;padding:4px}
+#names.many{gap:5px}#names.many .chip{font-size:clamp(11px,.95vw,15px);padding:.15em .6em .15em .2em;gap:4px}#names.huge .chip{font-size:clamp(10px,.8vw,13px);padding:.1em .45em .1em .15em}
+.chip{display:inline-flex;gap:.55em;align-items:center;background:color-mix(in srgb,var(--card) 70%,transparent);border:0;border-radius:99px;padding:.25em .5em .25em .3em;font-weight:600;font-size:clamp(14px,1.4vw,22px)}
+.chip .av{box-shadow:none;width:1.7em;height:1.7em}
 .chip.off{opacity:.45}.chip i{width:.8em;height:.8em;border-radius:50%}
-.chip button{all:unset;cursor:pointer;opacity:.6;padding:0 .2em}
-.empty{color:var(--muted);margin-top:1.4vh;font-size:clamp(14px,1.6vw,26px)}
+.chip button{all:unset;cursor:pointer;opacity:.5;font-size:.9em;line-height:1;padding:.2em .35em;border-radius:50%}
+.chip button:hover{opacity:1;background:#ffffff22}
+.empty{color:var(--muted);margin-top:1.4vh;font-size:clamp(14px,1.5vw,24px)}
 /* питання */
 .qtop{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-weight:600;font-size:clamp(16px,2vw,32px)}
 .timer{height:14px;background:var(--card);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
@@ -132,10 +140,12 @@ body[data-phase=reveal] #board{display:flex}
 </section>
 
 <section class="screen" id="sLobby">
-  <div class="steps"><h1 id="lobbyTitle" style="text-align:left;margin-bottom:2vh"></h1>
-    1. Наведи камеру на <b>QR-код</b><br>2. Впиши своє <b>ім’я</b><br>3. Чекай на старт і <b>відповідай!</b></div>
-  <div><div id="qrbox"><div id="qr"></div></div><p id="link"></p><p id="join">Або відкрийте <b>funhost.app/#join</b> і введіть код:</p><p id="code"></p></div>
-  <div class="roster"><h2>Гравці <span id="count">0</span></h2><p class="startrow"><button class="big" id="bStart" disabled>▶ Старт</button></p><div id="names"></div><p class="empty" id="empty">Поки нікого… Скануйте QR-код!</p></div>
+  <div class="lhead"><h1 id="lobbyTitle"></h1>
+    <div class="steps"><span>1. Наведи камеру на <b>QR-код</b></span><span>2. Впиши своє <b>ім’я</b></span><span>3. Чекай на старт і <b>відповідай!</b></span></div></div>
+  <div class="lmain">
+    <div class="lcenter"><div id="qrbox"><div id="qr"></div></div><p id="link"></p><p id="join">Або відкрийте <b>funhost.app/#join</b> і введіть код:</p><p id="code"></p></div>
+    <div class="roster"><div class="rhead"><h2>Гравці <span id="count">0</span></h2><button class="big" id="bStart" disabled>▶ Старт</button></div><div id="names"></div><p class="empty" id="empty">Поки нікого… Скануйте QR-код!</p></div>
+  </div>
 </section>
 
 <section class="screen" id="sCountdown">

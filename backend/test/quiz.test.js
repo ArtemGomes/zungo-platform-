@@ -170,6 +170,8 @@ test("evening quiz: full round with scoring, reveal and podium", async () => {
     a.send({ t: "ans", qi: 0, a: 1 });          // правильно
     b.send({ t: "ans", qi: 0, a: 0 });          // неправильно
     b.send({ t: "ans", qi: 0, a: 1 });          // повторна відповідь ігнорується
+    await assert.rejects(host.wait((m) => m.t === "state" && m.phase === "reveal", 1500), "навіть коли всі відповіли, питання триває до кінця таймера");
+    host.send({ t: "skip" });
     const rev = await host.wait((m) => m.t === "state" && m.phase === "reveal");
     assert.deepEqual(rev.correct, [1]);
     assert.deepEqual(rev.counts, [1, 1, 0, 0]);
@@ -292,6 +294,7 @@ test("evening quiz: countdown before the question, avatars, two-option question"
     assert.equal(q.question.options.length, 2);
     assert.equal(q.answered, 0);
     a.send({ t: "ans", qi: 0, a: 1 }); a.send({ t: "ans", qi: 0, a: 2 });
+    host.send({ t: "skip" });
     const rev = await host.wait((m) => m.t === "state" && m.phase === "reveal");
     assert.deepEqual(rev.counts, [0, 1]);
     assert.equal(rev.top[0].av.c, 10);
