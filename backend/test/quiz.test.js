@@ -175,10 +175,16 @@ test("evening quiz: full round with scoring, reveal and podium", async () => {
     const rev = await host.wait((m) => m.t === "state" && m.phase === "reveal");
     assert.deepEqual(rev.correct, [1]);
     assert.deepEqual(rev.counts, [1, 1, 0, 0]);
-    assert.equal(rev.top[0].name, "Аня");
-    assert.ok(rev.top[0].score >= 500 && rev.top[0].score <= 1000);
-    assert.equal(rev.top.find((t) => t.name === "Богдан").score, 0);
+    assert.equal(rev.top, undefined, "рейтинг не показується разом із відповіддю");
 
+    host.send({ t: "next" });                    // після питання (не останнього) йде рейтинг
+    const st = await host.wait((m) => m.t === "state" && m.phase === "standings");
+    assert.equal(st.top[0].name, "Аня");
+    assert.equal(st.top[0].place, 1);
+    assert.ok(st.top[0].score >= 500 && st.top[0].score <= 1000);
+    assert.equal(st.top.find((t) => t.name === "Богдан").score, 0);
+    const mst = await a.wait((m) => m.t === "me" && m.phase === "standings");
+    assert.equal(mst.place, 1);
     host.send({ t: "next" });
     await host.wait((m) => m.t === "state" && m.phase === "question" && m.qi === 1);
     b.send({ t: "ans", qi: 0, a: 1 });          // відповідь на старе питання ігнорується
@@ -186,9 +192,8 @@ test("evening quiz: full round with scoring, reveal and podium", async () => {
     host.send({ t: "skip" });
     const rev2 = await host.wait((m) => m.t === "state" && m.phase === "reveal" && m.qi === 1);
     assert.deepEqual(rev2.correct, [0, 1, 2, 3]);
-    assert.ok(rev2.top.find((t) => t.name === "Богдан").score >= 500);
 
-    host.send({ t: "next" });
+    host.send({ t: "next" });                    // після останнього питання одразу переможці, без рейтингу
     const pod = await host.wait((m) => m.t === "state" && m.phase === "podium");
     assert.equal(pod.top.length, 2);
     assert.deepEqual(events, ["room_created", "game_finished"]);
@@ -297,7 +302,9 @@ test("evening quiz: countdown before the question, avatars, two-option question"
     host.send({ t: "skip" });
     const rev = await host.wait((m) => m.t === "state" && m.phase === "reveal");
     assert.deepEqual(rev.counts, [0, 1]);
-    assert.equal(rev.top[0].av.c, 10);
+    host.send({ t: "next" });
+    const st = await host.wait((m) => m.t === "state" && (m.phase === "standings" || m.phase === "podium"));
+    assert.equal(st.top[0].av.c, 10);
   } finally { conns.forEach((c) => c.terminate()); handle.close(); server.close(); }
 });
 
