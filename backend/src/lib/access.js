@@ -3,9 +3,9 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const PLANS = {
-  DAY: { code: "day", name: "Доступ на день", interval: "DAY" },
-  MONTH: { code: "month", name: "Доступ на місяць", interval: "MONTH" },
-  YEAR: { code: "year", name: "Доступ на рік", interval: "YEAR" },
+  DAY: { code: "day", name: "Доступ на день", interval: "DAY", priceUah: 249 },
+  MONTH: { code: "month", name: "Доступ на місяць", interval: "MONTH", priceUah: 749 },
+  YEAR: { code: "year", name: "Доступ на рік", interval: "YEAR", priceUah: 4990 },
 };
 
 function addPeriod(date, kind) {
@@ -58,8 +58,8 @@ async function grant(prisma, { userId, kind, by }, now = new Date()) {
   if (!def) throw new Error("Невідомий тип доступу");
   const plan = await prisma.plan.upsert({
     where: { code: def.code },
-    update: {},
-    create: { code: def.code, name: def.name, interval: def.interval, priceUah: 0 },
+    update: { name: def.name, priceUah: def.priceUah },
+    create: { code: def.code, name: def.name, interval: def.interval, priceUah: def.priceUah },
   });
   let data;
   if (kind === "DAY") {

@@ -114,7 +114,7 @@ footer { border-top: 1px solid #29283b; padding: 22px 0; color: #a9a5bd; font-si
 }
 
 .page-intro { color: #b6b2ca; line-height: 1.6; margin-top: 8px; }
-.plan-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 28px; }
+.plan-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 28px; }
 .plan-card { display: flex; flex-direction: column; align-items: start; gap: 14px; padding: 22px; border: 1px solid #38314e; background: #1b1a2a; border-radius: 18px; }
 .plan-card h2 { font-size: 23px; }
 .plan-card p { color: #bebbd0; line-height: 1.6; flex: 1; }
@@ -183,3 +183,18 @@ footer a:hover, nav a[aria-current="page"] { color: #b696ff; }
 .admin-flag { color: #f0b37e; font-size: 14px; }
 .admin-subs { list-style: none; margin: 8px 0 0; padding: 0; color: #b6b2ca; font-size: 14px; }
 .admin-actions { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+
+.plan-card .plan-price { font-size: 34px; font-weight: 800; color: #fff; flex: 0; line-height: 1; }
+.plan-how { max-width: 680px; margin-top: 40px; }
+.plan-how h2 { font-size: 22px; margin: 0 0 10px; }
+.plan-how ol { color: #b6b2ca; line-height: 1.7; padding-left: 22px; }
+.plan-how a { color: #cbb6ff; }
+
+.contact-buttons { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0 8px; }
+.contact-button { display: inline-flex; align-items: center; padding: 12px 20px; border-radius: 12px; border: 1px solid #514767; background: #211d33; color: #fff !important; font-weight: 700; text-decoration: none; }
+.contact-button:hover { border-color: #b696ff; }
+.contact-button.telegram { background: #2a7de1; border-color: #2a7de1; }
+.contact-button.telegram:hover { background: #3a8bf0; }
+.plan-note { color: #8e89a6; font-size: 14px; }
+.legal-form { margin: 8px 0 14px; padding: 14px 16px; border-left: 3px solid #b696ff; background: #171528; border-radius: 0 10px 10px 0; color: #b6b2ca; line-height: 1.6; }
+.legal-form span { display: block; }

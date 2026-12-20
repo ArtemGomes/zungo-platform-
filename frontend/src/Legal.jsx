@@ -9,7 +9,7 @@ const L = {
       title: 'Підтримка',
       intro: 'Маєте питання щодо акаунта, оплати чи гри? Напишіть нам.',
       sections: [
-        ['Зв’язатися з нами', ['Електронна пошта: ']],
+        ['Зв’язатися з нами', ['@buttons']],
         ['Що вказати у листі', ['Адресу електронної пошти, з якою ви зареєстровані.', 'Що саме сталося і на якому кроці (за можливості, скриншот).', 'Пристрій і браузер (наприклад, iPhone, Safari).']],
         ['Часті питання', [
           'Не приходить лист із підтвердженням. Перевірте папку «Спам». Можна запросити лист повторно на сторінці входу.',
@@ -26,12 +26,13 @@ const L = {
         ['2. Акаунт', ['Для запуску ігор потрібен акаунт із підтвердженою електронною поштою. Ви відповідаєте за збереження пароля і за дії під своїм акаунтом.', 'Ви підтверджуєте, що вам виповнилося 18 років або ви користуєтеся сервісом за згодою законного представника.', 'Надавайте достовірну електронну адресу. Ми можемо тимчасово обмежити акаунт, якщо його використовують із порушенням цих умов.']],
         ['3. Правила використання', ['Заборонено використовувати сервіс у незаконних цілях, перешкоджати його роботі, намагатися отримати доступ до чужих акаунтів чи кімнат, а також розповсюджувати через імена гравців образливий або незаконний контент.', 'Ведучий відповідає за те, щоб гравці на його події знали правила гри та погоджувалися на участь.']],
         ['4. Мікрофон', ['У грі «Гучні перегони» браузер гравця вимірює лише гучність звуку, а на сервер надсилається число. Звук не записується і не передається.']],
-        ['5. Тарифи й оплата', ['Платні тарифи та їх вартість наведено на сторінці «Ціни». Умови оплати, строки доступу й повернення коштів визначаються описом тарифу в момент придбання та законодавством України.', 'Зараз сервіс працює в тестовому режимі, доступ і ціни можуть змінюватися.']],
-        ['6. Доступність сервісу', ['Ми прагнемо, щоб сервіс працював стабільно, але не гарантуємо безперервну роботу. Під час оновлень сайту активні кімнати можуть закриватися. Радимо не планувати оновлення під час вашої події і мати запасний план.']],
-        ['7. Відповідальність', ['Сервіс надається «як є». У межах, дозволених законом, ми не відповідаємо за непрямі збитки, зокрема втрачений прибуток чи зірвану подію через збої інтернету, пристроїв гравців або сторонніх сервісів.']],
-        ['8. Зміни умов', ['Ми можемо оновлювати ці умови. Актуальна версія завжди тут із датою оновлення. Продовжуючи користуватися сервісом після змін, ви погоджуєтеся з новою версією.']],
-        ['9. Застосовне право', ['До цих умов застосовується законодавство України.']],
-        ['10. Контакти та продавець', []],
+        ['5. Тарифи й оплата', ['Тарифи та їх вартість наведено на сторінці «Ціни». Оплата здійснюється за реквізитами, які ми надсилаємо після вашого звернення. Доступ відкривається після підтвердження оплати.', 'Тариф «День» діє 24 години з моменту першого запуску гри. Тарифи «Місяць» і «Рік» діють відповідно один місяць і один рік з моменту видачі доступу.']],
+        ['6. Відмова від договору та повернення коштів', ['Ви маєте право відмовитися від договору протягом 14 днів з дня його укладення. Для цього надішліть нам заяву про відмову (форма нижче) на пошту або в Telegram, вказані в розділі «Контакти».', 'Якщо ви просите відкрити доступ одразу, ми попросимо вас письмово підтвердити, що ви просите негайно розпочати надання послуги й розумієте, що після повного виконання послуги втрачаєте право на відмову.', 'Якщо ви відмовляєтеся після часткового використання, ви оплачуєте пропорційно використаний період, а решту ми повертаємо. Тариф «День», який ще не було запущено, повертається повністю. Запущений «День» вважається повністю наданою послугою.', 'Кошти повертаємо протягом 14 днів з дня отримання заяви тим самим способом, яким ви сплатили, без комісії.', 'Якщо послуга не відповідає умовам договору (наприклад, сервіс недоступний), ви можете вимагати усунення недоліку, пропорційного зменшення ціни або відмови від договору й повернення коштів.', '> Форма заяви про відмову від договору\n> Кому: ФОП (дані продавця наведено в розділі «Контакти»).\n> Я, [прізвище, ім’я], повідомляю про відмову від договору про доступ до FunHost.\n> Пошта акаунта: [пошта]. Тариф: [День / Місяць / Рік]. Дата оплати: [дата].\n> Прошу повернути кошти на [спосіб або реквізити].\n> Дата: [дата]. Підпис або ім’я: [ім’я].']],
+        ['7. Доступність сервісу', ['Ми прагнемо, щоб сервіс працював стабільно, але не гарантуємо безперервну роботу. Під час оновлень сайту активні кімнати можуть закриватися. Радимо не планувати оновлення під час вашої події і мати запасний план.']],
+        ['8. Відповідальність', ['Сервіс надається «як є». У межах, дозволених законом, ми не відповідаємо за непрямі збитки, зокрема втрачений прибуток чи зірвану подію через збої інтернету, пристроїв гравців або сторонніх сервісів.']],
+        ['9. Зміни умов', ['Ми можемо оновлювати ці умови. Актуальна версія завжди тут із датою оновлення. Продовжуючи користуватися сервісом після змін, ви погоджуєтеся з новою версією.']],
+        ['10. Застосовне право', ['До цих умов застосовується законодавство України.']],
+        ['11. Контакти та продавець', []],
       ],
     },
     privacy: {
@@ -56,7 +57,7 @@ const L = {
       title: 'Support',
       intro: 'Questions about your account, payment or a game? Write to us.',
       sections: [
-        ['Contact us', ['Email: ']],
+        ['Contact us', ['@buttons']],
         ['What to include', ['The email address you registered with.', 'What happened and at which step (a screenshot helps).', 'Your device and browser (for example, iPhone, Safari).']],
         ['FAQ', [
           'The confirmation email did not arrive. Check your spam folder. You can request a new email on the sign-in page.',
@@ -73,12 +74,13 @@ const L = {
         ['2. Account', ['Running games requires an account with a verified email. You are responsible for your password and for activity under your account.', 'You confirm that you are at least 18 years old or use the service with the consent of a legal guardian.', 'Provide a valid email address. We may temporarily restrict an account used in breach of these terms.']],
         ['3. Rules of use', ['You must not use the service for unlawful purposes, disrupt it, try to access other people’s accounts or rooms, or spread offensive or unlawful content through player names.', 'The host is responsible for making sure players at their event know the rules and agree to take part.']],
         ['4. Microphone', ['In the game “Loud Races” the player’s browser measures only sound volume, and a number is sent to the server. Audio is not recorded or transmitted.']],
-        ['5. Plans and payment', ['Paid plans and prices are listed on the Pricing page. Payment terms, access periods and refunds are set by the plan description at the time of purchase and by the laws of Ukraine.', 'The service is currently in test mode, and access and prices may change.']],
-        ['6. Availability', ['We aim to keep the service stable but do not guarantee uninterrupted operation. Active rooms may close during site updates. Please do not schedule updates during your event and have a backup plan.']],
-        ['7. Liability', ['The service is provided “as is”. To the extent permitted by law, we are not liable for indirect damages, including lost profit or a failed event due to internet problems, players’ devices or third-party services.']],
-        ['8. Changes', ['We may update these terms. The current version is always here with its update date. Continued use after a change means you accept the new version.']],
-        ['9. Governing law', ['These terms are governed by the laws of Ukraine.']],
-        ['10. Contact and seller', []],
+        ['5. Plans and payment', ['Plans and prices are listed on the Pricing page. Payment is made using the details we send after you contact us. Access is opened once payment is confirmed.', 'The “Day” plan lasts 24 hours from the first game launch. “Month” and “Year” plans last one month and one year from the moment access is granted.']],
+        ['6. Withdrawal and refunds', ['You may withdraw from the contract within 14 days of concluding it. To do so, send us a withdrawal notice (form below) by email or Telegram given in the “Contact” section.', 'If you ask us to open access immediately, we will ask you to confirm in writing that you request the service to start right away and understand that you lose the right to withdraw once the service has been fully performed.', 'If you withdraw after partial use, you pay proportionally for the period used and we refund the rest. A “Day” plan that has not been launched is refunded in full. A launched “Day” is considered fully provided.', 'We refund within 14 days of receiving your notice, by the same method you paid with, without any fee.', 'If the service does not conform to the contract (for example, the service is unavailable), you may demand a fix, a proportionate price reduction, or withdrawal and a refund.', '> Withdrawal notice form\n> To: the sole proprietor (seller details are in the “Contact” section).\n> I, [full name], withdraw from the contract for access to FunHost.\n> Account email: [email]. Plan: [Day / Month / Year]. Payment date: [date].\n> Please refund to [method or details].\n> Date: [date]. Signature or name: [name].']],
+        ['7. Availability', ['We aim to keep the service stable but do not guarantee uninterrupted operation. Active rooms may close during site updates. Please do not schedule updates during your event and have a backup plan.']],
+        ['8. Liability', ['The service is provided “as is”. To the extent permitted by law, we are not liable for indirect damages, including lost profit or a failed event due to internet problems, players’ devices or third-party services.']],
+        ['9. Changes', ['We may update these terms. The current version is always here with its update date. Continued use after a change means you accept the new version.']],
+        ['10. Governing law', ['These terms are governed by the laws of Ukraine.']],
+        ['11. Contact and seller', []],
       ],
     },
     privacy: {
@@ -98,12 +100,25 @@ const L = {
   },
 }
 
+export function ContactButtons({ lang = 'uk', subject }) {
+  const mail = `mailto:${siteInfo.supportEmail}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`
+  return (
+    <div className="contact-buttons">
+      <a className="contact-button" href={mail}>{lang === 'uk' ? 'Написати на пошту' : 'Email us'}</a>
+      <a className="contact-button telegram" href={`https://t.me/${siteInfo.telegram}`} target="_blank" rel="noopener noreferrer">
+        {lang === 'uk' ? 'Написати в Telegram' : 'Message on Telegram'}
+      </a>
+    </div>
+  )
+}
+
 function Contact({ lang, withSeller }) {
   const s = siteInfo.seller
   const missing = lang === 'uk' ? 'буде додано' : 'to be added'
   return (
     <>
       <p>{lang === 'uk' ? 'Електронна пошта: ' : 'Email: '}<a href={`mailto:${siteInfo.supportEmail}`}>{siteInfo.supportEmail}</a></p>
+      <p>Telegram: <a href={`https://t.me/${siteInfo.telegram}`} target="_blank" rel="noopener noreferrer">@{siteInfo.telegram}</a></p>
       {withSeller && (
         <>
           <p>{lang === 'uk' ? 'Продавець: ' : 'Seller: '}{s.name || missing}</p>
@@ -137,9 +152,9 @@ export function LegalPage({ kind }) {
         <section key={heading} className="legal-section">
           <h2>{heading}</h2>
           {paragraphs.length === 0 ? <Contact lang={lang} withSeller={kind === 'terms'} /> : paragraphs.map((text) => (
-            text.endsWith(': ') ? (
-              <p key={text}>{text}<a href={`mailto:${siteInfo.supportEmail}`}>{siteInfo.supportEmail}</a></p>
-            ) : <p key={text}>{text}</p>
+            text === '@buttons' ? <div key={text}><ContactButtons lang={lang} /><p>{lang === 'uk' ? 'Пишіть у зручний для вас спосіб, відповімо якнайшвидше.' : 'Write in whichever way suits you and we will reply as soon as we can.'}</p></div>
+              : text.startsWith('> ') ? <blockquote key={text} className="legal-form">{text.split('\n').map((line) => <span key={line}>{line.replace(/^> /, '')}</span>)}</blockquote>
+              : <p key={text}>{text}</p>
           ))}
         </section>
       ))}

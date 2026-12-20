@@ -2,16 +2,16 @@ import { useEffect, useState } from 'react'
 import './App.css'
 import { api } from './api'
 import { AccountPage, ResetPasswordPage, VerifyEmailPage } from './Account'
-import { LegalPage } from './Legal'
+import { LegalPage, ContactButtons } from './Legal'
 import { AdminPage } from './Admin'
 
 const allGames = 'Усі ігри'
 
+// Ціни в гривнях. Якщо міняєте, оновіть також priceUah у backend/src/lib/access.js (PLANS).
 const plans = [
-  { name: 'Безкоштовний тест', description: 'Одноразовий обмежений доступ до гри.' },
-  { name: 'Один запуск', description: 'Одна повноцінна ігрова сесія без обмеження часу.' },
-  { name: 'Місячна підписка', description: 'Доступ до ігор за умовами тарифу протягом місяця.' },
-  { name: 'Річна підписка', description: 'Доступ до ігор за умовами тарифу протягом року.' },
+  { name: 'День', price: '249 ₴', description: '24 години доступу з моменту першого запуску гри. Підходить для одного свята.' },
+  { name: 'Місяць', price: '749 ₴', description: 'Необмежені запуски ігор протягом місяця. Для ведучих, які проводять події регулярно.' },
+  { name: 'Рік', price: '4 990 ₴', description: 'Усі ігри протягом року. Найвигідніше, якщо ви працюєте з подіями постійно.' },
 ]
 
 function Pricing() {
@@ -24,11 +24,21 @@ function Pricing() {
         {plans.map((plan) => (
           <article className="plan-card" key={plan.name}>
             <h2>{plan.name}</h2>
+            <p className="plan-price">{plan.price}</p>
             <p>{plan.description}</p>
-            <span className="category">Умови оплати готуються</span>
           </article>
         ))}
       </div>
+      <section className="plan-how">
+        <h2>Як отримати доступ</h2>
+        <ol>
+          <li>Зареєструйтеся та підтвердьте пошту.</li>
+          <li>Напишіть нам на пошту або в Telegram, вкажіть пошту акаунта й обраний тариф.</li>
+          <li>Ми надішлемо реквізити для оплати та після оплати відкриємо доступ.</li>
+        </ol>
+        <ContactButtons subject="Доступ до FunHost" />
+        <p className="plan-note">Повернення коштів і право відмови описані в <a href="#terms">«Умовах»</a>.</p>
+      </section>
     </main>
   )
 }
