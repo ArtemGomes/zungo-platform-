@@ -18,11 +18,26 @@ body[data-phase=pick] #sPick,body[data-phase=lobby] #sLobby,body[data-phase=ques
 .big{font:800 clamp(18px,2.2vw,34px) var(--body);padding:.7em 1.6em;border-radius:16px;border:0;background:var(--accent);color:var(--accent-text);box-shadow:var(--glow)}
 .big:disabled{opacity:.4;cursor:not-allowed}
 /* вибір вікторини */
-#sPick{align-items:center;justify-content:center;text-align:center}
-#picks{display:grid;gap:12px;width:min(640px,92vw)}
-#picks button{display:flex;justify-content:space-between;align-items:center;padding:18px 22px;border-radius:16px;border:2px solid var(--line);background:var(--card);color:var(--text);text-align:left}
-#picks button:hover{border-color:var(--accent)}
-#picks small{color:var(--muted);font-weight:400}
+#sPick{padding-top:3vh;align-items:stretch;justify-content:flex-start;max-width:1200px;width:100%;margin:0 auto;text-align:left}
+.lib-top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.lib-top h1{text-align:left;font-size:clamp(24px,3vw,44px)}
+.lib-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.lib-bar .tab{font:700 16px var(--body);padding:9px 18px;border-radius:99px;border:2px solid var(--line);background:transparent;color:var(--text)}
+.lib-bar .tab[aria-selected=true]{background:var(--accent);color:var(--accent-text);border-color:transparent}
+.lib-bar input{flex:1;min-width:180px;max-width:420px;font:500 16px var(--body);padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--text)}
+.make{font:800 17px var(--body);padding:12px 22px;border-radius:14px;background:var(--accent);color:var(--accent-text);text-decoration:none;box-shadow:var(--glow)}
+#picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin-top:6px}
+.qc{background:var(--card);border:2px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.qc .cv{position:relative;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;padding:12px;text-align:center;font:800 19px/1.15 var(--body);color:#fff;text-shadow:0 2px 10px #0006}
+.qc .cv i{position:absolute;right:8px;bottom:8px;font:700 12px var(--body);font-style:normal;background:#000a;padding:3px 8px;border-radius:6px}
+.qc .cv b{position:absolute;left:8px;top:8px;font:700 12px var(--body);background:#000a;padding:3px 8px;border-radius:6px}
+.qc .bd{padding:12px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.qc h3{font:800 17px var(--body)}
+.qc p{color:var(--muted);font-size:14px}
+.qc .ac{margin-top:auto;padding-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+.qc .ac button,.qc .ac a{font:700 14px var(--body);padding:8px 14px;border-radius:10px;border:2px solid var(--line);background:transparent;color:var(--text);text-decoration:none;cursor:pointer}
+.qc .ac .go{background:var(--accent);color:var(--accent-text);border-color:transparent}
+body[data-phase=pick] .tools button{display:none}
 /* лобі */
 #sLobby{flex-direction:row;align-items:center;justify-content:center;gap:3vw;height:calc(100vh - 19vh);min-height:0;overflow:hidden}
 #sLobby.on{display:flex}
@@ -103,10 +118,17 @@ body[data-phase=reveal] #board{display:flex}
 </div>
 
 <section class="screen" id="sPick">
-  <h1>ВІКТОРИНА ВЕЧОРА</h1>
-  <p class="cap" id="pickMsg">Оберіть вікторину для гри</p>
+  <div class="lib-top">
+    <h1>Бібліотека вікторин</h1>
+    <a class="make" href="/#quizzes?new=1">+ Створити вікторину</a>
+  </div>
+  <div class="lib-bar">
+    <button class="tab" id="tabMine" role="tab" aria-selected="true">Мої</button>
+    <button class="tab" id="tabPub" role="tab" aria-selected="false">Опубліковані</button>
+    <input id="pickSearch" type="search" placeholder="Пошук за назвою…">
+  </div>
+  <p class="cap" id="pickMsg"></p>
   <div id="picks"></div>
-  <a class="big" id="pickNew" href="/#quizzes" style="display:none;text-decoration:none">Скласти вікторину</a>
 </section>
 
 <section class="screen" id="sLobby">
@@ -159,18 +181,55 @@ const send = host.send;
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
+const defAccent = { club: '#ff4fd8', party: '#c8902e', class: '#f4e285' };
+const defBg = { club: '#0b0716', party: '#7a5a1c', class: '#1f3a2e' };
+const plural = n => (n % 10 === 1 && n % 100 !== 11 ? 'запитання' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'запитання' : 'запитань');
+let tab = 'mine', mine = [], pub = [], searchTimer = 0;
+
+function card(q, actions, badge, author) {
+  const st = q.style || {}, d = el('article', 'qc'), cv = el('div', 'cv', q.caption || q.title);
+  cv.style.background = `linear-gradient(135deg, ${st.bg || defBg[q.theme] || '#0b0716'}, ${st.accent || defAccent[q.theme] || '#ff4fd8'})`;
+  cv.append(el('i', '', q.count + ' ' + plural(q.count))); if (badge) cv.append(el('b', '', badge));
+  const bd = el('div', 'bd'); bd.append(el('h3', '', q.title), el('p', '', author + ' · ' + q.answerSeconds + ' с'));
+  const ac = el('div', 'ac'); actions.forEach(a => ac.append(a)); bd.append(ac); d.append(cv, bd); return d;
+}
+function button(text, cls, fn) { const b = el('button', cls, text); b.onclick = fn; return b; }
+function link(text, href) { const a = el('a', '', text); a.href = href; return a; }
+function launch(id) { chosen = id; $('picks').innerHTML = ''; host.connect(); }
+
+function drawPick() {
+  const box = $('picks'); box.textContent = '';
+  const term = $('pickSearch').value.trim().toLowerCase();
+  const list = (tab === 'mine' ? mine : pub).filter(q => !term || q.title.toLowerCase().includes(term));
+  $('pickMsg').textContent = list.length ? '' : tab === 'mine' ? 'У вас ще немає вікторин. Натисніть «Створити вікторину», це швидко.' : 'Тут поки порожньо. Зробіть свою вікторину публічною, і вона з’явиться тут.';
+  list.forEach(q => {
+    if (tab === 'mine') box.append(card(q, [button('▶ Запустити', 'go', () => launch(q.id)), link('Редагувати', '/#quizzes?edit=' + q.id)], q.isPublic ? '🌍 Публічна' : '🔒 Приватна', 'ви'));
+    else if (q.mine) box.append(card(q, [button('▶ Запустити', 'go', () => launch(q.id))], '', 'ви'));
+    else box.append(card(q, [button('Скопіювати й запустити', 'go', async () => {
+      const r = await fetch('/api/quizzes/library/' + q.id + '/copy', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) launch(j.quiz.id); else $('pickMsg').textContent = j.error || 'Не вдалося скопіювати.';
+    })], '', q.author || 'гість'));
+  });
+}
+async function loadPub() {
+  try { const r = await fetch('/api/quizzes/library?q=' + encodeURIComponent($('pickSearch').value.trim()), { credentials: 'include' }); if (r.ok) pub = (await r.json()).quizzes; } catch (e) {}
+  drawPick();
+}
+function setTab(t) {
+  tab = t; $('tabMine').setAttribute('aria-selected', t === 'mine'); $('tabPub').setAttribute('aria-selected', t === 'pub');
+  if (t === 'pub') loadPub(); else drawPick();
+}
+$('tabMine').onclick = () => setTab('mine'); $('tabPub').onclick = () => setTab('pub');
+$('pickSearch').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => (tab === 'pub' ? loadPub() : drawPick()), 250); };
+
 async function init() {
   if (chosen) return host.connect();
   let res;
   try { res = await fetch('/api/quizzes', { credentials: 'include' }); } catch (e) { return host.connect(); }
   if (!res.ok) return host.connect(); // сервер покаже екран «увійдіть»
-  const { quizzes } = await res.json();
-  if (!quizzes.length) { $('pickMsg').textContent = 'У вас ще немає вікторин. Складіть першу, це швидко.'; $('pickNew').style.display = ''; return; }
-  quizzes.forEach(q => {
-    const b = el('button'); b.append(el('span', '', q.title)); b.append(el('small', '', q.count + ' запитань'));
-    b.onclick = () => { chosen = q.id; $('picks').innerHTML = ''; host.connect(); };
-    $('picks').append(b);
-  });
+  mine = (await res.json()).quizzes;
+  drawPick();
 }
 init();
 

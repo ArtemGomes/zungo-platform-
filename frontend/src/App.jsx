@@ -285,7 +285,6 @@ function App() {
             <a href="#tariffs">{nav.prices}</a>
             <a href="#faq">{nav.faq}</a>
             {user ? <>
-              <a href="#quizzes" aria-current={inQuizzes ? 'page' : undefined}>{nav.quizzes}</a>
               {user.isAdmin && <a href="#admin" aria-current={inAdmin ? 'page' : undefined}>{nav.admin}</a>}
               <a className="cabinet-link" href="#cabinet" aria-current={inCabinet ? 'page' : undefined}>{nav.cabinet}</a>
               <button className="nav-button" type="button" onClick={logout}>{nav.logout}</button>
