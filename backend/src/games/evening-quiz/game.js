@@ -58,6 +58,34 @@ function reveal(r, now) {
   r.phase = "reveal"; r.revealAt = now;
 }
 
+// Швидкі налаштування ведучого (за замовчуванням: питання на телефонах, персонажі, перемішані відповіді).
+function cleanSettings(m) {
+  const x = m && typeof m === "object" ? m : {};
+  const b = (v, d) => (typeof v === "boolean" ? v : d);
+  return { showQuestion: b(x.showQuestion, true), avatars: b(x.avatars, true), shuffleOptions: b(x.shuffleOptions, true), shuffleQuestions: b(x.shuffleQuestions, false) };
+}
+function shuffled(a) {
+  const r = a.slice();
+  for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; }
+  return r;
+}
+// «Так/Ні» не перемішуємо: порядок має лишатися звичним.
+const isTrueFalse = (q) => q.options.length === 2 && q.options.every((o) => /^(так|ні|правда|неправда|вірно|хибно|true|false)(?![\p{L}])/iu.test(String(o).trim()));
+function applyShuffle(questions, st) {
+  let list = questions.map((q) => ({ ...q, options: q.options.slice() }));
+  if (st.shuffleOptions) {
+    list = list.map((q) => {
+      if (isTrueFalse(q)) return q;
+      const order = shuffled(q.options.map((_, i) => i));          // order[нова позиція] = стара позиція
+      const out = { ...q, options: order.map((i) => q.options[i]) };
+      if (!q.allCorrect && Number.isInteger(q.correct)) out.correct = order.indexOf(q.correct);
+      return out;
+    });
+  }
+  if (st.shuffleQuestions) list = shuffled(list);
+  return list;
+}
+
 module.exports = {
   id: "evening-quiz",
   maxPlayers: 200,
@@ -68,13 +96,14 @@ module.exports = {
     if (!id) return { error: "Оберіть вікторину для гри." };
     const quiz = await services.prisma.quiz.findFirst({ where: { id, userId } });
     if (!quiz || !Array.isArray(quiz.questions) || quiz.questions.length === 0) return { error: "Вікторину не знайдено або в ній немає запитань." };
-    return { quiz: { id: quiz.id, title: quiz.title, caption: quiz.caption, theme: quiz.theme, style: quiz.style || {}, answerSeconds: quiz.answerSeconds, questions: quiz.questions } };
+    const settings = cleanSettings(m.settings);
+    return { settings, quiz: { id: quiz.id, title: quiz.title, caption: quiz.caption, theme: quiz.theme, style: quiz.style || {}, answerSeconds: quiz.answerSeconds, questions: applyShuffle(quiz.questions, settings) } };
   },
 
-  createState: (extra) => ({ phase: "lobby", qi: -1, qStart: 0, qEnd: 0, revealAt: 0, counts: [0, 0, 0, 0], quiz: extra.quiz }),
+  createState: (extra) => ({ phase: "lobby", qi: -1, qStart: 0, qEnd: 0, revealAt: 0, counts: [0, 0, 0, 0], quiz: extra.quiz, settings: extra.settings || cleanSettings({}) }),
   createPlayer: (r, m) => ({ score: 0, answer: -1, gain: 0, at: 0, av: m && m.av ? cleanAvatar(m.av) : { e: Math.floor(Math.random() * AVATARS), c: Math.floor(Math.random() * 360) } }),
   onJoin(r, p, m) { if (m.av) p.av = cleanAvatar(m.av); },
-  joinedInfo: (r) => ({ phase: r.phase, theme: r.quiz.theme, style: r.quiz.style || {}, title: r.quiz.caption || r.quiz.title }),
+  joinedInfo: (r) => ({ phase: r.phase, settings: r.settings, theme: r.quiz.theme, style: r.quiz.style || {}, title: r.quiz.caption || r.quiz.title }),
 
   onPlayerMessage(r, p, m) {
     if (m.t === "ans" && m.qi === r.qi) record(r, p, Number(m.a), Date.now());
@@ -125,7 +154,7 @@ module.exports = {
     const q = r.qi >= 0 ? r.quiz.questions[r.qi] : null;
     const players = [...r.players.values()];
     const state = {
-      phase: r.phase, theme: r.quiz.theme, style: r.quiz.style || {}, title: r.quiz.title, caption: r.quiz.caption,
+      phase: r.phase, settings: r.settings, theme: r.quiz.theme, style: r.quiz.style || {}, title: r.quiz.title, caption: r.quiz.caption,
       qi: r.qi, total: r.quiz.questions.length, quizId: r.quiz.id,
       players: players.map((p) => ({ ...pub(p), on: p.bot || !!p.ws, bot: p.bot })),
       answered: players.filter((p) => p.answer !== -1).length,
@@ -147,8 +176,8 @@ module.exports = {
     const q = r.qi >= 0 ? r.quiz.questions[r.qi] : null;
     const order = ranking(r);
     const st = { av: p.av, phase: r.phase, qi: r.qi, total: r.quiz.questions.length, score: p.score, gain: p.gain,
-      place: order.findIndex((x) => x.id === p.id) + 1, n: r.players.size, answer: p.answer, timeTotal: r.quiz.answerSeconds };
-    if (q && (r.phase === "question" || r.phase === "reveal")) st.opts = q.options;
+      place: order.findIndex((x) => x.id === p.id) + 1, n: r.players.size, answer: p.answer, timeTotal: r.quiz.answerSeconds, avatars: r.settings.avatars };
+    if (q && (r.phase === "question" || r.phase === "reveal")) { st.opts = q.options; if (r.settings.showQuestion) st.qtext = q.text; }
     if (r.phase === "countdown") st.cdLeft = Math.max(0, Math.ceil((r.cdEnd - now) / 1000));
     if (r.phase === "question") st.timeLeft = Math.max(0, Math.ceil((r.qEnd - now) / 1000));
     if (r.phase === "reveal") st.correct = correctSet(q);

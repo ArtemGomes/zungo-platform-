@@ -152,7 +152,7 @@ test("evening quiz: full round with scoring, reveal and podium", async () => {
     assert.equal((await foreign.wait((m) => m.t === "err")).code, "setup", "чужу вікторину використати не можна");
 
     const host = open(port, cookie("u1")); conns.push(host.ws); await host.ready;
-    host.send({ t: "host", quiz: "qz" });
+    host.send({ t: "host", quiz: "qz", settings: { shuffleOptions: false } });
     const room = await host.wait((m) => m.t === "room");
     const a = open(port); const b = open(port); conns.push(a.ws, b.ws); await a.ready; await b.ready;
     a.send({ t: "join", room: room.id, name: "Аня" }); b.send({ t: "join", room: room.id, name: "Богдан" });
@@ -277,7 +277,7 @@ test("evening quiz: countdown before the question, avatars, two-option question"
   const port = server.address().port; const conns = [];
   try {
     const host = open(port, cookie("u1")); conns.push(host.ws); await host.ready;
-    host.send({ t: "host", quiz: "qz" });
+    host.send({ t: "host", quiz: "qz", settings: { shuffleOptions: false } });
     const room = await host.wait((m) => m.t === "room");
     const a = open(port); conns.push(a.ws); await a.ready;
     a.send({ t: "join", room: room.id, name: "Аня", av: { e: 5, c: 200 } });
@@ -318,7 +318,7 @@ test("join by code: 6-digit room codes are shared across games and resolve to th
   const port = server.address().port; const conns = [];
   try {
     const host = open(port, cookie("u1")); conns.push(host.ws); await host.ready;
-    host.send({ t: "host", quiz: "qz" });
+    host.send({ t: "host", quiz: "qz", settings: { shuffleOptions: false } });
     const room = await host.wait((m) => m.t === "room");
     assert.match(room.id, /^\d{6}$/);
     const ok = await fetch(`http://localhost:${port}/api/rooms/${room.id.slice(0, 3)}%20${room.id.slice(3)}`);
@@ -351,4 +351,29 @@ test("sample quizzes: valid for the editor rules, published once for the admin",
   db.quizzes.length = 0;                          // власник видалив приклади
   assert.equal((await seedSampleQuizzes(prisma, { ADMIN_EMAILS: "boss@x.com" })).reason, "already");
   assert.equal(db.quizzes.length, 0, "видалені приклади не повертаються");
+});
+
+test("quiz settings: shuffle keeps the correct answer, true/false untouched, defaults and phone question text", async () => {
+  const questions = [];
+  for (let i = 0; i < 12; i++) questions.push({ text: "Q" + i, options: ["a" + i, "b" + i, "c" + i, "d" + i], correct: i % 4 });
+  questions.push({ text: "tf", options: ["Так", "Ні"], correct: 1 });
+  const prisma = { quiz: { findFirst: async () => ({ id: "q1", title: "T", caption: "", theme: "club", style: {}, answerSeconds: 20, questions }) } };
+  const off = await game.prepare({ quiz: "q1", settings: { shuffleOptions: false, shuffleQuestions: false } }, "u1", { prisma });
+  assert.deepEqual(off.quiz.questions.map((q) => q.text), questions.map((q) => q.text));
+  assert.equal(off.settings.showQuestion, true);   // за замовчуванням
+  const on = await game.prepare({ quiz: "q1", settings: { shuffleOptions: true, shuffleQuestions: true } }, "u1", { prisma });
+  assert.equal(on.quiz.questions.length, questions.length);
+  for (const q of on.quiz.questions) {
+    const orig = questions.find((x) => x.text === q.text);
+    assert.equal(q.options[q.correct], orig.options[orig.correct]);   // правильна відповідь та сама
+    if (q.text === "tf") assert.deepEqual(q.options, ["Так", "Ні"]);
+  }
+  assert.notDeepEqual(on.quiz.questions.map((q) => q.text), questions.map((q) => q.text));
+  const room = { ...game.createState(on), qi: 0, phase: "question", players: new Map(), qEnd: Date.now() + 5000 };
+  const p = { id: "p", score: 0, answer: -1, av: { e: 0, c: 0 } };
+  room.players.set("p", p);
+  assert.ok(game.playerState(room, p, Date.now()).qtext);
+  room.settings = { ...room.settings, showQuestion: false, avatars: false };
+  const st = game.playerState(room, p, Date.now());
+  assert.equal(st.qtext, undefined); assert.equal(st.avatars, false);
 });

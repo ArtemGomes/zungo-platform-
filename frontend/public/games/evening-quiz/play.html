@@ -24,6 +24,8 @@ input:focus{outline:3px solid var(--accent)}
 body:has(#sQ.on){height:100vh;height:100dvh;overflow:hidden;gap:10px}
 #sQ{justify-content:flex-start;gap:10px;min-height:0}
 #sQ .msg{font-size:15px}
+#sQ .msg.qtext{font:800 clamp(16px,4.6vw,22px)/1.25 var(--body);color:var(--text);text-align:center;max-height:32dvh;overflow:auto;flex:none}
+body.noav .av,body.noav #meAv,body.noav .av-grid{display:none!important}
 #title{display:none}
 .ans{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px;border-radius:18px;border:3px solid var(--c);background:var(--card);color:var(--text);font:700 18px var(--body);word-break:break-word;cursor:pointer}
 .ans b{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--c);color:#111;font:800 22px var(--display)}
@@ -159,11 +161,13 @@ function paint() {
     b.classList.toggle('yes', last.phase === 'reveal' && (last.correct || []).includes(i));
     b.classList.toggle('no', last.phase === 'reveal' && !(last.correct || []).includes(i));
   });
-  $('qhint').textContent = last.phase === 'question' ? (answered === -1 ? 'Дивись питання на великому екрані й обирай відповідь' : 'Відповідь прийнято! Чекаємо інших…') : '';
+  $('qhint').classList.toggle('qtext', !!last.qtext);
+  $('qhint').textContent = last.phase === 'question' ? (last.qtext ? last.qtext : answered === -1 ? 'Дивись питання на великому екрані й обирай відповідь' : 'Відповідь прийнято! Чекаємо інших…') : '';
 }
 function onMe(m) {
   if (!joined) return;
   last = m;
+  document.body.classList.toggle('noav', m.avatars === false);
   if (m.phase === 'lobby') { qi = -2; $('waitInfo').textContent = 'Гравців: ' + m.n; return show('sWait'); }
   if (m.phase === 'countdown') {
     if ($('cdNum').textContent !== String(m.cdLeft)) { $('cdNum').textContent = m.cdLeft; $('cdNum').style.animation = 'none'; void $('cdNum').offsetWidth; $('cdNum').style.animation = ''; }
