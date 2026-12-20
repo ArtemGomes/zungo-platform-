@@ -4,6 +4,7 @@ import { ideaGroups, themes, answerOptions, accentPresets, bgPresets, fontChoice
 import { themeVars } from './quizStyle'
 
 const apiBase = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+const plural = (n) => (n % 10 === 1 && n % 100 !== 11 ? 'запитання' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'запитання' : 'запитань')
 const letters = ['А', 'Б', 'В', 'Г']
 const blankQuestion = () => ({ text: '', options: ['', '', '', ''], correct: 0, allCorrect: false, imageId: null })
 const blankQuiz = () => ({ id: null, title: '', caption: '', theme: 'club', style: {}, answerSeconds: 20, isPublic: false, questions: [blankQuestion()] })
@@ -310,51 +311,69 @@ export function QuizzesPage({ isAdmin = false }) {
 
   if (editing) return <main className="cabinet quizzes"><QuizEditor key={editing.id || 'new'} initial={editing} onClose={() => { setEditing(null); setTick((t) => t + 1) }} onSaved={() => setTick((t) => t + 1)} /></main>
 
+  const mineShown = (list || []).filter((q) => q.title.toLocaleLowerCase('uk').includes(search.trim().toLocaleLowerCase('uk')))
+
   return (
     <main className="cabinet quizzes">
-      <span className="eyebrow">Вікторина вечора</span>
-      <h1>Мої вікторини</h1>
-      <p className="page-intro">Складіть вікторину про своє свято заздалегідь: запитання на екрані, чотири варіанти, гості відповідають з телефонів.</p>
-      <button className="primary-button" type="button" onClick={() => setEditing(blankQuiz())}>+ Нова вікторина</button>
-      <div className="quiz-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === 'mine'} onClick={() => setTab('mine')}>Мої</button>
-        <button type="button" role="tab" aria-selected={tab === 'library'} onClick={() => setTab('library')}>Бібліотека</button>
+      <div className="lib-head">
+        <div>
+          <span className="eyebrow">Вікторина вечора</span>
+          <h1>Бібліотека вікторин</h1>
+        </div>
+        <button className="primary-button" type="button" onClick={() => setEditing(blankQuiz())}>+ Створити</button>
+      </div>
+      <div className="lib-bar">
+        <div className="quiz-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === 'mine'} onClick={() => setTab('mine')}>Мої</button>
+          <button type="button" role="tab" aria-selected={tab === 'library'} onClick={() => setTab('library')}>Опубліковані</button>
+        </div>
+        <input className="library-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Пошук за назвою…" />
       </div>
       {error && <p className="form-message" role="status">{error}</p>}
+
       {tab === 'library' ? (
-        <>
-          <input className="library-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Пошук за назвою…" />
-          {library === null ? <p className="empty">Завантаження…</p> : library.length === 0 ? <p className="empty">У бібліотеці поки порожньо. Зробіть свою вікторину публічною — і вона з’явиться тут.</p> : (
-            <ul className="admin-list quiz-list">
-              {library.map((q) => (
-                <li key={q.id} className="admin-user library-item">
-                  <div>
-                    <strong>{q.title}</strong>
-                    <p className="admin-none">{q.count} запитань · {q.answerSeconds} с · «{themes.find((t) => t.id === q.theme)?.name || q.theme}» · автор: {q.mine ? 'ви' : q.author || 'гість'}</p>
-                    {q.sample?.length > 0 && <p className="library-sample">{q.sample.join(' · ')}</p>}
-                  </div>
-                  <div className="admin-actions">
-                    {!q.mine && <button className="small-button" type="button" onClick={() => copy(q)}>Скопіювати до себе</button>}
-                    {isAdmin && <button className="small-button" type="button" onClick={() => unpublish(q)}>Зняти з публікації</button>}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      ) : list === null ? <p className="empty">Завантаження…</p> : list.length === 0 ? <p className="empty">Поки що немає жодної вікторини.</p> : (
-        <ul className="admin-list quiz-list">
-          {list.map((q) => (
-            <li key={q.id} className="admin-user">
-              <div><strong>{q.title}</strong> <span className="vis-badge">{q.isPublic ? '🌍 Публічна' : '🔒 Приватна'}</span><p className="admin-none">{q.count} запитань · {q.answerSeconds} с · оформлення «{themes.find((t) => t.id === q.theme)?.name || q.theme}»</p></div>
-              <div className="admin-actions">
-                <button className="small-button" type="button" onClick={() => open(q.id)}>Редагувати</button>
-                <button className="small-button" type="button" onClick={() => remove(q)}>Видалити</button>
-              </div>
-            </li>
-          ))}
-        </ul>
+        library === null ? <p className="empty">Завантаження…</p> : library.length === 0
+          ? <p className="empty">Тут поки порожньо. Зробіть свою вікторину публічною — і вона з’явиться в цій бібліотеці.</p>
+          : <div className="qgrid">{library.map((q) => (
+            <QuizCard key={q.id} q={q} author={q.mine ? 'ви' : q.author || 'гість'}
+              actions={<>
+                {!q.mine && <button className="card-action primary" type="button" onClick={() => copy(q)}>Скопіювати до себе</button>}
+                {q.mine && <a className="card-action primary" href={`/games/evening-quiz/host.html?quiz=${q.id}`}>▶ Запустити</a>}
+                {isAdmin && <button className="card-action" type="button" onClick={() => unpublish(q)}>Зняти</button>}
+              </>} />
+          ))}</div>
+      ) : list === null ? <p className="empty">Завантаження…</p> : list.length === 0 ? (
+        <div className="lib-empty"><p>Поки що немає жодної вікторини.</p><button className="primary-button" type="button" onClick={() => setEditing(blankQuiz())}>+ Створити першу</button></div>
+      ) : (
+        <div className="qgrid">{mineShown.map((q) => (
+          <QuizCard key={q.id} q={q} author="ви" badge={q.isPublic ? '🌍 Публічна' : '🔒 Приватна'}
+            actions={<>
+              <a className="card-action primary" href={`/games/evening-quiz/host.html?quiz=${q.id}`}>▶ Запустити</a>
+              <button className="card-action" type="button" onClick={() => open(q.id)}>Редагувати</button>
+              <button className="card-action" type="button" onClick={() => remove(q)} aria-label={`Видалити ${q.title}`}>🗑</button>
+            </>} />
+        ))}</div>
       )}
     </main>
+  )
+}
+
+// Картушка вікторини: обкладинка в кольорах її оформлення, кількість запитань, автор і дії.
+function QuizCard({ q, author, badge, actions }) {
+  const vars = themeVars(q.theme, q.style)
+  return (
+    <article className="qcard">
+      <div className="qcover" style={{ ...vars, background: `linear-gradient(135deg, ${vars['--bg']}, color-mix(in srgb, ${vars['--accent']} 55%, ${vars['--bg']}))` }}>
+        <span className="qcover-title" style={{ color: vars['--text'], fontFamily: vars['--display'] }}>{q.caption || q.title}</span>
+        <span className="qcount">{q.count} {plural(q.count)}</span>
+        {badge && <span className="qbadge">{badge}</span>}
+      </div>
+      <div className="qbody">
+        <h3>{q.title}</h3>
+        <p className="admin-none">{author} · {q.answerSeconds} с · «{themes.find((t) => t.id === q.theme)?.name || q.theme}»</p>
+        {q.sample?.length > 0 && <p className="library-sample">{q.sample.join(' · ')}</p>}
+        <div className="qactions">{actions}</div>
+      </div>
+    </article>
   )
 }

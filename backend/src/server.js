@@ -35,7 +35,7 @@ const server = app.listen(PORT, () => {
 
 // Гра «Гучні перегони» працює на тому ж сервері (вебсокет /ws/loud-races).
 // Запускати гру може лише користувач з підтвердженою поштою та активним акаунтом.
-attachGames(server, {
+const gameHub = attachGames(server, {
   jwtSecret,
   services: { prisma },
   onEvent: (e) => prisma.auditLog.create({
@@ -52,3 +52,4 @@ attachGames(server, {
     return until ? { demoUntil: until.getTime() } : false;
   },
 });
+app.locals.findRoom = gameHub.findRoom;

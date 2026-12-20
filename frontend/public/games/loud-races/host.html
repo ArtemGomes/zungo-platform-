@@ -95,6 +95,7 @@ body[data-phase=done] .win{display:flex}
       3. Дозволь <b>мікрофон</b><br>
       4. Чекай старту і <b>КРИЧИ!</b>
       <small id="link"></small>
+      <p style="margin:.6em 0 0;font-weight:700">Або на <b>funhost.app/#join</b> введіть код:</p><div id="code" style="font:800 clamp(28px,4vw,64px) var(--display, inherit);letter-spacing:.06em"></div>
     </div>
     <div class="qrbox"><div id="qr"></div></div>
     <div class="roster">
@@ -126,7 +127,7 @@ let room = null, built = '', lastPlayers = [];
 const game = FunHost.host({
   game: 'loud-races',
   title: 'ГУЧНІ ПЕРЕГОНИ',
-  onRoom: m => { room = m.id; },
+  onRoom: m => { room = m.id; $('code').textContent = m.id.replace(/(\d{3})(\d{3})/, '$1 $2'); },
   onState: s => render(s),
 });
 const send = game.send;

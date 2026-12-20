@@ -30,6 +30,8 @@ body[data-phase=pick] #sPick,body[data-phase=lobby] #sLobby,body[data-phase=ques
 .steps b{color:var(--accent)}
 #qrbox{background:#fff;padding:1.2vw;border-radius:20px;width:min(28vw,48vh);aspect-ratio:1;box-shadow:var(--glow)}
 #qrbox svg{width:100%;height:100%}
+#join{color:var(--muted);text-align:center;margin-top:1.4vh;font-size:clamp(13px,1.4vw,22px)}#join b{color:var(--text)}
+#code{font:800 clamp(30px,4.6vw,76px) var(--display);text-align:center;color:var(--accent);letter-spacing:.06em}
 #link{color:var(--muted);margin-top:1vh;text-align:center;font-size:clamp(12px,1.2vw,18px)}
 .roster{min-width:16vw;max-width:34vw;flex:1;height:100%;display:flex;flex-direction:column;min-height:0}
 .roster .startrow{margin:1vh 0}
@@ -110,7 +112,7 @@ body[data-phase=reveal] #board{display:flex}
 <section class="screen" id="sLobby">
   <div class="steps"><h1 id="lobbyTitle" style="text-align:left;margin-bottom:2vh"></h1>
     1. Наведи камеру на <b>QR-код</b><br>2. Впиши своє <b>ім’я</b><br>3. Чекай на старт і <b>відповідай!</b></div>
-  <div><div id="qrbox"><div id="qr"></div></div><p id="link"></p></div>
+  <div><div id="qrbox"><div id="qr"></div></div><p id="link"></p><p id="join">Або відкрийте <b>funhost.app/#join</b> і введіть код:</p><p id="code"></p></div>
   <div class="roster"><h2>Гравці <span id="count">0</span></h2><p class="startrow"><button class="big" id="bStart" disabled>▶ Старт</button></p><div id="names"></div><p class="empty" id="empty">Поки нікого… Скануйте QR-код!</p></div>
 </section>
 
@@ -151,6 +153,7 @@ const host = FunHost.host({
   hello: () => ({ quiz: chosen }),
   setupLink: { href: '/#quizzes', text: 'Мої вікторини' },
   onState: render,
+  onRoom: m => { $('code').textContent = m.id.replace(/(\d{3})(\d{3})/, '$1 $2'); },
 });
 const send = host.send;
 

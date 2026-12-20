@@ -40,6 +40,14 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
     res.json({ status: "ok", platform: "FunHost", message: "API is running" });
   });
 
+  // Приєднання за кодом: який грі належить відкрита кімната (без жодних даних про гравців).
+  app.get("/api/rooms/:code", (req, res) => {
+    const code = String(req.params.code || "").replace(/\D/g, "");
+    const game = code.length === 6 && app.locals.findRoom ? app.locals.findRoom(code) : null;
+    if (!game) return res.status(404).json({ error: "Гру з таким кодом не знайдено" });
+    res.json({ game, code });
+  });
+
   app.use("/api/games", catalogRouter);
   app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction, admins }));
   app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins }));

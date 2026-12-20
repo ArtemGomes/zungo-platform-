@@ -13,7 +13,8 @@ const HOST_EVERY = 2;     // стан ведучому: кожен 2-й тік
 const PLAYER_EVERY = 5;   // стан гравцям: кожен 5-й тік
 const IDLE_ROOM_MS = 6 * 3600 * 1000;
 
-const rid = () => Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[O0I1L]/g, "X");
+// Код кімнати: 6 цифр (як PIN), легко вписати з телефона на сторінці «Приєднатися».
+const rid = () => String(Math.floor(100000 + Math.random() * 900000));
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 
 function readCookie(header, name) {
@@ -41,7 +42,7 @@ function readCookie(header, name) {
  *   playerState(room, player, now) — об'єкт для гравця (поле t: "me" додає рушій)
  * api: { send, kick(pid, msg), clearPlayers(msg), emit(event) }
  */
-function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, services }) {
+function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, services, codeTaken }) {
   const wsPath = `/ws/${game.id}`;
   const wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
   const rooms = new Map();
@@ -112,7 +113,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
           try { extra = await game.prepare(m, ws.userId, services || {}); } catch { extra = { error: "Не вдалося підготувати гру. Спробуйте ще раз." }; }
           if (extra && extra.error) return send(ws, { t: "err", code: "setup", msg: extra.error });
         }
-        let id; do { id = rid(); } while (rooms.has(id));
+        let id; do { id = rid(); } while (rooms.has(id) || (codeTaken && codeTaken(id)));
         r = { id, key: crypto.randomBytes(8).toString("hex"), host: null, players: new Map(), touched: Date.now(),
           hostUserId: ws.userId, demoUntil: 0, ...game.createState(extra) };
         rooms.set(id, r);
@@ -188,6 +189,8 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
 
   return {
     wsPath,
+    gameId: game.id,
+    hasRoom: (code) => rooms.has(String(code)),
     close() {
       clearInterval(timer);
       for (const client of wss.clients) client.terminate();
