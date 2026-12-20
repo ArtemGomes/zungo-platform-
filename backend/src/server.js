@@ -4,7 +4,7 @@ const { createApp } = require("./app");
 const { createMailer } = require("./lib/mailer");
 const prisma = require("./config/prisma");
 const { attachLoudRaces } = require("./games/loud-races");
-const { adminEmails, isAdmin, ensureHostAccess } = require("./lib/access");
+const { adminEmails, isAdmin, ensureHostAccess, claimDemo } = require("./lib/access");
 
 const isProduction = process.env.NODE_ENV === "production";
 // Публічна адреса сайту: потрібна для посилань у листах. Railway підставляє свій домен автоматично.
@@ -42,6 +42,9 @@ attachLoudRaces(server, {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!(user && user.status === "ACTIVE" && user.emailVerifiedAt)) return false;
     if (isAdmin(user, admins)) return true;
-    return ensureHostAccess(prisma, userId);
+    if (await ensureHostAccess(prisma, userId)) return true;
+    // Без підписки: одноразове демо на 5 хвилин.
+    const until = await claimDemo(prisma, userId);
+    return until ? { demoUntil: until.getTime() } : false;
   },
 });

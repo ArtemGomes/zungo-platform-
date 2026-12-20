@@ -1,6 +1,7 @@
 // Доступ до запуску ігор: «день» (відлік від першого запуску), «місяць» і «рік».
 // Зберігається в таблицях Plan і Subscription; видає доступ адміністратор вручну.
 const DAY_MS = 24 * 60 * 60 * 1000;
+const DEMO_MS = 5 * 60 * 1000; // безкоштовне демо: одноразово, 5 хвилин
 
 const PLANS = {
   DAY: { code: "day", name: "Доступ на день", interval: "DAY", priceUah: 249 },
@@ -53,6 +54,28 @@ async function ensureHostAccess(prisma, userId, now = new Date()) {
   return true;
 }
 
+// Демо: один раз на акаунт. Повторне підключення в межах 5 хвилин (оновлення сторінки) дозволене.
+async function getDemo(prisma, userId, now = new Date()) {
+  const t = await prisma.trialUsage.findUnique({ where: { userId } });
+  if (!t) return { available: true, active: false, until: null };
+  const until = new Date(t.claimedAt.getTime() + DEMO_MS);
+  return { available: false, active: until > now, until };
+}
+
+// Повертає кінець демо (Date) або null, якщо демо недоступне.
+async function claimDemo(prisma, userId, now = new Date()) {
+  const demo = await getDemo(prisma, userId, now);
+  if (demo.active) return demo.until;
+  if (!demo.available) return null;
+  try {
+    await prisma.trialUsage.create({ data: { userId, claimedAt: now } });
+  } catch {
+    return null; // одночасний запит уже забрав демо
+  }
+  await prisma.auditLog.create({ data: { userId, action: "access.demo_started", metadata: {} } });
+  return new Date(now.getTime() + DEMO_MS);
+}
+
 async function grant(prisma, { userId, kind, by }, now = new Date()) {
   const def = PLANS[kind];
   if (!def) throw new Error("Невідомий тип доступу");
@@ -83,4 +106,4 @@ async function revoke(prisma, { subscriptionId, by }) {
   return updated;
 }
 
-module.exports = { PLANS, adminEmails, isAdmin, getAccess, ensureHostAccess, grant, revoke, summarize, listSubscriptions };
+module.exports = { DEMO_MS, getDemo, claimDemo, PLANS, adminEmails, isAdmin, getAccess, ensureHostAccess, grant, revoke, summarize, listSubscriptions };

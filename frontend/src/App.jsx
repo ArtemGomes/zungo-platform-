@@ -2,59 +2,14 @@ import { useEffect, useState } from 'react'
 import './App.css'
 import { api } from './api'
 import { AccountPage, ResetPasswordPage, VerifyEmailPage } from './Account'
-import { LegalPage, ContactButtons } from './Legal'
+import { LegalPage } from './Legal'
 import { AdminPage } from './Admin'
+import { GameArt } from './GameArt'
+import { Home } from './Home'
+import { navText, footText } from './homeText'
+import { readLang, saveLang } from './lang'
 
 const allGames = 'Усі ігри'
-
-// Ціни в гривнях. Якщо міняєте, оновіть також priceUah у backend/src/lib/access.js (PLANS).
-const plans = [
-  { name: 'День', price: '249 ₴', description: '24 години доступу з моменту першого запуску гри. Підходить для одного свята.' },
-  { name: 'Місяць', price: '749 ₴', description: 'Необмежені запуски ігор протягом місяця. Для ведучих, які проводять події регулярно.' },
-  { name: 'Рік', price: '4 990 ₴', description: 'Усі ігри протягом року. Найвигідніше, якщо ви працюєте з подіями постійно.' },
-]
-
-function Pricing() {
-  return (
-    <main className="cabinet">
-      <span className="eyebrow">FunHost</span>
-      <h1>Тарифи</h1>
-      <p className="page-intro">Оберіть формат доступу для своєї події.</p>
-      <div className="plan-grid">
-        {plans.map((plan) => (
-          <article className="plan-card" key={plan.name}>
-            <h2>{plan.name}</h2>
-            <p className="plan-price">{plan.price}</p>
-            <p>{plan.description}</p>
-          </article>
-        ))}
-      </div>
-      <section className="plan-how">
-        <h2>Як отримати доступ</h2>
-        <ol>
-          <li>Зареєструйтеся та підтвердьте пошту.</li>
-          <li>Напишіть нам на пошту або в Telegram, вкажіть пошту акаунта й обраний тариф.</li>
-          <li>Ми надішлемо реквізити для оплати та після оплати відкриємо доступ.</li>
-        </ol>
-        <ContactButtons subject="Доступ до FunHost" />
-        <p className="plan-note">Повернення коштів і право відмови описані в <a href="#terms">«Умовах»</a>.</p>
-      </section>
-    </main>
-  )
-}
-
-function GameArt({ game, large = false }) {
-  return (
-    <div className={`game-art ${game.color} ${large ? 'large-art' : ''}`} aria-hidden="true">
-      <span className="art-orbit orbit-one" />
-      <span className="art-orbit orbit-two" />
-      <span className="art-spark spark-one">✦</span>
-      <span className="art-spark spark-two">✧</span>
-      <span className="art-tile back-tile" />
-      <span className="art-tile front-tile">{game.symbol}</span>
-    </div>
-  )
-}
 
 function readLocal(key, fallback) {
   try {
@@ -161,7 +116,7 @@ function Cabinet({ name, email, access, onNameChange, games, favorites, onSelect
           <div className="empty-panel">
             <strong>Активного доступу поки немає</strong>
             <p>Щоб запускати ігри, напишіть нам на <a href="mailto:support@funhost.app">support@funhost.app</a>.</p>
-            <a className="small-button panel-link" href="#pricing">Переглянути тарифи →</a>
+            <a className="small-button panel-link" href="#tariffs">Переглянути тарифи →</a>
           </div>
         )}
       </section>}
@@ -171,7 +126,7 @@ function Cabinet({ name, email, access, onNameChange, games, favorites, onSelect
         <div className="empty-panel">
           <strong>Покупок поки немає</strong>
           <p>Історія покупок з’явиться після підключення оплати.</p>
-          <a className="small-button panel-link" href="#pricing">Переглянути тарифи →</a>
+          <a className="small-button panel-link" href="#tariffs">Переглянути тарифи →</a>
         </div>
       </section>}
       {section === 'devices' && <section className="cabinet-section" aria-labelledby="devices-title">
@@ -200,7 +155,8 @@ function App() {
   const [category, setCategory] = useState(allGames)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(null)
-  const [hash, setHash] = useState(() => window.location.hash)
+  const [hash, setHash] = useState(() => (window.location.hash === '#pricing' ? '#tariffs' : window.location.hash))
+  const [lang, setLang] = useState(readLang)
   const [user, setUser] = useState(null)
   const [authStatus, setAuthStatus] = useState('loading')
   const [favorites, setFavorites] = useState(() => {
@@ -244,7 +200,6 @@ function App() {
   const categories = [allGames, ...new Set(games.map((game) => game.category))]
   const inCabinet = hashPath === 'cabinet'
   const inCatalog = hashPath === 'catalog'
-  const inPricing = hashPath === 'pricing'
   const inAccount = hashPath === 'account'
   const inVerify = hashPath === 'verify-email'
   const inReset = hashPath === 'reset-password'
@@ -253,6 +208,7 @@ function App() {
 
   useEffect(() => {
     const onHashChange = () => {
+      if (window.location.hash === '#pricing') { window.location.hash = '#tariffs'; return }
       setHash(window.location.hash)
       setSelected(null)
     }
@@ -297,6 +253,14 @@ function App() {
     return () => window.removeEventListener('keydown', closeOnEscape)
   }, [selected])
 
+  const nav = navText(lang)
+  const foot = footText(lang)
+  function switchLang() {
+    const next = lang === 'uk' ? 'en' : 'uk'
+    setLang(next)
+    saveLang(next)
+  }
+
   const visibleGames = games.filter((game) =>
     (category === allGames || game.category === category) &&
     game.name.toLocaleLowerCase('uk').includes(query.trim().toLocaleLowerCase('uk'))
@@ -310,14 +274,15 @@ function App() {
             <span className="brand-mark">F</span> FunHost
           </a>
           <nav aria-label="Основна навігація">
-            <a href="#catalog" aria-current={inCatalog ? 'page' : undefined}>Ігри</a>
-            <a href="#how-it-works">Як це працює</a>
-            <a href="#pricing" aria-current={inPricing ? 'page' : undefined}>Ціни</a>
+            <a href="#games">{nav.games}</a>
+            <a href="#tariffs">{nav.prices}</a>
+            <a href="#faq">{nav.faq}</a>
             {user ? <>
-              {user.isAdmin && <a href="#admin" aria-current={inAdmin ? 'page' : undefined}>Адмін</a>}
-              <a className="cabinet-link" href="#cabinet" aria-current={inCabinet ? 'page' : undefined}>Кабінет</a>
-              <button className="nav-button" type="button" onClick={logout}>Вийти</button>
-            </> : <a href="#account" aria-current={inAccount ? 'page' : undefined}>Увійти</a>}
+              {user.isAdmin && <a href="#admin" aria-current={inAdmin ? 'page' : undefined}>{nav.admin}</a>}
+              <a className="cabinet-link" href="#cabinet" aria-current={inCabinet ? 'page' : undefined}>{nav.cabinet}</a>
+              <button className="nav-button" type="button" onClick={logout}>{nav.logout}</button>
+            </> : <a href="#account" aria-current={inAccount ? 'page' : undefined}>{nav.login}</a>}
+            <button className="lang-button" type="button" onClick={switchLang} aria-label={lang === 'uk' ? 'Switch to English' : 'Перейти на українську'}>{lang === 'uk' ? 'EN' : 'UA'}</button>
           </nav>
         </div>
       </header>
@@ -325,13 +290,15 @@ function App() {
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
           : user ? <Cabinet name={user.name || 'Гравець'} email={user.email} access={user.access} onNameChange={saveName} games={games} favorites={favorites} onSelect={setSelected} onToggleFavorite={toggleFavorite} />
             : <AccountPage notice="Увійдіть, щоб відкрити особистий кабінет." onAuth={handleAuth} />
-      ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} /> : inPricing ? <Pricing /> : inAdmin ? (
+      ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} /> : inAdmin ? (
         user?.isAdmin ? <AdminPage /> : <main className="cabinet"><p className="page-intro">Ця сторінка доступна лише адміністраторам.</p></main>
       ) : inInfo ? (
         <LegalPage key={hashPath} kind={hashPath} />
       ) : inAccount ? (
         user ? <main className="cabinet"><p className="page-intro">Ви вже увійшли як {user.email}. <a className="text-button" href="#cabinet">Перейти до кабінету →</a></p></main>
           : <AccountPage onAuth={handleAuth} />
+      ) : !inCatalog ? (
+        <Home lang={lang} user={user} authReady={authStatus === 'ready'} games={games} catalogStatus={catalogStatus} onRetry={retryCatalog} query={query} onQuery={setQuery} favorites={favorites} onToggleFavorite={toggleFavorite} />
       ) : <main id="top">
         {!inCatalog && <section className="hero-section">
           <div className="hero-copy">
@@ -379,7 +346,7 @@ function App() {
           <p>Перегляньте каталог, оберіть гру та ознайомтеся з її описом. Запуск ігрових сесій з’явиться пізніше.</p>
         </section>}
       </main>}
-      <footer><span>© FunHost</span><a href="#support">Підтримка</a><a href="#terms">Умови</a><a href="#privacy">Конфіденційність</a></footer>
+      <footer><span>© FunHost</span><a href="#support">{foot.support}</a><a href="#terms">{foot.terms}</a><a href="#privacy">{foot.privacy}</a></footer>
       {selected && (
         <div className="modal-backdrop" onClick={() => setSelected(null)}>
           <section className="modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title" onClick={(event) => event.stopPropagation()}>

@@ -198,3 +198,43 @@ footer a:hover, nav a[aria-current="page"] { color: #b696ff; }
 .plan-note { color: #8e89a6; font-size: 14px; }
 .legal-form { margin: 8px 0 14px; padding: 14px 16px; border-left: 3px solid #b696ff; background: #171528; border-radius: 0 10px 10px 0; color: #b6b2ca; line-height: 1.6; }
 .legal-form span { display: block; }
+
+/* ---- Нова головна ---- */
+.home-hero { margin-top: 32px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 28px; align-items: stretch; padding: clamp(24px, 4vw, 56px); border: 1px solid #34304e; border-radius: 28px; background: radial-gradient(ellipse at 90% 10%, #38265c 0%, transparent 60%), #171626; }
+.home-hero .hero-copy { align-self: center; }
+.status-card { display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 26px; border: 1px solid #4b3b70; border-radius: 22px; background: #211b33cc; }
+.status-card h2 { font-size: clamp(22px, 2.4vw, 30px); margin: 0; }
+.status-card p { margin: 0; color: #bebbd0; line-height: 1.6; }
+.status-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 8px; }
+.status-actions .primary-button { margin-top: 0; }
+.home-section { padding-top: 56px; scroll-margin-top: 16px; }
+.home-section .page-intro { color: #bebbd0; margin: 6px 0 0; }
+.sub-title { font-size: 18px; margin: 26px 0 12px; color: #e6dfff; }
+.demo-hint { margin: 14px 0 16px; color: #bda4ff; font-weight: 600; }
+.card-actions { display: flex; gap: 8px; margin-top: 16px; }
+.card-action { flex: 1; display: inline-flex; justify-content: center; align-items: center; padding: 10px 12px; border-radius: 10px; border: 1px solid #39354f; background: #252238; color: #e6dfff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; text-align: center; }
+.card-action:hover { background: #34294e; }
+.card-action.primary { background: #885cf2; border-color: #885cf2; color: #fff; }
+.card-action.primary:hover { background: #986fff; }
+.home-section .game-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.home-section .plan-grid { margin-top: 22px; }
+.home-section .plan-card h3 { font-size: 23px; margin: 0; }
+.faq-list { display: grid; gap: 10px; margin-top: 20px; max-width: 820px; }
+.faq-item { border: 1px solid #302e42; background: #1b1a2a; border-radius: 14px; padding: 0 18px; }
+.faq-item summary { cursor: pointer; padding: 16px 0; font-weight: 700; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary::after { content: '+'; color: #bda4ff; font-size: 22px; line-height: 1; }
+.faq-item[open] summary::after { content: '−'; }
+.faq-item p { margin: 0 0 16px; color: #bebbd0; line-height: 1.65; }
+.howto { color: #bebbd0; line-height: 1.65; padding-left: 22px; margin: 0 0 8px; }
+.lang-button { border: 1px solid #49415f; background: #29233c; color: #e5dcff; border-radius: 8px; padding: 5px 9px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.lang-button:hover { background: #382b50; }
+@media (max-width: 900px) {
+  .home-hero { grid-template-columns: 1fr; }
+  .home-section .game-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .home-section .game-grid { grid-template-columns: 1fr; }
+  .card-actions { flex-wrap: wrap; }
+}
+nav { align-items: center; }

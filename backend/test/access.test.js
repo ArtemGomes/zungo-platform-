@@ -10,7 +10,7 @@ const DAY = 24 * 3600 * 1000;
 // Мінімальна підробна база для Plan, Subscription, User та AuditLog.
 function fakePrisma() {
   let seq = 0;
-  const db = { users: [], plans: [], subs: [], audit: [] };
+  const db = { users: [], plans: [], subs: [], audit: [], trials: [] };
   const match = (row, where = {}) => Object.entries(where).every(([k, v]) => row[k] === v);
   const withPlan = (s) => ({ ...s, plan: db.plans.find((p) => p.id === s.planId) });
   return {
@@ -28,6 +28,10 @@ function fakePrisma() {
       create: async ({ data }) => { const s = { id: `s${++seq}`, startsAt: null, endsAt: null, createdAt: new Date(), ...data }; db.subs.push(s); return s; },
       update: async ({ where, data }) => Object.assign(db.subs.find((s) => match(s, where)), data),
       updateMany: async ({ where, data }) => { const hit = db.subs.filter((s) => match(s, where)); hit.forEach((s) => Object.assign(s, data)); return { count: hit.length }; },
+    },
+    trialUsage: {
+      findUnique: async ({ where }) => db.trials.find((t) => t.userId === where.userId) ?? null,
+      create: async ({ data }) => { if (db.trials.some((t) => t.userId === data.userId)) throw new Error("unique"); db.trials.push({ ...data }); return data; },
     },
     auditLog: { create: async ({ data }) => { db.audit.push(data); return data; } },
   };
@@ -112,4 +116,19 @@ test("an admin e-mail that is not verified gets no admin rights", async () => {
     prisma.db.users.find((u) => u.id === boss.id).emailVerifiedAt = null;
     assert.equal((await call("/admin/users", boss)).status, 403);
   } finally { close(); }
+});
+
+test("demo: one 5-minute run per account, reconnect allowed inside the window", async () => {
+  const { claimDemo, getDemo, DEMO_MS } = require("../src/lib/access");
+  const prisma = fakePrisma(); addUser(prisma, "u1", "a@x.com");
+  const t0 = new Date("2026-12-20T10:00:00Z");
+  assert.equal((await getDemo(prisma, "u1", t0)).available, true);
+  const until = await claimDemo(prisma, "u1", t0);
+  assert.equal(until.getTime(), t0.getTime() + DEMO_MS);
+  const again = await claimDemo(prisma, "u1", new Date(t0.getTime() + 60000));
+  assert.equal(again.getTime(), until.getTime());
+  assert.equal(await claimDemo(prisma, "u1", new Date(t0.getTime() + DEMO_MS + 1)), null);
+  const d = await getDemo(prisma, "u1", new Date(t0.getTime() + DEMO_MS + 1));
+  assert.deepEqual([d.available, d.active], [false, false]);
+  assert.equal(prisma.db.audit.filter((a) => a.action === "access.demo_started").length, 1);
 });

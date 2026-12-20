@@ -90,7 +90,7 @@ function attachLoudRaces(server, { jwtSecret, frontendUrl, canHost }) {
       let allowed = false;
       try { allowed = await canHost(ws.userId); } catch { /* вважаємо, що не можна */ }
       if (!allowed) {
-        return send(ws, { t: "err", code: "forbidden", msg: "Для запуску гри потрібен активний доступ і підтверджена пошта. Напишіть у підтримку: support@funhost.app." });
+        return send(ws, { t: "err", code: "forbidden", msg: "Для запуску гри потрібен активний доступ і підтверджена пошта. Тарифи — на головній сторінці, питання — support@funhost.app." });
       }
       let r = m.room && rooms.get(String(m.room));
       if (!(r && r.key === m.key)) {
@@ -98,6 +98,7 @@ function attachLoudRaces(server, { jwtSecret, frontendUrl, canHost }) {
         r = newRoom(id, crypto.randomBytes(8).toString("hex"));
         rooms.set(id, r);
       }
+      r.demoUntil = allowed && allowed.demoUntil ? allowed.demoUntil : 0;
       r.host = ws; r.touched = Date.now();
       ws.ctx = { role: "host", room: r.id };
       return send(ws, { t: "room", id: r.id, key: r.key });
@@ -165,6 +166,12 @@ function attachLoudRaces(server, { jwtSecret, frontendUrl, canHost }) {
   const timer = setInterval(() => {
     const now = Date.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; tick++;
     for (const r of rooms.values()) {
+      if (r.demoUntil && now >= r.demoUntil) {
+        if (r.host) send(r.host, { t: "err", code: "demo_end", msg: "Демо на 5 хвилин завершено. Щоб продовжити, відкрийте доступ — тарифи на головній сторінці." });
+        for (const p of r.players.values()) if (p.ws) send(p.ws, { t: "err", msg: "Демо-гру завершено ведучим." });
+        rooms.delete(r.id);
+        continue;
+      }
       if (r.phase === "lobby" && tick % 30 === 0) dropOffline(r, 45000);
       if (r.phase === "countdown" && now >= r.cdEnd) { r.phase = "race"; r.raceStart = now; }
       if (r.phase === "race") {
@@ -183,7 +190,7 @@ function attachLoudRaces(server, { jwtSecret, frontendUrl, canHost }) {
       }
       const order = r.phase === "done" ? r.ranking : rank(r);
       if (tick % 2 === 0 && r.host) {
-        send(r.host, { t: "state", phase: r.phase, cd: Math.max(0, Math.ceil((r.cdEnd - now) / 1000)),
+        send(r.host, { t: "state", phase: r.phase, demoLeft: r.demoUntil ? Math.max(0, Math.ceil((r.demoUntil - now) / 1000)) : null, cd: Math.max(0, Math.ceil((r.cdEnd - now) / 1000)),
           winner: r.winner, ranking: r.phase === "done" ? r.ranking : [],
           players: [...r.players.values()].map((p) => ({ id: p.id, name: p.name, hue: p.hue, pos: +p.pos.toFixed(4),
             lvl: +p.sm.toFixed(2), bot: p.bot, on: p.bot || !!p.ws })) });

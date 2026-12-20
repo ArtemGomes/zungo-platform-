@@ -4,7 +4,7 @@ const jwt = require("jsonwebtoken");
 const { rateLimit } = require("express-rate-limit");
 const { z } = require("zod");
 const { generateToken, hashToken } = require("../lib/tokens");
-const { getAccess, isAdmin } = require("../lib/access");
+const { getAccess, getDemo, isAdmin } = require("../lib/access");
 const { createRequireAuth, COOKIE_NAME } = require("../middleware/requireAuth");
 
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
@@ -108,7 +108,8 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
 
   async function fullUser(user) {
     const access = await getAccess(prisma, user.id);
-    return { ...publicUser(user), isAdmin: isAdmin(user, admins), access: { active: access.active, until: access.until, pendingDayPasses: access.pendingDayPasses } };
+    const demo = await getDemo(prisma, user.id);
+    return { ...publicUser(user), isAdmin: isAdmin(user, admins), access: { active: access.active, until: access.until, pendingDayPasses: access.pendingDayPasses, demo: { available: demo.available, active: demo.active, until: demo.until } } };
   }
 
   router.post("/login", async (req, res) => {
