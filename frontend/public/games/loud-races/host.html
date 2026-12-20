@@ -20,7 +20,7 @@ body{background:var(--asphalt);color:var(--text);font-family:var(--body);overflo
 header{display:flex;align-items:center;gap:1.6vw}
 h1{font-family:var(--display);font-size:clamp(28px,5.6vw,92px);line-height:1;letter-spacing:-.01em;
   color:var(--yellow);flex:1;text-align:center;text-shadow:0 .06em 0 var(--flame)}
-.tools{display:flex;gap:.8vw;position:fixed;left:2.4vw;bottom:2.4vh;opacity:.75}.tools:hover{opacity:1}
+.tools{display:flex;gap:.8vw;position:fixed;left:2.4vw;bottom:2.4vh;opacity:.75;z-index:10} /* над доріжками (z-index до 6), інакше під час гонки кнопки не натискаються */.tools:hover{opacity:1}
 button{font:600 clamp(13px,1.3vw,20px) var(--body);color:var(--text);background:#232838;border:2px solid var(--line);
   border-radius:12px;padding:.7em 1.1em;cursor:pointer}
 button:hover,.btn:hover{border-color:var(--yellow)}
