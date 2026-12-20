@@ -30,7 +30,8 @@ function readCookie(header, name) {
  * Модуль гри (game) має:
  *   id                      — id гри (збігається з id у каталозі, шлях /ws/<id>)
  *   maxPlayers              — ліміт гравців у кімнаті
- *   createState()           — початковий стан кімнати (об'єкт, додається до кімнати)
+ *   prepare(m, userId, services) — (необов'язково) async: підготовка перед створенням кімнати, може повернути { error }
+ *   createState(extra)      — початковий стан кімнати (об'єкт, додається до кімнати)
  *   createPlayer(room, m)   — додаткові поля нового гравця
  *   joinedInfo(room)        — що додати у відповідь "joined" (наприклад { phase })
  *   onPlayerMessage(room, player, m, api)
@@ -40,7 +41,7 @@ function readCookie(header, name) {
  *   playerState(room, player, now) — об'єкт для гравця (поле t: "me" додає рушій)
  * api: { send, kick(pid, msg), clearPlayers(msg), emit(event) }
  */
-function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent }) {
+function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, services }) {
   const wsPath = `/ws/${game.id}`;
   const wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
   const rooms = new Map();
@@ -106,9 +107,14 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent }) 
       }
       let r = m.room && rooms.get(String(m.room));
       if (!(r && r.key === m.key)) {
+        let extra = {};
+        if (game.prepare) {
+          try { extra = await game.prepare(m, ws.userId, services || {}); } catch { extra = { error: "Не вдалося підготувати гру. Спробуйте ще раз." }; }
+          if (extra && extra.error) return send(ws, { t: "err", code: "setup", msg: extra.error });
+        }
         let id; do { id = rid(); } while (rooms.has(id));
         r = { id, key: crypto.randomBytes(8).toString("hex"), host: null, players: new Map(), touched: Date.now(),
-          hostUserId: ws.userId, demoUntil: 0, ...game.createState() };
+          hostUserId: ws.userId, demoUntil: 0, ...game.createState(extra) };
         rooms.set(id, r);
         emit({ type: "room_created", userId: ws.userId, demo: Boolean(allowed && allowed.demoUntil) });
       }

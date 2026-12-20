@@ -4,6 +4,7 @@ import { api } from './api'
 import { AccountPage, ResetPasswordPage, VerifyEmailPage } from './Account'
 import { LegalPage } from './Legal'
 import { AdminPage } from './Admin'
+import { QuizzesPage } from './Quizzes'
 import { GameArt } from './GameArt'
 import { Home } from './Home'
 import { navText, footText } from './homeText'
@@ -204,6 +205,7 @@ function App() {
   const inVerify = hashPath === 'verify-email'
   const inReset = hashPath === 'reset-password'
   const inAdmin = hashPath === 'admin'
+  const inQuizzes = hashPath === 'quizzes'
   const inInfo = hashPath === 'support' || hashPath === 'terms' || hashPath === 'privacy'
 
   useEffect(() => {
@@ -278,6 +280,7 @@ function App() {
             <a href="#tariffs">{nav.prices}</a>
             <a href="#faq">{nav.faq}</a>
             {user ? <>
+              <a href="#quizzes" aria-current={inQuizzes ? 'page' : undefined}>{nav.quizzes}</a>
               {user.isAdmin && <a href="#admin" aria-current={inAdmin ? 'page' : undefined}>{nav.admin}</a>}
               <a className="cabinet-link" href="#cabinet" aria-current={inCabinet ? 'page' : undefined}>{nav.cabinet}</a>
               <button className="nav-button" type="button" onClick={logout}>{nav.logout}</button>
@@ -290,7 +293,10 @@ function App() {
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
           : user ? <Cabinet name={user.name || 'Гравець'} email={user.email} access={user.access} onNameChange={saveName} games={games} favorites={favorites} onSelect={setSelected} onToggleFavorite={toggleFavorite} />
             : <AccountPage notice="Увійдіть, щоб відкрити особистий кабінет." onAuth={handleAuth} />
-      ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} /> : inAdmin ? (
+      ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} /> : inQuizzes ? (
+        authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
+          : user ? <QuizzesPage /> : <AccountPage notice="Увійдіть, щоб складати вікторини." onAuth={handleAuth} />
+      ) : inAdmin ? (
         user?.isAdmin ? <AdminPage /> : <main className="cabinet"><p className="page-intro">Ця сторінка доступна лише адміністраторам.</p></main>
       ) : inInfo ? (
         <LegalPage key={hashPath} kind={hashPath} />

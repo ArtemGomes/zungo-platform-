@@ -1,0 +1,13 @@
+/* Оформлення «Вікторини вечора»: три теми, змінюються атрибутом data-theme на <body>. */
+:root,body[data-theme=club]{--bg:#0b0716;--card:#1a1330;--line:#33285a;--text:#f4efff;--muted:#a79cc9;--accent:#ff4fd8;--accent-text:#1a0716;
+  --o1:#ff4fd8;--o2:#6c5cff;--o3:#18c5b6;--o4:#ffb02e;--ok:#3ddc84;--bad:#ff5c7a;--glow:0 0 40px #ff4fd855;
+  --display:"Unbounded","Arial Black",Impact,sans-serif;--body:"Onest",system-ui,Arial,sans-serif}
+body[data-theme=party]{--bg:#fbf3e4;--card:#fffdf7;--line:#e5d3ae;--text:#2b2118;--muted:#85715a;--accent:#c8902e;--accent-text:#fff;
+  --o1:#e4572e;--o2:#2e86ab;--o3:#3fa34d;--o4:#c8902e;--ok:#2e9e57;--bad:#d1405a;--glow:0 6px 30px #c8902e33}
+body[data-theme=class]{--bg:#1f3a2e;--card:#2a4a3b;--line:#456b58;--text:#f2f5ee;--muted:#b4cbbd;--accent:#f4e285;--accent-text:#1f3a2e;
+  --o1:#f4a261;--o2:#8ecae6;--o3:#b7e4a1;--o4:#f28482;--ok:#9be39b;--bad:#ff8f8f;--glow:none}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--body);-webkit-tap-highlight-color:transparent}
+button{font:700 18px var(--body);cursor:pointer}
+.opt-1{--c:var(--o1)}.opt-2{--c:var(--o2)}.opt-3{--c:var(--o3)}.opt-4{--c:var(--o4)}

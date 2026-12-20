@@ -6,6 +6,7 @@ const helmet = require("helmet");
 const cookieParser = require("cookie-parser");
 const { createAuthRouter } = require("./routes/auth");
 const { createAdminRouter } = require("./routes/admin");
+const { createQuizzesRouter } = require("./routes/quizzes");
 const catalogRouter = require("./modules/catalog/catalog");
 
 // Сторінки ігор мають власні вбудовані скрипти та шрифти, тому для /games/ CSP м'якша.
@@ -30,8 +31,10 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   if (isProduction) app.set("trust proxy", 1);
   app.use((req, res, next) => (req.path.startsWith("/games/") ? gameHelmet : siteHelmet)(req, res, next));
   app.use(cors({ origin: frontendUrl, credentials: true }));
-  app.use(express.json({ limit: "10kb" }));
   app.use(cookieParser());
+  // Вікторини мають більші тіла запитів (до 20 запитань), тому підключені до загального парсера JSON.
+  app.use("/api/quizzes", express.json({ limit: "64kb" }), createQuizzesRouter({ prisma, jwtSecret }));
+  app.use(express.json({ limit: "10kb" }));
 
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok", platform: "FunHost", message: "API is running" });

@@ -94,7 +94,7 @@ export function Home({ lang, user, authReady, games, catalogStatus, onRetry, que
   const list = games.map((g) => localize(g, lang))
   const shown = list.filter((g) => g.name.toLocaleLowerCase(lang).includes(query.trim().toLocaleLowerCase(lang)))
   const popular = list.length > 2 ? list.slice(0, 2) : []
-  const steps = how ? (t.howto[how.id === 'loud-races' ? 'loud' : 'generic']) : []
+  const steps = how ? (t.howto[({ 'loud-races': 'loud', 'evening-quiz': 'quiz' })[how.id] || 'generic']) : []
   const a = user?.access || {}
   const canPlay = a.active || a.pendingDayPasses > 0 || user?.isAdmin
   const firstName = user ? (user.name || user.email.split('@')[0]) : ''

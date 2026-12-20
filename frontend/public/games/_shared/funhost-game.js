@@ -1,6 +1,7 @@
 // Спільна клієнтська частина ігор FunHost (підключається на сторінках ведучого й гравця).
-//   FunHost.host({ game, onState, onRoom })  — екран ведучого: вебсокет, кімната, QR, екран-заглушка
-//     (немає входу / немає доступу), таймер демо, статус зв'язку. Повертає { send }.
+//   FunHost.host({ game, onState, onRoom, hello, setupLink, manual }) — екран ведучого: вебсокет, кімната, QR, екран-заглушка
+//     (немає входу / немає доступу), таймер демо, статус зв'язку. hello — об'єкт або функція з додатковими полями для повідомлення «host» (напр. { quiz }); manual: true — не підключатись само, викликайте connect().
+//     setupLink { href, text } — кнопка на екрані помилки налаштування. Повертає { send, connect }.
 //   FunHost.player({ game, room, onJoined, onMe, onError }) — телефон гравця: вебсокет, перепідключення.
 //     Повертає { join(name), send(obj), get joined() }.
 // Потрібні на сторінці ведучого елементи #qr і #link (для QR-коду) — решту елементів додає цей скрипт.
@@ -18,9 +19,10 @@
 
   function host(opts) {
     var game = opts.game, ws, noReconnect = false, saveKey = 'funhost_host_' + game;
+    var helloNow = function () { return (typeof opts.hello === 'function' ? opts.hello() : opts.hello) || {}; };
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     var gate = el('<div id="fh-gate" hidden role="alert"><h1 id="fh-gate-title"></h1><p id="fh-gate-msg"></p><div class="row">' +
-      '<a class="go" id="fh-login" href="/#account">Увійти в FunHost</a><a class="go" id="fh-pricing" href="/#tariffs" hidden>Відкрити доступ</a><a href="/">← На головну</a></div></div>');
+      '<a class="go" id="fh-login" href="/#account">Увійти в FunHost</a><a class="go" id="fh-pricing" href="/#tariffs" hidden>Відкрити доступ</a><a class="go" id="fh-setup" href="/" hidden></a><a href="/">← На головну</a></div></div>');
     var demo = el('<div id="fh-demo" hidden></div>'), status = el('<div id="fh-status">з’єднання…</div>');
     document.body.append(gate, demo, status);
     document.getElementById('fh-gate-title').textContent = opts.title || '';
@@ -30,6 +32,9 @@
       document.getElementById('fh-gate-msg').textContent = m.msg || 'Запуск гри недоступний.';
       document.getElementById('fh-login').style.display = m.code === 'auth' ? '' : 'none';
       document.getElementById('fh-pricing').hidden = !(m.code === 'forbidden' || m.code === 'demo_end');
+      var setup = document.getElementById('fh-setup');
+      setup.hidden = !(m.code === 'setup' && opts.setupLink);
+      if (!setup.hidden) { setup.href = opts.setupLink.href; setup.textContent = opts.setupLink.text; }
       demo.hidden = true; gate.hidden = false; status.textContent = '';
       try { ws.close(); } catch (e) { /* ignore */ }
     }
@@ -37,8 +42,9 @@
       ws = new WebSocket(WS(game));
       ws.onopen = function () {
         status.textContent = 'підключено';
+        var hello = helloNow(); saveKey = 'funhost_host_' + game + (hello.quiz ? '_' + hello.quiz : '');
         var saved = {}; try { saved = JSON.parse(localStorage.getItem(saveKey) || '{}'); } catch (e) { /* ignore */ }
-        ws.send(JSON.stringify({ t: 'host', room: saved.id, key: saved.key }));
+        ws.send(JSON.stringify(Object.assign({ t: 'host', room: saved.id, key: saved.key }, hello)));
       };
       ws.onmessage = function (e) {
         var m = JSON.parse(e.data);
@@ -65,9 +71,9 @@
       ws.onclose = function () { if (noReconnect) return; status.textContent = 'зв’язок втрачено, підключаюсь…'; setTimeout(connect, 1500); };
     }
     var send = function (o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
-    connect();
+    if (!opts.manual) connect();
     setInterval(function () { send({ t: 'ping' }); }, 30000); // щоб хостинг не «засинав»
-    return { send: send };
+    return { send: send, connect: connect };
   }
 
   function player(opts) {
