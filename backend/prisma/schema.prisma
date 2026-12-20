@@ -7,6 +7,11 @@ datasource db {
   provider = "postgresql"
 }
 
+enum TokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
 enum UserStatus {
   ACTIVE
   SUSPENDED
@@ -75,6 +80,7 @@ model User {
   trialUsage         TrialUsage?
   gameSessions       GameSession[]
   auditLogs          AuditLog[]
+  emailTokens        EmailToken[]
 }
 
 model Device {
@@ -227,4 +233,18 @@ model AuditLog {
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
+}
+
+model EmailToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  type      TokenType
+  userId    String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
 }
