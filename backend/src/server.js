@@ -3,7 +3,7 @@ require("dotenv").config();
 const { createApp } = require("./app");
 const { createMailer } = require("./lib/mailer");
 const prisma = require("./config/prisma");
-const { attachLoudRaces } = require("./games/loud-races");
+const { attachGames } = require("./games/registry");
 const { adminEmails, isAdmin, ensureHostAccess, claimDemo } = require("./lib/access");
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -35,10 +35,10 @@ const server = app.listen(PORT, () => {
 
 // Гра «Гучні перегони» працює на тому ж сервері (вебсокет /ws/loud-races).
 // Запускати гру може лише користувач з підтвердженою поштою та активним акаунтом.
-attachLoudRaces(server, {
+attachGames(server, {
   jwtSecret,
   onEvent: (e) => prisma.auditLog.create({
-    data: { userId: e.userId || null, action: `game.${e.type}`, metadata: { game: "loud-races", demo: Boolean(e.demo), players: e.players } },
+    data: { userId: e.userId || null, action: `game.${e.type}`, metadata: { game: e.game, demo: Boolean(e.demo), players: e.players } },
   }),
   frontendUrl,
   canHost: async (userId) => {

@@ -155,6 +155,6 @@ test("game events are reported without breaking the game", async () => {
     await host.opened;
     host.send({ t: "host" });
     await host.wait((m) => m.t === "room");
-    assert.deepEqual(events, [{ type: "room_created", userId: "u1", demo: true }]);
+    assert.deepEqual(events, [{ game: "loud-races", type: "room_created", userId: "u1", demo: true }]);
   } finally { host.close(); game.close(); server.close(); }
 });

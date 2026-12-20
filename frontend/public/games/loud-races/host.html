@@ -26,12 +26,6 @@ button{font:600 clamp(13px,1.3vw,20px) var(--body);color:var(--text);background:
 button:hover,.btn:hover{border-color:var(--yellow)}
 .btn{font:600 clamp(13px,1.3vw,20px) var(--body);color:var(--text);background:#232838;border:2px solid var(--line);
   border-radius:12px;padding:.7em 1.1em;text-decoration:none;display:inline-flex;align-items:center}
-#gate{position:fixed;inset:0;z-index:20;background:var(--asphalt);display:flex;flex-direction:column;align-items:center;
-  justify-content:center;gap:3vh;text-align:center;padding:4vw}
-#gate[hidden]{display:none}
-#gate p{font-size:clamp(18px,2.4vw,36px);max-width:28em;line-height:1.5}
-#gate .row{display:flex;gap:1.2vw;flex-wrap:wrap;justify-content:center}
-#gate .go{text-decoration:none}
 button:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
 button.go{background:var(--yellow);color:#17140a;border-color:var(--yellow);font-weight:800;font-size:clamp(18px,2.2vw,34px);padding:.6em 1.6em}
 button.go:disabled{background:#2a2e3c;color:#6c7186;border-color:#2a2e3c;cursor:not-allowed}
@@ -79,11 +73,7 @@ body[data-phase=done] .win{display:flex}
 .win .who{font-family:var(--display);font-size:clamp(34px,8vw,130px);color:var(--yellow);text-shadow:0 .05em 0 var(--flame);max-width:90%;overflow-wrap:anywhere}
 .win ol{font-size:clamp(18px,2.6vw,42px);font-weight:600;list-style:none;padding:0;display:grid;gap:.5vh;text-align:left}
 .win ol li span{color:var(--muted);margin-right:.6em}
-#status{position:fixed;right:1vw;bottom:.8vh;font-size:12px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.lane .car{transition:none}}
-#demo{position:fixed;right:14px;top:14px;z-index:20;background:#2b2244;border:1px solid #6b52b3;color:#e6dfff;padding:8px 16px;border-radius:99px;font-weight:700;font-size:15px}
-#demo.low{background:#5a1f2a;border-color:#ff6b7f;color:#fff}
-#demo[hidden]{display:none}
 </style>
 </head>
 <body data-phase="lobby">
@@ -126,67 +116,23 @@ body[data-phase=done] .win{display:flex}
 </main>
 
 <div class="lobbybar" id="lobbybar"><button class="go" id="bStart" disabled>▶ Старт</button></div>
-<div id="gate" hidden role="alert">
-  <h1>ГУЧНІ ПЕРЕГОНИ</h1>
-  <p id="gateMsg"></p>
-  <div class="row">
-    <a class="btn go" id="gateLogin" href="/#account" style="background:var(--yellow);color:#17140a;border-color:var(--yellow);font-weight:800">Увійти в FunHost</a>
-    <a class="btn" id="gatePricing" href="/#tariffs" hidden style="background:var(--yellow);color:#17140a;border-color:var(--yellow);font-weight:800">Відкрити доступ</a>
-    <a class="btn" href="/">← На головну</a>
-  </div>
-</div>
-<div id="demo" hidden></div>
-<div id="status">з’єднання…</div>
 
-<script src="qrcode.js"></script>
+<script src="../_shared/qrcode.js"></script>
+<script src="../_shared/funhost-game.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-let ws, room = null, built = '', lastPlayers = [], noReconnect = false;
+let room = null, built = '', lastPlayers = [];
 
-function connect() {
-  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/loud-races');
-  ws.onopen = () => {
-    $('status').textContent = 'підключено';
-    let saved = {}; try { saved = JSON.parse(localStorage.getItem('gp_host') || '{}'); } catch (e) {}
-    ws.send(JSON.stringify({ t: 'host', room: saved.id, key: saved.key }));
-  };
-  ws.onmessage = e => {
-    const m = JSON.parse(e.data);
-    if (m.t === 'room') {
-      room = m.id;
-      try { localStorage.setItem('gp_host', JSON.stringify({ id: m.id, key: m.key })); } catch (e) {}
-      const url = location.origin + '/games/loud-races/play.html?r=' + m.id;
-      const q = qrcode(0, 'M'); q.addData(url); q.make();
-      $('qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
-      $('link').textContent = url.replace(/^https?:\/\//, '');
-    }
-    if (m.t === 'state') render(m);
-    if (m.t === 'err') showGate(m);
-  };
-  ws.onclose = () => { if (noReconnect) return; $('status').textContent = 'зв’язок втрачено, підключаюсь…'; setTimeout(connect, 1500); };
-}
-const send = o => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
-
-// Запуск гри доступний лише користувачам FunHost: показуємо підказку замість екрана гри.
-function showGate(m) {
-  noReconnect = true;
-  $('gateMsg').textContent = m.msg || 'Запуск гри недоступний.';
-  $('gateLogin').style.display = m.code === 'auth' ? '' : 'none';
-  $('gatePricing').hidden = !(m.code === 'forbidden' || m.code === 'demo_end');
-  $('demo').hidden = true;
-  $('gate').hidden = false;
-  $('status').textContent = '';
-  try { ws.close(); } catch (e) {}
-}
+const game = FunHost.host({
+  game: 'loud-races',
+  title: 'ГУЧНІ ПЕРЕГОНИ',
+  onRoom: m => { room = m.id; },
+  onState: s => render(s),
+});
+const send = game.send;
 
 function render(s) {
   document.body.dataset.phase = s.phase;
-  const demo = $('demo');
-  if (typeof s.demoLeft === 'number') {
-    demo.hidden = false;
-    demo.textContent = 'Демо: залишилось ' + Math.floor(s.demoLeft / 60) + ':' + String(s.demoLeft % 60).padStart(2, '0');
-    demo.classList.toggle('low', s.demoLeft <= 60);
-  } else demo.hidden = true;
   const ps = s.players; lastPlayers = ps;
   $('count').textContent = ps.length;
   $('empty').style.display = ps.length ? 'none' : 'block';
@@ -224,8 +170,6 @@ $('bReset').onclick = () => send({ t: 'reset' });
 $('bClear').onclick = () => { if (confirm('Прибрати всіх гравців з кімнати?')) send({ t: 'clear' }); };
 $('names').onclick = e => { const b = e.target.closest('[data-kick]'); if (b) send({ t: 'kick', pid: b.dataset.kick }); };
 $('bFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-setInterval(() => send({ t: 'ping' }), 30000); // щоб безкоштовний хостинг не «засинав»
-connect();
 </script>
 </body>
 </html>

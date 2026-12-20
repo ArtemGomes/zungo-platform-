@@ -52,25 +52,20 @@ button:active{transform:scale(.98)}
   <p class="place" id="place"></p>
 </section>
 
+<script src="../_shared/funhost-game.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const roomId = (new URLSearchParams(location.search).get('r') || '').toUpperCase();
-let ws, pid = null, phase = 'lobby', analyser, buf, ambient = 0, level = 0, lastSend = 0, wake = null, joined = false;
-try { $('name').value = localStorage.getItem('gp_name') || ''; pid = localStorage.getItem('gp_pid_' + roomId); } catch (e) {}
+let pid = null, phase = 'lobby', analyser, buf, ambient = 0, level = 0, lastSend = 0, wake = null, joined = false;
+try { $('name').value = localStorage.getItem('gp_name') || ''; } catch (e) {}
 if (!roomId) $('err').textContent = 'Немає коду кімнати. Скануй QR-код з екрана.';
 
-function connect() {
-  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/loud-races');
-  ws.onopen = () => { if (joined) sendJoin(); };
-  ws.onmessage = e => {
-    const m = JSON.parse(e.data);
-    if (m.t === 'err') { $('err').textContent = m.msg; show('sJoin'); joined = false; }
-    if (m.t === 'joined') { pid = m.pid; try { localStorage.setItem('gp_pid_' + roomId, pid); } catch (e) {} phase = m.phase; show('sPlay'); }
-    if (m.t === 'me') onMe(m);
-  };
-  ws.onclose = () => setTimeout(connect, 1200);
-}
-const sendJoin = () => ws.send(JSON.stringify({ t: 'join', room: roomId, name: $('name').value, pid }));
+const client = FunHost.player({
+  game: 'loud-races', room: roomId,
+  onError: msg => { $('err').textContent = msg; show('sJoin'); joined = false; },
+  onJoined: m => { pid = m.pid; phase = m.phase; show('sPlay'); },
+  onMe: m => onMe(m),
+});
 const show = id => document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
 
 $('bJoin').onclick = async () => {
@@ -91,7 +86,7 @@ $('bJoin').onclick = async () => {
     return $('err').textContent = 'Немає доступу до мікрофона. Дозволь його в налаштуваннях браузера й спробуй ще раз.';
   }
   try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
-  joined = true; if (ws.readyState === 1) sendJoin();
+  joined = true; client.join(name);
 };
 
 // рівень гучності 0..1 з поправкою на шум у залі
@@ -106,8 +101,8 @@ function measure() {
   $('fill').style.height = (level * 100) + '%';
   $('pct').textContent = Math.round(level * 100);
   const now = performance.now();
-  if (phase === 'race' && joined && ws.readyState === 1 && now - lastSend > 66) {
-    lastSend = now; ws.send(JSON.stringify({ t: 'lvl', v: +level.toFixed(3) }));
+  if (phase === 'race' && joined && now - lastSend > 66) {
+    lastSend = now; client.send({ t: 'lvl', v: +level.toFixed(3) });
   }
 }
 
@@ -124,8 +119,6 @@ function onMe(m) {
     $('place').innerHTML = 'Твоє місце: <b>' + m.place + '</b> з ' + m.n;
   }
 }
-setInterval(() => { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping' })); }, 30000);
-connect();
 </script>
 </body>
 </html>
