@@ -73,19 +73,28 @@ body[data-phase=pick] .tools button{display:none}
 /* питання */
 .qtop{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-weight:600;font-size:clamp(16px,2vw,32px)}
 #qcap{flex:1;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2vw;font-size:.85em}
-.timer{height:14px;background:var(--card);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
-.timer i{display:block;height:100%;width:100%;background:var(--accent);transition:width 1s linear}
-body[data-phase=reveal] .timer{visibility:hidden}
-body[data-phase=reveal] #qimg{display:none!important}
+#qmid{flex:1;min-height:16vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,5fr) minmax(0,1fr);align-items:center;gap:1vw}
+.qbub{justify-self:center;width:min(9vw,16vh);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;align-content:center;background:var(--card);border:3px solid var(--line);font-family:var(--display);font-weight:800;position:relative}
+.qbub b{font-size:clamp(24px,min(3.6vw,6.4vh),64px);line-height:1}
+#qTimer{background:conic-gradient(var(--accent) calc(var(--p,1)*360deg),var(--card) 0);border:0}
+#qTimer::before{content:"";position:absolute;inset:.7vh;border-radius:50%;background:var(--bg)}
+#qTimer b{position:relative}
+.qans small{font:600 clamp(11px,1.1vw,18px) var(--body);color:var(--muted);margin-top:.4vh}
+body[data-phase=reveal] #qTimer{opacity:.35}
+#qstage{position:relative;align-self:stretch;min-height:0}
 .tools #bMain{width:15em;text-align:center}
-#qtext{font:800 clamp(26px,4vw,68px)/1.15 var(--body);text-align:center;margin:1vh 2vw}
-#qimg{display:none;max-height:26vh;max-width:70vw;margin:0 auto;border-radius:16px;object-fit:contain;border:2px solid var(--line)}
-#opts{display:grid;grid-template-columns:1fr 1fr;gap:1.4vw}
-.opt{position:relative;display:flex;align-items:center;gap:1.2vw;padding:1.8vh 1.4vw;border-radius:18px;background:var(--card);border:3px solid var(--c);font:700 clamp(20px,2.8vw,46px) var(--body)}
-.opt b{display:grid;place-items:center;min-width:1.7em;height:1.7em;border-radius:.5em;background:var(--c);color:#111;font-family:var(--display)}
-.opt .cnt{margin-left:auto;font-size:.7em;color:var(--muted)}
+#qtext{font:800 clamp(24px,3.4vw,58px)/1.15 var(--body);text-align:center;margin:.4vh auto;flex:none;max-width:92vw;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:1.2vh 2vw}
+#qimg{display:none;position:absolute;inset:0;margin:auto;width:auto;height:auto;max-height:100%;max-width:100%;border-radius:16px;object-fit:contain;border:2px solid var(--line)}
+body.noimg #qtext{font-size:clamp(28px,4.4vw,76px)}
+body.noimg #qstage::after{content:"";}
+#opts{display:grid;grid-template-columns:1fr 1fr;gap:1.2vw;flex:none}
+.opt{position:relative;display:flex;align-items:center;gap:1.2vw;padding:1.8vh 1.4vw;min-height:11vh;border-radius:16px;background:var(--c);color:#111;border:3px solid transparent;font:800 clamp(20px,2.8vw,46px) var(--body)}
+.opt b{display:grid;place-items:center;min-width:1.7em;height:1.7em;border-radius:.5em;background:#00000030;color:#fff;font-family:var(--display)}
+.opt .cnt{margin-left:auto;font-size:.7em;color:#111a}
 body[data-phase=reveal] .opt.no{opacity:.35}
-body[data-phase=reveal] .opt.yes{background:color-mix(in srgb,var(--ok) 22%,var(--card));border-color:var(--ok)}
+body[data-phase=reveal] .opt.yes{border-color:#fff;box-shadow:0 0 0 .5vh var(--ok),0 0 3vh var(--ok)}
+body[data-phase=reveal] .opt.yes::after{content:"✓";position:absolute;right:1.2vw;top:50%;transform:translateY(-50%);font-size:1.1em}
+body[data-phase=reveal] .opt.yes .cnt{margin-right:2em}
 .answered{text-align:center;color:var(--muted);font-size:clamp(16px,2vw,30px)}
 /* рейтинг після питання */
 #sStand{align-items:center;gap:1vh}
@@ -173,12 +182,14 @@ body[data-phase=reveal] .opt.yes{background:color-mix(in srgb,var(--ok) 22%,var(
 </section>
 
 <section class="screen" id="sQuestion">
-  <div class="qtop"><span id="qnum"></span><span id="qcap"></span><span id="qtime"></span></div>
-  <div class="timer"><i id="tbar"></i></div>
-  <img id="qimg" alt="">
+  <div class="qtop"><span id="qnum"></span><span id="qcap"></span><span></span></div>
   <div id="qtext"></div>
+  <div id="qmid">
+    <div class="qbub" id="qTimer"><b id="qtime"></b></div>
+    <div id="qstage"><img id="qimg" alt=""></div>
+    <div class="qbub qans"><b id="qdone">0</b><small>відповідей</small></div>
+  </div>
   <div id="opts"></div>
-  <p class="answered" id="answered"></p>
 </section>
 
 <section class="screen" id="sStand">
@@ -320,13 +331,14 @@ function renderQuestion(s) {
   const q = s.question;
   $('qnum').textContent = `Питання ${s.qi + 1} з ${s.total}`;
   $('qcap').textContent = s.caption || '';
-  $('qtime').textContent = s.phase === 'question' ? s.timeLeft + ' с' : '';
-  $('tbar').style.width = (s.phase === 'question' ? Math.max(0, (s.timeLeft - 1) / s.timeTotal) * 100 : 0) + '%';
-  $('answered').textContent = s.phase === 'question' ? `Відповіли: ${s.answered} з ${s.players.length}` : '';
+  $('qtime').textContent = s.phase === 'question' ? s.timeLeft : '✓';
+  $('qTimer').style.setProperty('--p', s.phase === 'question' ? Math.max(0, s.timeLeft / s.timeTotal) : 0);
+  $('qdone').textContent = s.phase === 'question' ? `${s.answered}/${s.players.length}` : s.answered;
   if (shownQ !== s.qi) {
     shownQ = s.qi;
     $('qtext').textContent = q.text;
     const img = $('qimg');
+    document.body.classList.toggle('noimg', !q.imageId);
     if (q.imageId) { img.src = '/api/quizzes/images/' + q.imageId; img.style.display = 'block'; } else { img.removeAttribute('src'); img.style.display = 'none'; }
     const box = $('opts'); box.textContent = '';
     box.dataset.n = q.options.length;
