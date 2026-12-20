@@ -12,13 +12,14 @@ const cookie = (id) => `funhost_token=${jwt.sign({ sub: id }, SECRET)}`;
 
 function fakePrisma() {
   let seq = 0;
-  const db = { users: [{ id: "u1", email: "a@x.com", status: "ACTIVE" }, { id: "u2", email: "b@x.com", status: "ACTIVE" }], quizzes: [], images: [] };
-  const match = (row, w = {}) => Object.entries(w).every(([k, v]) => (v && typeof v === "object" && "in" in v ? v.in.includes(row[k]) : v && typeof v === "object" && "notIn" in v ? !v.notIn.includes(row[k]) : row[k] === v));
+  const db = { users: [{ id: "u1", name: "Аня", email: "a@x.com", status: "ACTIVE", emailVerifiedAt: new Date() }, { id: "u2", name: "Богдан", email: "b@x.com", status: "ACTIVE", emailVerifiedAt: null }, { id: "boss", name: "Адмін", email: "boss@x.com", status: "ACTIVE", emailVerifiedAt: new Date() }], quizzes: [], images: [] };
+  const match = (row, w = {}) => Object.entries(w).every(([k, v]) => (v && typeof v === "object" && "contains" in v ? String(row[k]).toLowerCase().includes(v.contains.toLowerCase()) : v && typeof v === "object" && "in" in v ? v.in.includes(row[k]) : v && typeof v === "object" && "notIn" in v ? !v.notIn.includes(row[k]) : row[k] === v));
   return {
     db,
     user: { findUnique: async ({ where }) => db.users.find((u) => match(u, where)) ?? null },
     quiz: {
-      findMany: async ({ where }) => db.quizzes.filter((q) => match(q, where)),
+      findMany: async ({ where }) => db.quizzes.filter((q) => match(q, where)).map((q) => ({ ...q, user: { name: db.users.find((u) => u.id === q.userId)?.name } })),
+      findUnique: async ({ where }) => db.quizzes.find((q) => q.id === where.id) ?? null,
       findFirst: async ({ where }) => db.quizzes.find((q) => match(q, where)) ?? null,
       count: async ({ where }) => db.quizzes.filter((q) => match(q, where)).length,
       create: async ({ data }) => { const q = { id: `q${++seq}`, updatedAt: new Date(), ...data }; db.quizzes.push(q); return q; },
@@ -46,14 +47,16 @@ const quizBody = (extra = {}) => ({
 
 async function startApi() {
   const prisma = fakePrisma();
-  const app = createApp({ prisma, mailer: {}, jwtSecret: SECRET, frontendUrl: "http://localhost:5173" });
+  prisma.auditLog = { create: async () => ({}) };
+  const app = createApp({ prisma, mailer: {}, jwtSecret: SECRET, frontendUrl: "http://localhost:5173", admins: ["boss@x.com"] });
   const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
-  const base = `http://localhost:${server.address().port}/api/quizzes`;
+  const root = `http://localhost:${server.address().port}/api`;
+  const base = `${root}/quizzes`;
   const call = async (path, who, { method = "GET", body, raw, type } = {}) => {
     const headers = who ? { cookie: cookie(who) } : {};
     let payload;
     if (raw) { headers["content-type"] = type || "image/jpeg"; payload = raw; } else if (body) { headers["content-type"] = "application/json"; payload = JSON.stringify(body); }
-    const res = await fetch(base + path, { method, headers, body: payload });
+    const res = await fetch((path.startsWith("ADMIN") ? root + path.slice(5) : base + path), { method, headers, body: payload });
     const ct = res.headers.get("content-type") || "";
     return { status: res.status, json: ct.includes("json") ? await res.json() : null, res };
   };
@@ -190,4 +193,53 @@ test("evening quiz: full round with scoring, reveal and podium", async () => {
     const me = await a.wait((m) => m.t === "me" && m.phase === "podium");
     assert.ok(me.place >= 1);
   } finally { conns.forEach((c) => c.terminate()); handle.close(); server.close(); }
+});
+
+test("quiz library: publish needs verified e-mail, others can copy, admin can unpublish", async () => {
+  const { prisma, call, close } = await startApi();
+  try {
+    const body = quizBody({ isPublic: true });
+    // u2 без підтвердженої пошти не може публікувати
+    assert.equal((await call("/", "u2", { method: "POST", body })).status, 400);
+
+    const created = await call("/", "u1", { method: "POST", body });
+    assert.equal(created.status, 201);
+    const id = created.json.quiz.id;
+    assert.equal(created.json.quiz.isPublic, true);
+    // картинка в публічній вікторині копіюється разом із нею
+    const up = await call(`/${id}/images`, "u1", { method: "POST", raw: Buffer.from("89504e470d0a1a0a", "hex"), type: "image/png" });
+    const withImg = quizBody({ isPublic: true }); withImg.questions[0].imageId = up.json.imageId;
+    await call(`/${id}`, "u1", { method: "PUT", body: withImg });
+    await call("/", "u1", { method: "POST", body: quizBody({ title: "Приватна" }) });
+
+    const lib = await call("/library", "u2");
+    assert.equal(lib.status, 200);
+    assert.equal(lib.json.quizzes.length, 1, "приватні в бібліотеці не видно");
+    assert.equal(lib.json.quizzes[0].author, "Аня");
+    assert.equal(lib.json.quizzes[0].questions, undefined, "відповіді не віддаються");
+    assert.equal((await call("/library?q=корпо", "u2")).json.quizzes.length, 1);
+    assert.equal((await call("/library?q=xyz", "u2")).json.quizzes.length, 0);
+    assert.equal((await call("/library", null)).status, 401);
+
+    const copy = await call(`/library/${id}/copy`, "u2", { method: "POST" });
+    assert.equal(copy.status, 201);
+    assert.equal(copy.json.quiz.isPublic, false);
+    assert.match(copy.json.quiz.title, /копія/);
+    const newImg = copy.json.quiz.questions[0].imageId;
+    assert.ok(newImg && newImg !== up.json.imageId, "картинку скопійовано");
+    assert.equal((await call(`/images/${newImg}`, "u2")).status, 200);
+    assert.equal((await call(`/${id}`, "u2")).status, 404, "оригінал чужий");
+    assert.equal((await call("/library/nope/copy", "u2", { method: "POST" })).status, 404);
+
+    // зняття з публікації автором
+    const priv = await call(`/${id}`, "u1", { method: "PUT", body: quizBody({ isPublic: false }) });
+    assert.equal(priv.json.quiz.isPublic, false);
+    assert.equal((await call("/library", "u2")).json.quizzes.length, 0);
+
+    // модерація: лише адмін
+    await call(`/${id}`, "u1", { method: "PUT", body: quizBody({ isPublic: true }) });
+    assert.equal((await call(`ADMIN/admin/quizzes/${id}/unpublish`, "u1", { method: "POST", body: {} })).status, 403);
+    assert.equal((await call(`ADMIN/admin/quizzes/${id}/unpublish`, "boss", { method: "POST", body: {} })).status, 200);
+    assert.equal(prisma.db.quizzes.find((q) => q.id === id).isPublic, false);
+  } finally { close(); }
 });

@@ -22,6 +22,7 @@ const quizSchema = z.object({
   title: text(60),
   caption: z.string().trim().max(80).optional().default(""),
   theme: z.enum(THEMES).default("club"),
+  isPublic: z.boolean().optional(),
   answerSeconds: z.number().int().refine((n) => ANSWER_SECONDS.includes(n), "Некоректний час").default(20),
   questions: z.array(questionSchema).min(1).max(MAX_QUESTIONS),
 });

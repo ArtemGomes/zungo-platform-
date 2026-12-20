@@ -308,3 +308,12 @@ nav { align-items: center; }
 .home-section .game-card .game-meta { margin: 0; flex: 1; line-height: 1.5; }
 .home-section .game-card .card-actions { margin-top: 16px; }
 .home-section .section-heading + .demo-hint, .home-section .section-heading + .empty { margin-top: 14px; }
+
+.visibility-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.quiz-tabs { display: flex; gap: 8px; margin: 18px 0 12px; }
+.quiz-tabs button { border: 1px solid var(--line, #d8d4e8); background: transparent; color: inherit; padding: 8px 16px; border-radius: 999px; font: inherit; cursor: pointer; }
+.quiz-tabs button[aria-selected="true"] { background: var(--accent, #6d4aff); color: #fff; border-color: transparent; }
+.library-search { width: 100%; max-width: 420px; margin: 0 0 12px; padding: 10px 12px; font: inherit; border-radius: 10px; border: 1px solid var(--line, #d8d4e8); }
+.library-sample { margin: 4px 0 0; font-size: 0.85rem; opacity: 0.7; }
+.vis-badge { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: rgba(120,100,255,.12); white-space: nowrap; }
+@media (max-width: 700px) { .visibility-picker { grid-template-columns: 1fr; } }

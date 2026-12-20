@@ -5,7 +5,7 @@ import { ideaGroups, themes, answerOptions } from './quizIdeas'
 const apiBase = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 const letters = ['А', 'Б', 'В', 'Г']
 const blankQuestion = () => ({ text: '', options: ['', '', '', ''], correct: 0, allCorrect: false, imageId: null })
-const blankQuiz = () => ({ id: null, title: '', caption: '', theme: 'club', answerSeconds: 20, questions: [blankQuestion()] })
+const blankQuiz = () => ({ id: null, title: '', caption: '', theme: 'club', answerSeconds: 20, isPublic: false, questions: [blankQuestion()] })
 
 // Стискає картинку в браузері: до 1280 пікселів, JPEG до ~280 КБ.
 async function compress(file) {
@@ -44,7 +44,7 @@ function QuizEditor({ initial, onClose, onSaved }) {
     const problem = validate(current)
     if (problem) return setMessage({ text: problem, ok: false })
     setBusy(true)
-    const body = { title: current.title, caption: current.caption, theme: current.theme, answerSeconds: current.answerSeconds, questions: current.questions }
+    const body = { title: current.title, caption: current.caption, theme: current.theme, answerSeconds: current.answerSeconds, isPublic: !!current.isPublic, questions: current.questions }
     const result = current.id ? await api(`/api/quizzes/${current.id}`, { method: 'PUT', body }) : await api('/api/quizzes', { method: 'POST', body })
     setBusy(false)
     if (!result.ok) return setMessage({ text: result.data.error || 'Не вдалося зберегти.', ok: false })
@@ -81,12 +81,22 @@ function QuizEditor({ initial, onClose, onSaved }) {
 
       <section className="q-card">
         <h2>Основне</h2>
-        <label className="q-field">Назва (бачите лише ви)
+        <label className="q-field">Назва
           <input value={quiz.title} maxLength={60} onChange={(e) => setQuiz({ ...quiz, title: e.target.value })} placeholder="Наприклад, Новорічний корпоратив" />
         </label>
         <label className="q-field">Підпис на екрані (можна лишити порожнім)
           <input value={quiz.caption} maxLength={80} onChange={(e) => setQuiz({ ...quiz, caption: e.target.value })} placeholder="Новорічний корпоратив Ромашки" />
         </label>
+        <div className="q-field">Хто бачить цю вікторину
+          <div className="visibility-picker">
+            <button type="button" className="theme-card" aria-pressed={!quiz.isPublic} onClick={() => setQuiz({ ...quiz, isPublic: false })}>
+              <strong>🔒 Приватна</strong><span>Бачите лише ви.</span>
+            </button>
+            <button type="button" className="theme-card" aria-pressed={!!quiz.isPublic} onClick={() => setQuiz({ ...quiz, isPublic: true })}>
+              <strong>🌍 Публічна</strong><span>З’явиться в бібліотеці — інші зможуть скопіювати собі (відповіді теж). Потрібна підтверджена пошта.</span>
+            </button>
+          </div>
+        </div>
         <label className="q-field q-inline">Час на відповідь
           <select value={quiz.answerSeconds} onChange={(e) => setQuiz({ ...quiz, answerSeconds: Number(e.target.value) })}>
             {answerOptions.map((s) => <option key={s} value={s}>{s} секунд</option>)}
@@ -159,11 +169,14 @@ function QuizEditor({ initial, onClose, onSaved }) {
   )
 }
 
-export function QuizzesPage() {
+export function QuizzesPage({ isAdmin = false }) {
   const [list, setList] = useState(null)
   const [editing, setEditing] = useState(null)
   const [error, setError] = useState('')
   const [tick, setTick] = useState(0)
+  const [tab, setTab] = useState('mine')
+  const [library, setLibrary] = useState(null)
+  const [search, setSearch] = useState('')
 
   useEffect(() => {
     let alive = true
@@ -175,6 +188,31 @@ export function QuizzesPage() {
     return () => { alive = false }
   }, [tick])
 
+  useEffect(() => {
+    if (tab !== 'library') return undefined
+    let alive = true
+    const timer = setTimeout(() => {
+      api(`/api/quizzes/library?q=${encodeURIComponent(search.trim())}`).then((result) => {
+        if (!alive) return
+        if (result.ok) setLibrary(result.data.quizzes)
+        else setError(result.data.error || 'Не вдалося завантажити бібліотеку.')
+      })
+    }, 250)
+    return () => { alive = false; clearTimeout(timer) }
+  }, [tab, search, tick])
+
+  async function copy(quiz) {
+    const result = await api(`/api/quizzes/library/${quiz.id}/copy`, { method: 'POST', body: {} })
+    if (!result.ok) return setError(result.data.error || 'Не вдалося скопіювати.')
+    setError('')
+    setEditing(result.data.quiz)
+  }
+  async function unpublish(quiz) {
+    if (!window.confirm(`Зняти «${quiz.title}» з публікації?`)) return
+    const result = await api(`/api/admin/quizzes/${quiz.id}/unpublish`, { method: 'POST', body: {} })
+    if (result.ok) setTick((t) => t + 1)
+    else setError(result.data.error || 'Не вдалося зняти з публікації.')
+  }
   async function open(id) {
     const result = await api(`/api/quizzes/${id}`)
     if (result.ok) setEditing(result.data.quiz)
@@ -195,12 +233,37 @@ export function QuizzesPage() {
       <h1>Мої вікторини</h1>
       <p className="page-intro">Складіть вікторину про своє свято заздалегідь: запитання на екрані, чотири варіанти, гості відповідають з телефонів.</p>
       <button className="primary-button" type="button" onClick={() => setEditing(blankQuiz())}>+ Нова вікторина</button>
+      <div className="quiz-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'mine'} onClick={() => setTab('mine')}>Мої</button>
+        <button type="button" role="tab" aria-selected={tab === 'library'} onClick={() => setTab('library')}>Бібліотека</button>
+      </div>
       {error && <p className="form-message" role="status">{error}</p>}
-      {list === null ? <p className="empty">Завантаження…</p> : list.length === 0 ? <p className="empty">Поки що немає жодної вікторини.</p> : (
+      {tab === 'library' ? (
+        <>
+          <input className="library-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Пошук за назвою…" />
+          {library === null ? <p className="empty">Завантаження…</p> : library.length === 0 ? <p className="empty">У бібліотеці поки порожньо. Зробіть свою вікторину публічною — і вона з’явиться тут.</p> : (
+            <ul className="admin-list quiz-list">
+              {library.map((q) => (
+                <li key={q.id} className="admin-user library-item">
+                  <div>
+                    <strong>{q.title}</strong>
+                    <p className="admin-none">{q.count} запитань · {q.answerSeconds} с · «{themes.find((t) => t.id === q.theme)?.name || q.theme}» · автор: {q.mine ? 'ви' : q.author || 'гість'}</p>
+                    {q.sample?.length > 0 && <p className="library-sample">{q.sample.join(' · ')}</p>}
+                  </div>
+                  <div className="admin-actions">
+                    {!q.mine && <button className="small-button" type="button" onClick={() => copy(q)}>Скопіювати до себе</button>}
+                    {isAdmin && <button className="small-button" type="button" onClick={() => unpublish(q)}>Зняти з публікації</button>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : list === null ? <p className="empty">Завантаження…</p> : list.length === 0 ? <p className="empty">Поки що немає жодної вікторини.</p> : (
         <ul className="admin-list quiz-list">
           {list.map((q) => (
             <li key={q.id} className="admin-user">
-              <div><strong>{q.title}</strong><p className="admin-none">{q.count} запитань · {q.answerSeconds} с · оформлення «{themes.find((t) => t.id === q.theme)?.name || q.theme}»</p></div>
+              <div><strong>{q.title}</strong> <span className="vis-badge">{q.isPublic ? '🌍 Публічна' : '🔒 Приватна'}</span><p className="admin-none">{q.count} запитань · {q.answerSeconds} с · оформлення «{themes.find((t) => t.id === q.theme)?.name || q.theme}»</p></div>
               <div className="admin-actions">
                 <button className="small-button" type="button" onClick={() => open(q.id)}>Редагувати</button>
                 <button className="small-button" type="button" onClick={() => remove(q)}>Видалити</button>
