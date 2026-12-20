@@ -161,3 +161,12 @@ footer a:hover, nav a[aria-current="page"] { color: #b696ff; }
 
 .modal-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 25px; }
 .modal-actions .primary-button { margin-top: 0; }
+
+.legal { max-width: 760px; }
+.legal .nav-button { margin: 6px 0 4px; }
+.legal-date { color: #8e89a6; font-size: 14px; margin: 10px 0 0; }
+.legal-section { margin-top: 26px; }
+.legal-section h2 { font-size: 20px; margin: 0 0 8px; }
+.legal-section p { color: #b6b2ca; line-height: 1.65; margin: 0 0 10px; }
+.legal-section a, .legal-links a { color: #cbb6ff; }
+.legal-links { margin-top: 38px; color: #8e89a6; }

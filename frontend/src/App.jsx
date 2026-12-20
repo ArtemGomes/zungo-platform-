@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import './App.css'
 import { api } from './api'
 import { AccountPage, ResetPasswordPage, VerifyEmailPage } from './Account'
+import { LegalPage } from './Legal'
 
 const allGames = 'Усі ігри'
 
@@ -224,7 +225,7 @@ function App() {
   const inAccount = hashPath === 'account'
   const inVerify = hashPath === 'verify-email'
   const inReset = hashPath === 'reset-password'
-  const inInfo = hashPath === 'support' || hashPath === 'terms'
+  const inInfo = hashPath === 'support' || hashPath === 'terms' || hashPath === 'privacy'
 
   useEffect(() => {
     const onHashChange = () => {
@@ -300,11 +301,7 @@ function App() {
           : user ? <Cabinet name={user.name || 'Гравець'} email={user.email} onNameChange={saveName} games={games} favorites={favorites} onSelect={setSelected} onToggleFavorite={toggleFavorite} />
             : <AccountPage notice="Увійдіть, щоб відкрити особистий кабінет." onAuth={handleAuth} />
       ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} /> : inPricing ? <Pricing /> : inInfo ? (
-        <main className="cabinet">
-          <span className="eyebrow">FunHost</span>
-          <h1>{hashPath === 'support' ? 'Підтримка' : 'Умови'}</h1>
-          <p className="page-intro">{hashPath === 'support' ? 'Контакти підтримки з’являться пізніше.' : 'Умови користування будуть опубліковані пізніше.'}</p>
-        </main>
+        <LegalPage key={hashPath} kind={hashPath} />
       ) : inAccount ? (
         user ? <main className="cabinet"><p className="page-intro">Ви вже увійшли як {user.email}. <a className="text-button" href="#cabinet">Перейти до кабінету →</a></p></main>
           : <AccountPage onAuth={handleAuth} />
@@ -355,7 +352,7 @@ function App() {
           <p>Перегляньте каталог, оберіть гру та ознайомтеся з її описом. Запуск ігрових сесій з’явиться пізніше.</p>
         </section>}
       </main>}
-      <footer><span>© FunHost</span><a href="#support">Підтримка</a><a href="#terms">Умови</a></footer>
+      <footer><span>© FunHost</span><a href="#support">Підтримка</a><a href="#terms">Умови</a><a href="#privacy">Конфіденційність</a></footer>
       {selected && (
         <div className="modal-backdrop" onClick={() => setSelected(null)}>
           <section className="modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title" onClick={(event) => event.stopPropagation()}>
