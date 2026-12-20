@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
-import { ideaGroups, themes, answerOptions, accentPresets, bgPresets, fontChoices, countdownChoices } from './quizIdeas'
+import { ideaGroups, themes, answerOptions, accentPresets, bgPresets, countdownChoices } from './quizIdeas'
 import { themeVars } from './quizStyle'
 
 const apiBase = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
@@ -239,11 +239,6 @@ function QuizEditor({ initial, onClose, onSaved }) {
             </div>
             <ColorRow label="Колір акценту (кнопки, таймер, цифри)" value={quiz.style?.accent} presets={accentPresets} onChange={(c) => setStyle({ accent: c })} />
             <ColorRow label="Колір фону" value={quiz.style?.bg} presets={bgPresets} onChange={(c) => setStyle({ bg: c })} />
-            <div className="q-field">Шрифт
-              <div className="theme-picker">
-                {fontChoices.map((f) => <button key={f.id} type="button" className="theme-card" aria-pressed={(quiz.style?.font || 'modern') === f.id} onClick={() => setStyle({ font: f.id })}><strong>{f.name}</strong><span>{f.text}</span></button>)}
-              </div>
-            </div>
             <div className="q-field">Відлік перед питанням
               <div className="filters">
                 {countdownChoices.map((c) => <button key={c.id} type="button" aria-pressed={(quiz.style?.countdown ?? 3) === c.id} onClick={() => setStyle({ countdown: c.id })}>{c.name}</button>)}

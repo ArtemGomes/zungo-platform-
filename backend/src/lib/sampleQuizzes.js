@@ -13,7 +13,7 @@ const SAMPLES = [
     title: "Гаррі Поттер: перевірка на знання",
     caption: "10 запитань для справжніх шанувальників чарівного світу",
     theme: "party",
-    style: { accent: "#d4a017", bg: "#1a0f2e", font: "classic", countdown: 3 },
+    style: { accent: "#d4a017", bg: "#1a0f2e", countdown: 3 },
     answerSeconds: 20,
     questions: [
       q("Яким чином Гаррі Поттер потрапляє на платформу 9¾ на вокзалі Кінґс-Крос?",
@@ -42,7 +42,7 @@ const SAMPLES = [
     title: "Шампанське: від виноградника до келиха",
     caption: "10 запитань про найвідоміше ігристе вино світу",
     theme: "party",
-    style: { accent: "#e6c25a", bg: "#2a1f0a", font: "classic", countdown: 3 },
+    style: { accent: "#e6c25a", bg: "#2a1f0a", countdown: 3 },
     answerSeconds: 30,
     questions: [
       q("У якому історичному регіоні Франції виробляють справжнє шампанське?",

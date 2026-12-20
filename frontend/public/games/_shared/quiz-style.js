@@ -17,7 +17,7 @@
     root.dataset.theme = theme || 'club';
     var vars = ['--bg', '--text', '--card', '--line', '--muted', '--accent', '--accent-text', '--glow', '--display', '--body'];
     vars.forEach(function (v) { root.style.removeProperty(v); });
-    var f = FONTS[style.font]; if (f) { root.style.setProperty('--display', f.display); root.style.setProperty('--body', f.body); }
+    // Шрифт завжди стандартний (змінні --display/--body беруться з теми), вибір шрифта прибрано.
     if (HEX.test(style.bg || '')) {
       var dark = lum(style.bg) < 0.4;
       root.style.setProperty('--bg', style.bg);

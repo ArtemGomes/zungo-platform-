@@ -17,7 +17,7 @@ function lum(hex) {
 }
 export function themeVars(theme, style = {}) {
   const v = { ...(base[theme] || base.club) }
-  const f = fonts[style.font] || fonts.modern
+  const f = fonts.modern
   v['--display'] = f[0]; v['--body'] = f[1]
   if (HEX.test(style.bg || '')) {
     v['--bg'] = style.bg
