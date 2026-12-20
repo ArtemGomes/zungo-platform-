@@ -184,7 +184,7 @@ function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.
 const defAccent = { club: '#ff4fd8', party: '#c8902e', class: '#f4e285' };
 const defBg = { club: '#0b0716', party: '#7a5a1c', class: '#1f3a2e' };
 const plural = n => (n % 10 === 1 && n % 100 !== 11 ? 'запитання' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'запитання' : 'запитань');
-let tab = 'mine', mine = [], pub = [], searchTimer = 0;
+let tab = 'mine', mine = [], pub = [], searchTimer = 0, isAdmin = false;
 
 function card(q, actions, badge, author) {
   const st = q.style || {}, d = el('article', 'qc'), cv = el('div', 'cv', q.caption || q.title);
@@ -203,13 +203,18 @@ function drawPick() {
   const list = (tab === 'mine' ? mine : pub).filter(q => !term || q.title.toLowerCase().includes(term));
   $('pickMsg').textContent = list.length ? '' : tab === 'mine' ? 'У вас ще немає вікторин. Натисніть «Створити вікторину», це швидко.' : 'Тут поки порожньо. Зробіть свою вікторину публічною, і вона з’явиться тут.';
   list.forEach(q => {
+    const takeDown = isAdmin && tab === 'pub' ? [button('Зняти', '', async () => {
+      if (!confirm('Зняти «' + q.title + '» з публікації?')) return;
+      const r = await fetch('/api/admin/quizzes/' + q.id + '/unpublish', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      if (r.ok) loadPub(); else $('pickMsg').textContent = 'Не вдалося зняти з публікації.';
+    })] : [];
     if (tab === 'mine') box.append(card(q, [button('▶ Запустити', 'go', () => launch(q.id)), link('Редагувати', '/#quizzes?edit=' + q.id)], q.isPublic ? '🌍 Публічна' : '🔒 Приватна', 'ви'));
-    else if (q.mine) box.append(card(q, [button('▶ Запустити', 'go', () => launch(q.id))], '', 'ви'));
+    else if (q.mine) box.append(card(q, [button('▶ Запустити', 'go', () => launch(q.id)), ...takeDown], '', 'ви'));
     else box.append(card(q, [button('Скопіювати й запустити', 'go', async () => {
       const r = await fetch('/api/quizzes/library/' + q.id + '/copy', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       const j = await r.json().catch(() => ({}));
       if (r.ok) launch(j.quiz.id); else $('pickMsg').textContent = j.error || 'Не вдалося скопіювати.';
-    })], '', q.author || 'гість'));
+    }), ...takeDown], '', q.author || 'гість'));
   });
 }
 async function loadPub() {
@@ -229,6 +234,7 @@ async function init() {
   try { res = await fetch('/api/quizzes', { credentials: 'include' }); } catch (e) { return host.connect(); }
   if (!res.ok) return host.connect(); // сервер покаже екран «увійдіть»
   mine = (await res.json()).quizzes;
+  try { const me = await fetch('/api/auth/me', { credentials: 'include' }); if (me.ok) isAdmin = !!(await me.json()).user?.isAdmin; } catch (e) {}
   drawPick();
 }
 init();

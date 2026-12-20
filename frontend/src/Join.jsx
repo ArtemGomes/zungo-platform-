@@ -47,7 +47,6 @@ export function JoinPage({ lang }) {
         <JoinForm lang={lang} />
         <p className="join-hint">{t.hint}</p>
       </div>
-      <p className="join-host">{t.host} <a href="#quizzes">{t.hostLink} →</a></p>
     </main>
   )
 }
