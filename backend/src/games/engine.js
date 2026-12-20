@@ -78,7 +78,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
     emit,
     kick(room, pid, msg) {
       const p = room.players.get(pid);
-      if (p) { send(p.ws, { t: "err", msg: msg || "Тебе вилучив ведучий." }); room.players.delete(pid); }
+      if (p) { if (p.ws) send(p.ws, { t: "err", msg: msg || "Тебе вилучив ведучий." }); room.players.delete(pid); }
     },
     clearPlayers(room, msg) {
       for (const p of room.players.values()) if (p.ws) send(p.ws, { t: "err", msg: msg || "Гру завершено ведучим." });

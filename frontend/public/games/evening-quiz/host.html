@@ -24,17 +24,17 @@ body[data-phase=pick] #sPick,body[data-phase=lobby] #sLobby,body[data-phase=ques
 #picks button:hover{border-color:var(--accent)}
 #picks small{color:var(--muted);font-weight:400}
 /* лобі */
-#sLobby{flex-direction:row;align-items:center;justify-content:center;gap:3vw;max-height:calc(100vh - 17vh);min-height:0}
+#sLobby{flex-direction:row;align-items:center;justify-content:center;gap:3vw;height:calc(100vh - 19vh);min-height:0;overflow:hidden}
 #sLobby.on{display:flex}
-.steps{font-size:clamp(16px,min(2.3vw,3.6vh),38px);line-height:1.5;font-weight:600;max-width:28vw}
+.steps{font-size:clamp(14px,min(2.1vw,3.2vh),34px);line-height:1.5;font-weight:600;max-width:28vw}
 .steps b{color:var(--accent)}
 #qrbox{background:#fff;padding:1.2vw;border-radius:20px;width:min(28vw,48vh);aspect-ratio:1;box-shadow:var(--glow)}
 #qrbox svg{width:100%;height:100%}
 #link{color:var(--muted);margin-top:1vh;text-align:center;font-size:clamp(12px,1.2vw,18px)}
-.roster{min-width:16vw;max-width:34vw;flex:1;max-height:100%;display:flex;flex-direction:column;min-height:0}
+.roster{min-width:16vw;max-width:34vw;flex:1;height:100%;display:flex;flex-direction:column;min-height:0}
 .roster .startrow{margin:1vh 0}
 #names{overflow-y:auto;align-content:flex-start;min-height:0}
-#names.many .chip{font-size:clamp(12px,1.1vw,17px);padding:.15em .6em;gap:5px}
+#names.many{gap:5px}#names.many .chip{font-size:clamp(11px,.95vw,15px);padding:.1em .5em;gap:4px}#names.huge .chip{font-size:clamp(10px,.8vw,13px);padding:.05em .4em}
 .roster h2{font-size:clamp(20px,2.2vw,34px);display:flex;justify-content:space-between}
 #names{display:flex;flex-wrap:wrap;gap:8px;margin-top:1.2vh}
 .chip{display:inline-flex;gap:8px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:99px;padding:.3em .9em;font-weight:600;font-size:clamp(14px,1.5vw,24px)}
@@ -149,7 +149,8 @@ function render(s) {
   document.body.dataset.phase = s.phase;
   document.body.dataset.theme = s.theme;
   $('count').textContent = s.players.length;
-  $('names').classList.toggle('many', s.players.length > 12);
+  $('names').classList.toggle('many', s.players.length > 8);
+  $('names').classList.toggle('huge', s.players.length > 24);
   $('empty').style.display = s.players.length ? 'none' : 'block';
   $('bStart').disabled = !s.players.length;
   $('lobbyTitle').textContent = s.caption || s.title;
