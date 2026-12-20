@@ -81,6 +81,9 @@ body[data-phase=done] .win{display:flex}
 .win ol li span{color:var(--muted);margin-right:.6em}
 #status{position:fixed;right:1vw;bottom:.8vh;font-size:12px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.lane .car{transition:none}}
+#demo{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:20;background:#2b2244;border:1px solid #6b52b3;color:#e6dfff;padding:8px 16px;border-radius:99px;font-weight:700;font-size:15px}
+#demo.low{background:#5a1f2a;border-color:#ff6b7f;color:#fff}
+#demo[hidden]{display:none}
 </style>
 </head>
 <body data-phase="lobby">
@@ -128,9 +131,11 @@ body[data-phase=done] .win{display:flex}
   <p id="gateMsg"></p>
   <div class="row">
     <a class="btn go" id="gateLogin" href="/#account" style="background:var(--yellow);color:#17140a;border-color:var(--yellow);font-weight:800">Увійти в FunHost</a>
+    <a class="btn" id="gatePricing" href="/#tariffs" hidden style="background:var(--yellow);color:#17140a;border-color:var(--yellow);font-weight:800">Відкрити доступ</a>
     <a class="btn" href="/">← На головну</a>
   </div>
 </div>
+<div id="demo" hidden></div>
 <div id="status">з’єднання…</div>
 
 <script src="qrcode.js"></script>
@@ -167,6 +172,8 @@ function showGate(m) {
   noReconnect = true;
   $('gateMsg').textContent = m.msg || 'Запуск гри недоступний.';
   $('gateLogin').style.display = m.code === 'auth' ? '' : 'none';
+  $('gatePricing').hidden = !(m.code === 'forbidden' || m.code === 'demo_end');
+  $('demo').hidden = true;
   $('gate').hidden = false;
   $('status').textContent = '';
   try { ws.close(); } catch (e) {}
@@ -174,6 +181,12 @@ function showGate(m) {
 
 function render(s) {
   document.body.dataset.phase = s.phase;
+  const demo = $('demo');
+  if (typeof s.demoLeft === 'number') {
+    demo.hidden = false;
+    demo.textContent = 'Демо: залишилось ' + Math.floor(s.demoLeft / 60) + ':' + String(s.demoLeft % 60).padStart(2, '0');
+    demo.classList.toggle('low', s.demoLeft <= 60);
+  } else demo.hidden = true;
   const ps = s.players; lastPlayers = ps;
   $('count').textContent = ps.length;
   $('empty').style.display = ps.length ? 'none' : 'block';

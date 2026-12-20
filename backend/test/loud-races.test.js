@@ -131,3 +131,16 @@ test("websocket upgrades from foreign origins are rejected", async () => {
     await ok.opened;
   } finally { evil.close(); ok.close(); s.close(); }
 });
+
+test("demo room is closed when the demo time is over", async () => {
+  const s = await setup(async () => ({ demoUntil: Date.now() + 500 }));
+  const host = client(s.port, { cookie: cookieFor("u1") });
+  try {
+    await host.opened;
+    host.send({ t: "host" });
+    const room = await host.wait((m) => m.t === "room");
+    assert.ok(room.id);
+    const end = await host.wait((m) => m.t === "err" && m.code === "demo_end");
+    assert.match(end.msg, /Демо/);
+  } finally { host.close(); s.close(); }
+});

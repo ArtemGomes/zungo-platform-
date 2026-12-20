@@ -1,0 +1,78 @@
+// Ціни в гривнях. Якщо міняєте, оновіть також priceUah у backend/src/lib/access.js (PLANS).
+export const T = {
+  uk: {
+    nav: { games: 'Ігри', how: 'Як це працює', prices: 'Ціни', faq: 'Питання', admin: 'Адмін', cabinet: 'Кабінет', logout: 'Вийти', login: 'Увійти', catalog: 'Повний каталог' },
+    hello: (name) => `Привіт, ${name}!`,
+    guestTitle: 'Ігри для твоїх подій.',
+    lead: 'Обирай гру, отримуй доступ і запускай її для гостей — просто з телефонів.',
+    status: {
+      label: 'Ваш доступ',
+      guest: ['Увійдіть, щоб почати', 'Створіть акаунт — і можна безкоштовно спробувати гру 5 хвилин.'],
+      none: ['Доступу поки немає', 'Спробуйте безкоштовне демо на 5 хвилин або відкрийте повний доступ.'],
+      noneUsed: ['Демо вже використано', 'Щоб запускати ігри для своїх гостей, відкрийте доступ.'],
+      active: (d) => ['Доступ активний', `Діє до ${d}`],
+      pending: (n) => ['Є денний доступ', `Денних доступів: ${n}. 24 години почнуться в момент першого запуску гри.`],
+      demoRunning: (d) => ['Іде демо', `Демо діє до ${d}.`],
+      verify: ['Підтвердьте пошту', 'Запускати ігри можна після підтвердження пошти — лист уже в скриньці.'],
+    },
+    btn: { login: 'Увійти або зареєструватися', tariffs: 'Відкрити доступ', demo: 'Спробувати демо 5 хв', cabinet: 'Мій кабінет', play: 'Запустити гру' },
+    games: { eyebrow: 'Колекція', title: 'Ігри', popular: 'Популярні у ведучих', all: 'Усі ігри', how: 'Як грати', demo: 'Демо 5 хв', launch: 'Запустити', access: 'Відкрити доступ', login: 'Увійти', loading: 'Завантажуємо каталог…', error: 'Не вдалося завантажити каталог', retry: 'Спробувати ще раз', search: 'Пошук гри', none: 'Ігор за цим запитом не знайдено.', demoHint: 'Безкоштовне демо — один раз, 5 хвилин.', close: 'Закрити', favAdd: 'Додати до обраного', favDel: 'Прибрати з обраного' },
+    howto: { loud: ['Ведучий запускає гру на великому екрані — з’являється QR-код.', 'Гості скануючи QR-код, відкривають гру в телефоні й вводять ім’я. Акаунт гостям не потрібен.', 'Гравці кричать у мікрофон телефона — чим голосніше, тим швидше їде їхній гонщик.', 'Хто першим фінішує, той переможець. Звук ніде не записується.'], generic: ['Ведучий запускає гру на екрані.', 'Гості приєднуються з телефонів.', 'Грайте та святкуйте!'] },
+    tariffs: { eyebrow: 'Тарифи', title: 'Оберіть формат доступу', intro: 'Для однієї події або для постійної роботи.', plans: [
+      { name: 'День', price: '249 ₴', text: '24 години доступу з моменту першого запуску гри. Підходить для одного свята.' },
+      { name: 'Місяць', price: '749 ₴', text: 'Необмежені запуски ігор протягом місяця. Для ведучих, які проводять події регулярно.' },
+      { name: 'Рік', price: '4 990 ₴', text: 'Усі ігри протягом року. Найвигідніше, якщо ви працюєте з подіями постійно.' },
+    ], how: 'Як отримати доступ', steps: ['Зареєструйтеся та підтвердьте пошту.', 'Напишіть нам на пошту або в Telegram, вкажіть пошту акаунта й обраний тариф.', 'Ми надішлемо реквізити для оплати та після оплати відкриємо доступ.'], note: 'Повернення коштів і право відмови описані в', terms: '«Умовах»', subject: 'Доступ до FunHost' },
+    faq: { eyebrow: 'Відповіді', title: 'Часті питання', items: [
+      ['Що потрібно гостям, щоб зіграти?', 'Тільки телефон з браузером. Нічого встановлювати й реєструватися не треба — гості сканують QR-код і вводять ім’я.'],
+      ['Що потрібно ведучому?', 'Акаунт FunHost із підтвердженою поштою, активний доступ і екран (ноутбук, телевізор чи проєктор) з інтернетом.'],
+      ['Чи записується звук з мікрофонів?', 'Ні. Гра на телефоні лише вимірює гучність і передає одне число. Аудіо ніде не записується й не передається.'],
+      ['Скільки гравців можна залучити?', 'Ми перевіряли кімнати до 200 гравців. Для великих подій краще завчасно провести тестовий запуск.'],
+      ['Як працює демо?', 'Після реєстрації можна один раз безкоштовно запустити гру на 5 хвилин, щоб побачити, як усе виглядає на екрані та в телефонах.'],
+      ['Як оплатити доступ?', 'Напишіть нам на пошту або в Telegram — надішлемо реквізити. Після оплати відкриємо доступ вручну, зазвичай це швидко.'],
+      ['Чи можна повернути кошти?', 'Так, у випадках, описаних в Умовах (розділ про відмову й повернення). Якщо день доступу ще не запускали — повернемо повну суму.'],
+    ] },
+    foot: { support: 'Підтримка', terms: 'Умови', privacy: 'Конфіденційність' },
+  },
+  en: {
+    nav: { games: 'Games', how: 'How it works', prices: 'Pricing', faq: 'FAQ', admin: 'Admin', cabinet: 'Account', logout: 'Log out', login: 'Log in', catalog: 'Full catalog' },
+    hello: (name) => `Hello, ${name}!`,
+    guestTitle: 'Games for your events.',
+    lead: 'Pick a game, get access and run it for your guests — right from their phones.',
+    status: {
+      label: 'Your access',
+      guest: ['Log in to get started', 'Create an account and try a game free for 5 minutes.'],
+      none: ['No access yet', 'Try the free 5-minute demo or open full access.'],
+      noneUsed: ['Demo already used', 'To run games for your guests, open access.'],
+      active: (d) => ['Access is active', `Valid until ${d}`],
+      pending: (n) => ['Day pass available', `Day passes: ${n}. The 24 hours start when you first launch a game.`],
+      demoRunning: (d) => ['Demo is running', `The demo is valid until ${d}.`],
+      verify: ['Confirm your e-mail', 'You can launch games after confirming your e-mail — the message is already in your inbox.'],
+    },
+    btn: { login: 'Log in or sign up', tariffs: 'Open access', demo: 'Try 5-min demo', cabinet: 'My account', play: 'Launch a game' },
+    games: { eyebrow: 'Collection', title: 'Games', popular: 'Popular with hosts', all: 'All games', how: 'How to play', demo: 'Demo 5 min', launch: 'Launch', access: 'Open access', login: 'Log in', loading: 'Loading the catalog…', error: 'Could not load the catalog', retry: 'Try again', search: 'Search games', none: 'No games match your search.', demoHint: 'Free demo — once, 5 minutes.', close: 'Close', favAdd: 'Add to favorites', favDel: 'Remove from favorites' },
+    howto: { loud: ['The host starts the game on a big screen — a QR code appears.', 'Guests scan the QR code, open the game on their phones and enter a name. No account needed.', 'Players shout into the phone microphone — the louder, the faster their racer goes.', 'The first to finish wins. Sound is never recorded.'], generic: ['The host starts the game on a screen.', 'Guests join from their phones.', 'Play and celebrate!'] },
+    tariffs: { eyebrow: 'Pricing', title: 'Choose your access', intro: 'For a single event or for regular work.', plans: [
+      { name: 'Day', price: '249 ₴', text: '24 hours of access from your first game launch. Ideal for one party.' },
+      { name: 'Month', price: '749 ₴', text: 'Unlimited game launches for a month. For hosts who run events regularly.' },
+      { name: 'Year', price: '4 990 ₴', text: 'All games for a year. Best value if you work with events all the time.' },
+    ], how: 'How to get access', steps: ['Sign up and confirm your e-mail.', 'Write to us by e-mail or Telegram with your account e-mail and chosen plan.', 'We will send payment details and open access once the payment is confirmed.'], note: 'Refunds and the right of withdrawal are described in the', terms: 'Terms', subject: 'FunHost access' },
+    faq: { eyebrow: 'Answers', title: 'Frequently asked questions', items: [
+      ['What do guests need to play?', 'Only a phone with a browser. Nothing to install and no sign-up — guests scan the QR code and enter a name.'],
+      ['What does the host need?', 'A FunHost account with a confirmed e-mail, active access and a screen (laptop, TV or projector) with internet.'],
+      ['Is microphone sound recorded?', 'No. The phone only measures loudness and sends a single number. Audio is never recorded or transmitted.'],
+      ['How many players can join?', 'We tested rooms of up to 200 players. For big events, do a test run in advance.'],
+      ['How does the demo work?', 'After signing up you can launch a game once for free for 5 minutes to see how it looks on screen and on phones.'],
+      ['How do I pay for access?', 'Write to us by e-mail or Telegram and we will send payment details. Access is opened manually after payment, usually quickly.'],
+      ['Can I get a refund?', 'Yes, in the cases described in the Terms (the withdrawal and refund section). If a day pass has not been launched yet, we refund in full.'],
+    ] },
+    foot: { support: 'Support', terms: 'Terms', privacy: 'Privacy' },
+  },
+}
+
+export const gameText = {
+  en: { 'loud-races': { name: 'Loud Races', category: 'Interactive game', description: 'An interactive game for groups and events.' } },
+}
+
+export const navText = (lang) => T[lang].nav
+export const footText = (lang) => T[lang].foot
