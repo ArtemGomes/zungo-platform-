@@ -23,6 +23,7 @@ enum DeviceStatus {
 }
 
 enum PlanInterval {
+  DAY
   MONTH
   YEAR
 }

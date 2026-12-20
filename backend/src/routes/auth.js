@@ -4,6 +4,7 @@ const jwt = require("jsonwebtoken");
 const { rateLimit } = require("express-rate-limit");
 const { z } = require("zod");
 const { generateToken, hashToken } = require("../lib/tokens");
+const { getAccess, isAdmin } = require("../lib/access");
 const { createRequireAuth, COOKIE_NAME } = require("../middleware/requireAuth");
 
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
@@ -29,7 +30,7 @@ function publicUser(user) {
   return { id: user.id, email: user.email, name: user.name, emailVerified: Boolean(user.emailVerifiedAt) };
 }
 
-function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false }) {
+function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, admins = [] }) {
   const router = express.Router();
   const requireAuth = createRequireAuth({ prisma, jwtSecret });
   // Hash used to keep login timing similar when the user does not exist.
@@ -105,6 +106,11 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false }) {
     res.json(genericSent);
   });
 
+  async function fullUser(user) {
+    const access = await getAccess(prisma, user.id);
+    return { ...publicUser(user), isAdmin: isAdmin(user, admins), access: { active: access.active, until: access.until, pendingDayPasses: access.pendingDayPasses } };
+  }
+
   router.post("/login", async (req, res) => {
     const data = parse(schemas.login, req, res);
     if (!data) return;
@@ -116,7 +122,7 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false }) {
       return res.status(403).json({ code: "EMAIL_NOT_VERIFIED", error: "Підтвердіть електронну пошту перед входом" });
     }
     setSession(res, user);
-    res.json({ user: publicUser(user) });
+    res.json({ user: await fullUser(user) });
   });
 
   router.post("/logout", (req, res) => {
@@ -124,15 +130,15 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false }) {
     res.json({ message: "Ви вийшли з акаунта" });
   });
 
-  router.get("/me", requireAuth, (req, res) => {
-    res.json({ user: publicUser(req.user) });
+  router.get("/me", requireAuth, async (req, res) => {
+    res.json({ user: await fullUser(req.user) });
   });
 
   router.patch("/me", requireAuth, async (req, res) => {
     const data = parse(schemas.profile, req, res);
     if (!data) return;
     const user = await prisma.user.update({ where: { id: req.user.id }, data: { name: data.name } });
-    res.json({ user: publicUser(user) });
+    res.json({ user: await fullUser(user) });
   });
 
   router.post("/forgot-password", async (req, res) => {

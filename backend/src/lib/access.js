@@ -1,0 +1,86 @@
+// Доступ до запуску ігор: «день» (відлік від першого запуску), «місяць» і «рік».
+// Зберігається в таблицях Plan і Subscription; видає доступ адміністратор вручну.
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const PLANS = {
+  DAY: { code: "day", name: "Доступ на день", interval: "DAY" },
+  MONTH: { code: "month", name: "Доступ на місяць", interval: "MONTH" },
+  YEAR: { code: "year", name: "Доступ на рік", interval: "YEAR" },
+};
+
+function addPeriod(date, kind) {
+  const d = new Date(date);
+  if (kind === "MONTH") d.setUTCMonth(d.getUTCMonth() + 1);
+  else if (kind === "YEAR") d.setUTCFullYear(d.getUTCFullYear() + 1);
+  return d;
+}
+
+function adminEmails(raw = process.env.ADMIN_EMAILS) {
+  return String(raw || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+}
+
+function isAdmin(user, list) {
+  return Boolean(user && user.emailVerifiedAt && list.includes(String(user.email).toLowerCase()));
+}
+
+async function listSubscriptions(prisma, userId) {
+  return prisma.subscription.findMany({ where: { userId }, include: { plan: true }, orderBy: { createdAt: "asc" } });
+}
+
+function summarize(subs, now = new Date()) {
+  const active = subs.filter((s) => s.status === "ACTIVE" && s.endsAt && s.endsAt > now && (!s.startsAt || s.startsAt <= now));
+  const pendingDays = subs.filter((s) => s.status === "PENDING" && s.plan?.interval === "DAY");
+  const until = active.reduce((max, s) => (!max || s.endsAt > max ? s.endsAt : max), null);
+  return { active: active.length > 0, until, pendingDayPasses: pendingDays.length };
+}
+
+async function getAccess(prisma, userId, now = new Date()) {
+  return summarize(await listSubscriptions(prisma, userId), now);
+}
+
+// Перевірка при запуску гри. Якщо активного доступу немає, але є невикористаний «день», він активується зараз.
+async function ensureHostAccess(prisma, userId, now = new Date()) {
+  const subs = await listSubscriptions(prisma, userId);
+  if (summarize(subs, now).active) return true;
+  const pending = subs.find((s) => s.status === "PENDING" && s.plan?.interval === "DAY");
+  if (!pending) return false;
+  const res = await prisma.subscription.updateMany({
+    where: { id: pending.id, status: "PENDING" },
+    data: { status: "ACTIVE", startsAt: now, endsAt: new Date(now.getTime() + DAY_MS) },
+  });
+  if (res.count === 0) return summarize(await listSubscriptions(prisma, userId), now).active;
+  await prisma.auditLog.create({ data: { userId, action: "access.day_started", metadata: { subscriptionId: pending.id } } });
+  return true;
+}
+
+async function grant(prisma, { userId, kind, by }, now = new Date()) {
+  const def = PLANS[kind];
+  if (!def) throw new Error("Невідомий тип доступу");
+  const plan = await prisma.plan.upsert({
+    where: { code: def.code },
+    update: {},
+    create: { code: def.code, name: def.name, interval: def.interval, priceUah: 0 },
+  });
+  let data;
+  if (kind === "DAY") {
+    data = { userId, planId: plan.id, status: "PENDING" };
+  } else {
+    // Новий період починається після кінця поточного, щоб дострокове продовження не «з'їдало» залишок.
+    const current = summarize(await listSubscriptions(prisma, userId), now).until;
+    const startsAt = current && current > now ? current : now;
+    data = { userId, planId: plan.id, status: "ACTIVE", startsAt, endsAt: addPeriod(startsAt, kind) };
+  }
+  const sub = await prisma.subscription.create({ data });
+  await prisma.auditLog.create({ data: { userId, action: "admin.grant", metadata: { kind, by, subscriptionId: sub.id } } });
+  return sub;
+}
+
+async function revoke(prisma, { subscriptionId, by }) {
+  const sub = await prisma.subscription.findUnique({ where: { id: subscriptionId } });
+  if (!sub) return null;
+  const updated = await prisma.subscription.update({ where: { id: subscriptionId }, data: { status: "CANCELED" } });
+  await prisma.auditLog.create({ data: { userId: sub.userId, action: "admin.revoke", metadata: { by, subscriptionId } } });
+  return updated;
+}
+
+module.exports = { PLANS, adminEmails, isAdmin, getAccess, ensureHostAccess, grant, revoke, summarize, listSubscriptions };

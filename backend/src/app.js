@@ -5,6 +5,7 @@ const cors = require("cors");
 const helmet = require("helmet");
 const cookieParser = require("cookie-parser");
 const { createAuthRouter } = require("./routes/auth");
+const { createAdminRouter } = require("./routes/admin");
 const catalogRouter = require("./modules/catalog/catalog");
 
 // Сторінки ігор мають власні вбудовані скрипти та шрифти, тому для /games/ CSP м'якша.
@@ -23,7 +24,7 @@ const gameHelmet = helmet({
 });
 const siteHelmet = helmet();
 
-function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false, staticDir }) {
+function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false, staticDir, admins = [] }) {
   const app = express();
 
   if (isProduction) app.set("trust proxy", 1);
@@ -37,7 +38,8 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   });
 
   app.use("/api/games", catalogRouter);
-  app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction }));
+  app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction, admins }));
+  app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins }));
 
   app.use("/api", (req, res) => res.status(404).json({ error: "Не знайдено" }));
 

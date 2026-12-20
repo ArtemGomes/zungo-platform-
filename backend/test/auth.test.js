@@ -15,6 +15,7 @@ function createFakePrisma() {
       create: async ({ data }) => { const u = { id: `u${++seq}`, emailVerifiedAt: null, ...data }; users.push(u); return u; },
       update: async ({ where, data }) => Object.assign(users.find((u) => match(u, where)), data),
     },
+    subscription: { findMany: async () => [] },
     emailToken: {
       create: async ({ data }) => { const t = { id: `t${++seq}`, usedAt: null, ...data }; tokens.push(t); return t; },
       findUnique: async ({ where }) => tokens.find((t) => match(t, where)) ?? null,

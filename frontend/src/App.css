@@ -170,3 +170,16 @@ footer a:hover, nav a[aria-current="page"] { color: #b696ff; }
 .legal-section p { color: #b6b2ca; line-height: 1.65; margin: 0 0 10px; }
 .legal-section a, .legal-links a { color: #cbb6ff; }
 .legal-links { margin-top: 38px; color: #8e89a6; }
+
+.admin { max-width: 880px; }
+.admin-search { display: flex; gap: 10px; margin: 18px 0 8px; }
+.admin-search input { flex: 1; min-width: 0; padding: 12px; border: 1px solid #403953; border-radius: 10px; background: #151522; color: #fff; }
+.admin-search input:focus { border-color: #b696ff; outline: 0; }
+.admin-list { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; }
+.admin-user { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px; border: 1px solid #2d2842; border-radius: 14px; background: #171528; }
+.admin-user p { margin: 6px 0 0; }
+.admin-ok { color: #8fe0b0; }
+.admin-none { color: #b6b2ca; }
+.admin-flag { color: #f0b37e; font-size: 14px; }
+.admin-subs { list-style: none; margin: 8px 0 0; padding: 0; color: #b6b2ca; font-size: 14px; }
+.admin-actions { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
