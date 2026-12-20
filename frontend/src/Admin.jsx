@@ -12,7 +12,65 @@ function accessText(user) {
   return 'Немає доступу'
 }
 
+function Stat({ label, value, hint }) {
+  return <div className="stat"><strong>{value}</strong><span>{label}</span>{hint && <small>{hint}</small>}</div>
+}
+
+function Bars({ data, field, title }) {
+  const max = Math.max(1, ...data.map((d) => d[field]))
+  const total = data.reduce((sum, d) => sum + d[field], 0)
+  return (
+    <div className="bars-block">
+      <h3>{title} <small>· {total} за період</small></h3>
+      <div className="bars" role="img" aria-label={title}>
+        {data.map((d) => <span key={d.date} className="bar" title={`${d.date}: ${d[field]}`} style={{ height: `${Math.max(2, (d[field] / max) * 100)}%`, opacity: d[field] ? 1 : 0.25 }} />)}
+      </div>
+    </div>
+  )
+}
+
+function StatsPanel() {
+  const [stats, setStats] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let alive = true
+    api('/api/admin/stats').then((result) => {
+      if (!alive) return
+      if (result.ok) setStats(result.data)
+      else setError(result.data.error || 'Не вдалося завантажити')
+    })
+    return () => { alive = false }
+  }, [])
+  if (error) return <p className="form-message" role="status">{error}</p>
+  if (!stats) return <p className="empty">Завантаження…</p>
+  const { totals, funnel, games, daily } = stats
+  const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '—')
+  return (
+    <>
+      <p className="page-intro">Дані за останні {stats.days} днів. Без трекерів і cookie: лише те, що є в базі.</p>
+      <div className="stat-grid">
+        <Stat label="Усього акаунтів" value={totals.users} hint={`${totals.verified} з підтвердженою поштою`} />
+        <Stat label="Зараз є доступ" value={totals.activeAccess} />
+        <Stat label="Запусків гри" value={games.launchesFull + games.launchesDemo} hint={`${games.launchesDemo} демо`} />
+        <Stat label="Завершених гонок" value={games.races} hint={games.races ? `у середньому ${games.avgPlayers} гравців` : ''} />
+      </div>
+      <h2 className="admin-sub">Воронка за період</h2>
+      <ol className="funnel">
+        <li><strong>{funnel.signups}</strong> зареєструвалось</li>
+        <li><strong>{funnel.verified}</strong> підтвердили пошту <small>{pct(funnel.verified, funnel.signups)}</small></li>
+        <li><strong>{funnel.demos}</strong> спробували демо <small>{pct(funnel.demos, funnel.verified)} від підтверджених</small></li>
+        <li><strong>{funnel.grants}</strong> отримали доступ (видано вручну)</li>
+        <li><strong>{funnel.hosts}</strong> різних ведучих запускали гру</li>
+      </ol>
+      <Bars data={daily} field="signups" title="Реєстрації по днях" />
+      <Bars data={daily} field="launches" title="Запуски гри по днях" />
+      <Bars data={daily} field="races" title="Завершені гонки по днях" />
+    </>
+  )
+}
+
 export function AdminPage() {
+  const [tab, setTab] = useState('access')
   const [query, setQuery] = useState('')
   const [users, setUsers] = useState(null)
   const [message, setMessage] = useState('')
@@ -52,6 +110,11 @@ export function AdminPage() {
   return (
     <main className="cabinet admin">
       <span className="eyebrow">Адміністратор</span>
+      <div className="filters admin-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'access'} aria-pressed={tab === 'access'} onClick={() => setTab('access')}>Доступ</button>
+        <button type="button" role="tab" aria-selected={tab === 'stats'} aria-pressed={tab === 'stats'} onClick={() => setTab('stats')}>Статистика</button>
+      </div>
+      {tab === 'stats' ? <><h1>Статистика</h1><StatsPanel /></> : <>
       <h1>Доступ користувачів</h1>
       <p className="page-intro">Знайдіть акаунт за поштою й видайте доступ після оплати. «День» починається з першого запуску гри.</p>
       <form className="admin-search" onSubmit={(event) => { event.preventDefault(); load() }}>
@@ -85,6 +148,7 @@ export function AdminPage() {
           ))}
         </ul>
       )}
+      </>}
     </main>
   )
 }

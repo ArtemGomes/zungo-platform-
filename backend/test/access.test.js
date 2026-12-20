@@ -17,7 +17,8 @@ function fakePrisma() {
     db,
     user: {
       findUnique: async ({ where }) => db.users.find((u) => match(u, where)) ?? null,
-      findMany: async ({ where }) => db.users.filter((u) => !where?.email?.contains || u.email.includes(where.email.contains.toLowerCase())),
+      count: async ({ where } = {}) => db.users.filter((u) => !where?.emailVerifiedAt || u.emailVerifiedAt).length,
+      findMany: async ({ where }) => db.users.filter((u) => where?.createdAt?.gte ? u.createdAt >= where.createdAt.gte : true).filter((u) => !where?.email?.contains || u.email.includes(where.email.contains.toLowerCase())),
     },
     plan: {
       upsert: async ({ where, create }) => db.plans.find((p) => p.code === where.code) ?? (db.plans.push({ id: `p${++seq}`, ...create }), db.plans.at(-1)),
@@ -33,7 +34,7 @@ function fakePrisma() {
       findUnique: async ({ where }) => db.trials.find((t) => t.userId === where.userId) ?? null,
       create: async ({ data }) => { if (db.trials.some((t) => t.userId === data.userId)) throw new Error("unique"); db.trials.push({ ...data }); return data; },
     },
-    auditLog: { create: async ({ data }) => { db.audit.push(data); return data; } },
+    auditLog: { findMany: async ({ where }) => db.audit.filter((a) => where.action.in.includes(a.action) && (a.createdAt || new Date()) >= where.createdAt.gte), create: async ({ data }) => { const row = { createdAt: new Date(), ...data }; db.audit.push(row); return row; } },
   };
 }
 const addUser = (prisma, id, email, extra = {}) => { const u = { id, email, name: id, status: "ACTIVE", emailVerifiedAt: new Date(), createdAt: new Date(), ...extra }; prisma.db.users.push(u); return u; };
@@ -131,4 +132,28 @@ test("demo: one 5-minute run per account, reconnect allowed inside the window", 
   const d = await getDemo(prisma, "u1", new Date(t0.getTime() + DEMO_MS + 1));
   assert.deepEqual([d.available, d.active], [false, false]);
   assert.equal(prisma.db.audit.filter((a) => a.action === "access.demo_started").length, 1);
+});
+
+test("admin stats: totals, funnel and daily series; admins only", async () => {
+  const { prisma, boss, user, call, close } = await start();
+  try {
+    assert.equal((await call("/admin/stats", user)).status, 403);
+    prisma.db.audit.push(
+      { action: "game.room_created", userId: "u1", createdAt: new Date(), metadata: { demo: true } },
+      { action: "game.room_created", userId: "u1", createdAt: new Date(), metadata: { demo: false } },
+      { action: "game.race_finished", userId: "u1", createdAt: new Date(), metadata: { players: 7 } },
+      { action: "game.race_finished", userId: "u1", createdAt: new Date(), metadata: { players: 4 } },
+    );
+    await call("/admin/users/u1/grant", boss, { kind: "MONTH" });
+    const s = await call("/admin/stats", boss);
+    assert.equal(s.status, 200);
+    assert.equal(s.json.totals.users, 2);
+    assert.equal(s.json.totals.activeAccess, 1);
+    assert.equal(s.json.funnel.signups, 2);
+    assert.equal(s.json.funnel.grants, 1);
+    assert.equal(s.json.funnel.hosts, 1);
+    assert.deepEqual([s.json.games.launchesDemo, s.json.games.launchesFull, s.json.games.races, s.json.games.avgPlayers], [1, 1, 2, 5.5]);
+    assert.equal(s.json.daily.length, 30);
+    assert.equal(s.json.daily.at(-1).launches, 2);
+  } finally { close(); }
 });

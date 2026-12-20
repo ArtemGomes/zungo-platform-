@@ -144,3 +144,17 @@ test("demo room is closed when the demo time is over", async () => {
     assert.match(end.msg, /Демо/);
   } finally { host.close(); s.close(); }
 });
+
+test("game events are reported without breaking the game", async () => {
+  const events = [];
+  const server = http.createServer((req, res) => res.end("ok"));
+  const game = attachLoudRaces(server, { jwtSecret: SECRET, frontendUrl: "http://localhost:5173", canHost: async () => ({ demoUntil: Date.now() + 60000 }), onEvent: (e) => { events.push(e); throw new Error("boom"); } });
+  await new Promise((resolve) => server.listen(0, resolve));
+  const host = client(server.address().port, { cookie: cookieFor("u1") });
+  try {
+    await host.opened;
+    host.send({ t: "host" });
+    await host.wait((m) => m.t === "room");
+    assert.deepEqual(events, [{ type: "room_created", userId: "u1", demo: true }]);
+  } finally { host.close(); game.close(); server.close(); }
+});

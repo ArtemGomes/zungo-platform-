@@ -1,6 +1,7 @@
 const express = require("express");
 const { z } = require("zod");
 const { createRequireAuth } = require("../middleware/requireAuth");
+const { collectStats } = require("../lib/stats");
 const { PLANS, isAdmin, listSubscriptions, summarize, grant, revoke } = require("../lib/access");
 
 const grantSchema = z.object({ kind: z.enum(Object.keys(PLANS)) });
@@ -23,6 +24,10 @@ function createAdminRouter({ prisma, jwtSecret, admins }) {
   router.use(requireAuth, (req, res, next) => {
     if (!isAdmin(req.user, admins)) return res.status(403).json({ error: "Недостатньо прав" });
     next();
+  });
+
+  router.get("/stats", async (req, res) => {
+    res.json(await collectStats(prisma));
   });
 
   router.get("/users", async (req, res) => {
