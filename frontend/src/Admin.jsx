@@ -69,6 +69,33 @@ function StatsPanel() {
   )
 }
 
+function SiteThemePanel() {
+  const [theme, setTheme] = useState(null)
+  const [message, setMessage] = useState('')
+  useEffect(() => { api('/api/admin/site-theme').then((r) => { if (r.ok) setTheme(r.data.theme); else setMessage(r.data.error || 'Не вдалося завантажити') }) }, [])
+  async function choose(next) {
+    const r = await api('/api/admin/site-theme', { method: 'POST', body: { theme: next } })
+    if (r.ok) {
+      setTheme(next); setMessage('Збережено: відвідувачі побачать нову тему після оновлення сторінки.')
+      document.documentElement.setAttribute('data-site-theme', next)
+      try { localStorage.setItem('funhost-site-theme', next) } catch { /* ignore */ }
+    } else setMessage(r.data.error || 'Не вдалося зберегти')
+  }
+  const options = [['default', 'Звичайна', 'Фірмове фіолетове оформлення FunHost.'], ['newyear', 'Новорічна 🎄', 'Шапочка Діда Мороза на логотипі, гірлянда в шапці, легкий сніг.']]
+  return (
+    <>
+      <h1>Тема сайту</h1>
+      <p className="page-intro">Змінює оформлення всього сайту для всіх відвідувачів. Перемикається будь-коли, нічого не втрачається.</p>
+      <div className="theme-picker">
+        {options.map(([id, name, text]) => (
+          <button key={id} type="button" className={`theme-card site-theme-${id}`} aria-pressed={theme === id} onClick={() => choose(id)}><strong>{name}</strong><span>{text}</span></button>
+        ))}
+      </div>
+      {message && <p className="form-message" role="status">{message}</p>}
+    </>
+  )
+}
+
 export function AdminPage() {
   const [tab, setTab] = useState('access')
   const [query, setQuery] = useState('')
@@ -113,8 +140,9 @@ export function AdminPage() {
       <div className="filters admin-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === 'access'} aria-pressed={tab === 'access'} onClick={() => setTab('access')}>Доступ</button>
         <button type="button" role="tab" aria-selected={tab === 'stats'} aria-pressed={tab === 'stats'} onClick={() => setTab('stats')}>Статистика</button>
+        <button type="button" role="tab" aria-selected={tab === 'theme'} aria-pressed={tab === 'theme'} onClick={() => setTab('theme')}>Тема сайту</button>
       </div>
-      {tab === 'stats' ? <><h1>Статистика</h1><StatsPanel /></> : <>
+      {tab === 'theme' ? <SiteThemePanel /> : tab === 'stats' ? <><h1>Статистика</h1><StatsPanel /></> : <>
       <h1>Доступ користувачів</h1>
       <p className="page-intro">Знайдіть акаунт за поштою й видайте доступ після оплати. «День» починається з першого запуску гри.</p>
       <form className="admin-search" onSubmit={(event) => { event.preventDefault(); load() }}>
