@@ -37,6 +37,9 @@ const server = app.listen(PORT, () => {
 // Запускати гру може лише користувач з підтвердженою поштою та активним акаунтом.
 attachLoudRaces(server, {
   jwtSecret,
+  onEvent: (e) => prisma.auditLog.create({
+    data: { userId: e.userId || null, action: `game.${e.type}`, metadata: { game: "loud-races", demo: Boolean(e.demo), players: e.players } },
+  }),
   frontendUrl,
   canHost: async (userId) => {
     const user = await prisma.user.findUnique({ where: { id: userId } });

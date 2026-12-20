@@ -49,7 +49,8 @@ function readCookie(header, name) {
  * @param frontendUrl  адреса сайту (для перевірки Origin у режимі розробки)
  * @param canHost      async (userId) => boolean — чи може користувач запускати гру
  */
-function attachLoudRaces(server, { jwtSecret, frontendUrl, canHost }) {
+function attachLoudRaces(server, { jwtSecret, frontendUrl, canHost, onEvent }) {
+  const emit = (event) => { try { Promise.resolve(onEvent && onEvent(event)).catch(() => {}); } catch { /* статистика не має ламати гру */ } };
   const wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
   const rooms = new Map();
   const allowedOrigin = String(frontendUrl || "").replace(/\/$/, "");
@@ -96,7 +97,9 @@ function attachLoudRaces(server, { jwtSecret, frontendUrl, canHost }) {
       if (!(r && r.key === m.key)) {
         let id; do { id = rid(); } while (rooms.has(id));
         r = newRoom(id, crypto.randomBytes(8).toString("hex"));
+        r.hostUserId = ws.userId;
         rooms.set(id, r);
+        emit({ type: "room_created", userId: ws.userId, demo: Boolean(allowed && allowed.demoUntil) });
       }
       r.demoUntil = allowed && allowed.demoUntil ? allowed.demoUntil : 0;
       r.host = ws; r.touched = Date.now();
@@ -185,6 +188,7 @@ function attachLoudRaces(server, { jwtSecret, frontendUrl, canHost }) {
         const finished = [...r.players.values()].filter((p) => p.pos >= 1);
         if (finished.length) {
           r.phase = "done"; r.ranking = rank(r);
+          emit({ type: "race_finished", userId: r.hostUserId, players: [...r.players.values()].filter((p) => !p.bot).length });
           r.winner = r.ranking[0];
         }
       }
