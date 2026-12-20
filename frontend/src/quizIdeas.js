@@ -9,6 +9,7 @@ export const themes = [
   { id: 'club', name: 'Клуб', text: 'Темний неон, яскраві кольори' },
   { id: 'party', name: 'Свято', text: 'Світлий фон, тепле золото' },
   { id: 'class', name: 'Клас', text: 'Шкільна дошка, крейда' },
+  { id: 'newyear', name: 'Новий рік', text: 'Синя ніч, золото, сніжинки' },
 ]
 export const answerOptions = [10, 15, 20, 30, 45, 60]
 export const accentPresets = ['#ff4fd8', '#6c5cff', '#18c5b6', '#ffb02e', '#e4572e', '#3ddc84', '#2e86ab', '#f4e285']

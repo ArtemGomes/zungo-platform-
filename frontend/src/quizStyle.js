@@ -2,6 +2,7 @@
 const base = {
   club: { '--bg': '#0b0716', '--card': '#1a1330', '--line': '#33285a', '--text': '#f4efff', '--muted': '#a79cc9', '--accent': '#ff4fd8', '--accent-text': '#1a0716', '--glow': '0 0 40px #ff4fd855', '--o1': '#ff4fd8', '--o2': '#6c5cff', '--o3': '#18c5b6', '--o4': '#ffb02e', '--ok': '#3ddc84' },
   party: { '--bg': '#fbf3e4', '--card': '#fffdf7', '--line': '#e5d3ae', '--text': '#2b2118', '--muted': '#85715a', '--accent': '#c8902e', '--accent-text': '#ffffff', '--glow': '0 6px 30px #c8902e33', '--o1': '#e4572e', '--o2': '#2e86ab', '--o3': '#3fa34d', '--o4': '#c8902e', '--ok': '#2e9e57' },
+  newyear: { '--bg': '#0a1b3a', '--card': '#14305e', '--line': '#2f5a9a', '--text': '#f3f8ff', '--muted': '#a9c4e6', '--accent': '#ffd166', '--accent-text': '#1a1000', '--glow': '0 0 40px #ffd16655', '--o1': '#e5484d', '--o2': '#3a86ff', '--o3': '#2fbf71', '--o4': '#ffc233', '--ok': '#4be38a' },
   class: { '--bg': '#1f3a2e', '--card': '#2a4a3b', '--line': '#456b58', '--text': '#f2f5ee', '--muted': '#b4cbbd', '--accent': '#f4e285', '--accent-text': '#1f3a2e', '--glow': 'none', '--o1': '#f4a261', '--o2': '#8ecae6', '--o3': '#b7e4a1', '--o4': '#f28482', '--ok': '#9be39b' },
 }
 const fonts = {
