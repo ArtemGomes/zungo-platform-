@@ -1,3 +1,5 @@
+const fs = require("fs");
+const path = require("path");
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
@@ -5,11 +7,27 @@ const cookieParser = require("cookie-parser");
 const { createAuthRouter } = require("./routes/auth");
 const catalogRouter = require("./modules/catalog/catalog");
 
-function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false }) {
+// Сторінки ігор мають власні вбудовані скрипти та шрифти, тому для /games/ CSP м'якша.
+const gameHelmet = helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+      fontSrc: ["'self'", "https://fonts.gstatic.com"],
+      imgSrc: ["'self'", "data:"],
+      connectSrc: ["'self'", "ws:", "wss:"],
+      frameAncestors: ["'self'"],
+    },
+  },
+});
+const siteHelmet = helmet();
+
+function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false, staticDir }) {
   const app = express();
 
   if (isProduction) app.set("trust proxy", 1);
-  app.use(helmet());
+  app.use((req, res, next) => (req.path.startsWith("/games/") ? gameHelmet : siteHelmet)(req, res, next));
   app.use(cors({ origin: frontendUrl, credentials: true }));
   app.use(express.json({ limit: "10kb" }));
   app.use(cookieParser());
@@ -22,6 +40,14 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction }));
 
   app.use("/api", (req, res) => res.status(404).json({ error: "Не знайдено" }));
+
+  // Збірка сайту (frontend/dist): у production бекенд віддає і сам сайт, і сторінки ігор з одного домену.
+  const dist = staticDir || path.join(__dirname, "..", "..", "frontend", "dist");
+  if (fs.existsSync(dist)) {
+    app.use(express.static(dist, { setHeaders: (res, file) => {
+      if (file.endsWith(".html")) res.setHeader("Cache-Control", "no-cache");
+    } }));
+  }
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {

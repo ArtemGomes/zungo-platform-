@@ -366,9 +366,14 @@ function App() {
               <h2 id="dialog-title">{selected.name}</h2>
               <p>{selected.description}</p>
               <p className="game-meta">Доступна</p>
-              <button className="primary-button" type="button" onClick={() => toggleFavorite(selected.id)}>
-                {favorites.includes(selected.id) ? 'Прибрати з обраного' : 'Додати до обраного'}
-              </button>
+              <div className="modal-actions">
+                {user
+                  ? <a className="primary-button" href={`/games/${selected.id}/host.html`}>Запустити гру</a>
+                  : <a className="primary-button" href="#account">Увійти, щоб запустити</a>}
+                <button className="small-button" type="button" onClick={() => toggleFavorite(selected.id)}>
+                  {favorites.includes(selected.id) ? 'Прибрати з обраного' : 'Додати до обраного'}
+                </button>
+              </div>
             </div>
           </section>
         </div>

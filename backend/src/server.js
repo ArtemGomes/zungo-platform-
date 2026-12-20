@@ -3,6 +3,7 @@ require("dotenv").config();
 const { createApp } = require("./app");
 const { createMailer } = require("./lib/mailer");
 const prisma = require("./config/prisma");
+const { attachLoudRaces } = require("./games/loud-races");
 
 const isProduction = process.env.NODE_ENV === "production";
 const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
@@ -21,6 +22,17 @@ const app = createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction });
 
 const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`ZUNGO API running on http://localhost:${PORT}`);
+});
+
+// Гра «Гучні перегони» працює на тому ж сервері (вебсокет /ws/loud-races).
+// Запускати гру може лише користувач з підтвердженою поштою та активним акаунтом.
+attachLoudRaces(server, {
+  jwtSecret,
+  frontendUrl,
+  canHost: async (userId) => {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    return Boolean(user && user.status === "ACTIVE" && user.emailVerifiedAt);
+  },
 });

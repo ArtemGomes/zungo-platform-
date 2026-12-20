@@ -158,3 +158,6 @@ footer a:hover, nav a[aria-current="page"] { color: #b696ff; }
 .form-message.success { color: #b9f0cf; background: #1b3329; border-color: #2f6149; }
 .nav-button { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; padding: 0; }
 .nav-button:hover { color: white; }
+
+.modal-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 25px; }
+.modal-actions .primary-button { margin-top: 0; }
