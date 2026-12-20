@@ -298,3 +298,13 @@ nav { align-items: center; }
 .q-actions .primary-button { margin-top: 0; }
 .form-message.ok { color: #7be0a0; }
 @media (max-width: 700px) { .q-options, .theme-picker { grid-template-columns: 1fr; } }
+
+/* ---- Картки ігор: обкладинка без обрізання, кнопки по одній лінії ---- */
+.game-art.cover-art, .game-art.cover-art:not(.large-art) { height: auto; aspect-ratio: 16 / 9; }
+.cover-art img { object-fit: cover; }
+.home-section .game-grid { margin-top: 20px; align-items: stretch; }
+.home-section .game-card { display: flex; flex-direction: column; }
+.home-section .game-card .card-body { display: flex; flex-direction: column; flex: 1; }
+.home-section .game-card .game-meta { margin: 0; flex: 1; line-height: 1.5; }
+.home-section .game-card .card-actions { margin-top: 16px; }
+.home-section .section-heading + .demo-hint, .home-section .section-heading + .empty { margin-top: 14px; }
