@@ -1,0 +1,151 @@
+import { useState } from 'react'
+import { siteInfo } from './siteInfo'
+
+const L = {
+  uk: {
+    toggle: 'English',
+    updated: 'Оновлено',
+    support: {
+      title: 'Підтримка',
+      intro: 'Маєте питання щодо акаунта, оплати чи гри? Напишіть нам.',
+      sections: [
+        ['Зв’язатися з нами', ['Електронна пошта: ']],
+        ['Що вказати у листі', ['Адресу електронної пошти, з якою ви зареєстровані.', 'Що саме сталося і на якому кроці (за можливості, скриншот).', 'Пристрій і браузер (наприклад, iPhone, Safari).']],
+        ['Часті питання', [
+          'Не приходить лист із підтвердженням. Перевірте папку «Спам». Можна запросити лист повторно на сторінці входу.',
+          'Гра обірвалася під час події. Іноді сайт оновлюється, і активні кімнати закриваються. Створіть кімнату знову: гравці підключаються через новий QR-код.',
+          'Гра не чує мікрофон. Дозвольте доступ до мікрофона в браузері й відкрийте сторінку за адресою https.',
+        ]],
+      ],
+    },
+    terms: {
+      title: 'Умови користування',
+      intro: 'Користуючись сайтом, ви погоджуєтеся з цими умовами. Якщо не погоджуєтеся, будь ласка, не користуйтеся сервісом.',
+      sections: [
+        ['1. Про сервіс', ['FunHost це онлайн-платформа з іграми для подій. Ведучий входить в акаунт, створює кімнату на великому екрані, а гравці приєднуються з телефонів за QR-кодом без реєстрації.']],
+        ['2. Акаунт', ['Для запуску ігор потрібен акаунт із підтвердженою електронною поштою. Ви відповідаєте за збереження пароля і за дії під своїм акаунтом.', 'Ви підтверджуєте, що вам виповнилося 18 років або ви користуєтеся сервісом за згодою законного представника.', 'Надавайте достовірну електронну адресу. Ми можемо тимчасово обмежити акаунт, якщо його використовують із порушенням цих умов.']],
+        ['3. Правила використання', ['Заборонено використовувати сервіс у незаконних цілях, перешкоджати його роботі, намагатися отримати доступ до чужих акаунтів чи кімнат, а також розповсюджувати через імена гравців образливий або незаконний контент.', 'Ведучий відповідає за те, щоб гравці на його події знали правила гри та погоджувалися на участь.']],
+        ['4. Мікрофон', ['У грі «Гучні перегони» браузер гравця вимірює лише гучність звуку, а на сервер надсилається число. Звук не записується і не передається.']],
+        ['5. Тарифи й оплата', ['Платні тарифи та їх вартість наведено на сторінці «Ціни». Умови оплати, строки доступу й повернення коштів визначаються описом тарифу в момент придбання та законодавством України.', 'Зараз сервіс працює в тестовому режимі, доступ і ціни можуть змінюватися.']],
+        ['6. Доступність сервісу', ['Ми прагнемо, щоб сервіс працював стабільно, але не гарантуємо безперервну роботу. Під час оновлень сайту активні кімнати можуть закриватися. Радимо не планувати оновлення під час вашої події і мати запасний план.']],
+        ['7. Відповідальність', ['Сервіс надається «як є». У межах, дозволених законом, ми не відповідаємо за непрямі збитки, зокрема втрачений прибуток чи зірвану подію через збої інтернету, пристроїв гравців або сторонніх сервісів.']],
+        ['8. Зміни умов', ['Ми можемо оновлювати ці умови. Актуальна версія завжди тут із датою оновлення. Продовжуючи користуватися сервісом після змін, ви погоджуєтеся з новою версією.']],
+        ['9. Застосовне право', ['До цих умов застосовується законодавство України.']],
+        ['10. Контакти та продавець', []],
+      ],
+    },
+    privacy: {
+      title: 'Політика конфіденційності',
+      intro: 'Тут описано, які дані ми збираємо, навіщо і як їх захищаємо.',
+      sections: [
+        ['1. Які дані ми збираємо', ['Акаунт: електронна пошта, ім’я та пароль. Пароль зберігається лише у вигляді захищеного хеша, ми його не бачимо.', 'Технічні дані: сесійний cookie, який тримає вас у системі після входу.', 'Гравці без акаунта: ім’я, яке гравець вводить у грі. Воно існує лише в пам’яті сервера, поки відкрита кімната, і не записується в базу даних.', 'Мікрофон: у браузері гравця обчислюється лише рівень гучності. Звук не записується і не передається нам.']],
+        ['2. Навіщо ми це використовуємо', ['Щоб створити акаунт і підтвердити пошту, дати вам доступ до кабінету, запускати ігри, надсилати службові листи (підтвердження, відновлення пароля) та захищати сервіс від зловживань.']],
+        ['3. Cookie та локальне сховище', ['Ми використовуємо один необхідний cookie для входу. Збережені «обрані» ігри зберігаються в пам’яті вашого браузера й не передаються нам. Рекламних і аналітичних cookie ми не використовуємо.']],
+        ['4. Хто обробляє дані разом із нами', ['Хостинг сайту (Railway), база даних (Neon), надсилання листів (Resend), домен і DNS (Cloudflare). Сторінки ігор підвантажують шрифти з Google Fonts, тому ваша IP-адреса може бути передана Google.']],
+        ['5. Скільки ми зберігаємо дані', ['Дані акаунта зберігаються, поки акаунт існує. Ви можете попросити видалити акаунт за адресою нижче.']],
+        ['6. Ваші права', ['Ви можете запросити доступ до своїх даних, виправлення чи видалення, написавши нам на адресу підтримки.']],
+        ['7. Безпека', ['Зʼєднання захищені HTTPS, паролі зберігаються у вигляді хешів, сесії обмежені в часі. Жодна система не є абсолютно захищеною, тому використовуйте унікальний пароль.']],
+        ['8. Контакти', []],
+      ],
+    },
+  },
+  en: {
+    toggle: 'Українська',
+    updated: 'Updated',
+    support: {
+      title: 'Support',
+      intro: 'Questions about your account, payment or a game? Write to us.',
+      sections: [
+        ['Contact us', ['Email: ']],
+        ['What to include', ['The email address you registered with.', 'What happened and at which step (a screenshot helps).', 'Your device and browser (for example, iPhone, Safari).']],
+        ['FAQ', [
+          'The confirmation email did not arrive. Check your spam folder. You can request a new email on the sign-in page.',
+          'The game stopped during an event. The site is sometimes updated, and active rooms close. Create the room again: players join through a new QR code.',
+          'The game cannot hear the microphone. Allow microphone access in the browser and open the page over https.',
+        ]],
+      ],
+    },
+    terms: {
+      title: 'Terms of Use',
+      intro: 'By using the site you agree to these terms. If you do not agree, please do not use the service.',
+      sections: [
+        ['1. About the service', ['FunHost is an online platform with games for events. A host signs in, creates a room on a big screen, and players join from their phones with a QR code, without registration.']],
+        ['2. Account', ['Running games requires an account with a verified email. You are responsible for your password and for activity under your account.', 'You confirm that you are at least 18 years old or use the service with the consent of a legal guardian.', 'Provide a valid email address. We may temporarily restrict an account used in breach of these terms.']],
+        ['3. Rules of use', ['You must not use the service for unlawful purposes, disrupt it, try to access other people’s accounts or rooms, or spread offensive or unlawful content through player names.', 'The host is responsible for making sure players at their event know the rules and agree to take part.']],
+        ['4. Microphone', ['In the game “Loud Races” the player’s browser measures only sound volume, and a number is sent to the server. Audio is not recorded or transmitted.']],
+        ['5. Plans and payment', ['Paid plans and prices are listed on the Pricing page. Payment terms, access periods and refunds are set by the plan description at the time of purchase and by the laws of Ukraine.', 'The service is currently in test mode, and access and prices may change.']],
+        ['6. Availability', ['We aim to keep the service stable but do not guarantee uninterrupted operation. Active rooms may close during site updates. Please do not schedule updates during your event and have a backup plan.']],
+        ['7. Liability', ['The service is provided “as is”. To the extent permitted by law, we are not liable for indirect damages, including lost profit or a failed event due to internet problems, players’ devices or third-party services.']],
+        ['8. Changes', ['We may update these terms. The current version is always here with its update date. Continued use after a change means you accept the new version.']],
+        ['9. Governing law', ['These terms are governed by the laws of Ukraine.']],
+        ['10. Contact and seller', []],
+      ],
+    },
+    privacy: {
+      title: 'Privacy Policy',
+      intro: 'This page explains what data we collect, why, and how we protect it.',
+      sections: [
+        ['1. Data we collect', ['Account: email, name and password. The password is stored only as a secure hash; we cannot see it.', 'Technical data: a session cookie that keeps you signed in.', 'Players without an account: the name a player enters in the game. It exists only in server memory while the room is open and is not saved to the database.', 'Microphone: only the volume level is calculated in the player’s browser. Audio is not recorded or sent to us.']],
+        ['2. Why we use it', ['To create your account and verify your email, give you access to your dashboard, run games, send service emails (confirmation, password reset) and protect the service from abuse.']],
+        ['3. Cookies and local storage', ['We use one necessary cookie for sign-in. Favorite games are stored in your browser and are not sent to us. We do not use advertising or analytics cookies.']],
+        ['4. Who processes data with us', ['Site hosting (Railway), database (Neon), email delivery (Resend), domain and DNS (Cloudflare). Game pages load fonts from Google Fonts, so your IP address may be shared with Google.']],
+        ['5. Retention', ['Account data is kept while the account exists. You can ask us to delete your account at the address below.']],
+        ['6. Your rights', ['You can request access to, correction or deletion of your data by writing to our support address.']],
+        ['7. Security', ['Connections use HTTPS, passwords are stored as hashes, and sessions are time-limited. No system is perfectly secure, so please use a unique password.']],
+        ['8. Contact', []],
+      ],
+    },
+  },
+}
+
+function Contact({ lang, withSeller }) {
+  const s = siteInfo.seller
+  const missing = lang === 'uk' ? 'буде додано' : 'to be added'
+  return (
+    <>
+      <p>{lang === 'uk' ? 'Електронна пошта: ' : 'Email: '}<a href={`mailto:${siteInfo.supportEmail}`}>{siteInfo.supportEmail}</a></p>
+      {withSeller && (
+        <>
+          <p>{lang === 'uk' ? 'Продавець: ' : 'Seller: '}{s.name || missing}</p>
+          {s.taxId ? <p>{lang === 'uk' ? 'Код: ' : 'Tax ID: '}{s.taxId}</p> : null}
+          {s.address ? <p>{lang === 'uk' ? 'Адреса: ' : 'Address: '}{s.address}</p> : null}
+        </>
+      )}
+    </>
+  )
+}
+
+export function LegalPage({ kind }) {
+  const [lang, setLang] = useState(() => {
+    try { return localStorage.getItem('funhost-lang') === 'en' ? 'en' : 'uk' } catch { return 'uk' }
+  })
+  const t = L[lang]
+  const page = t[kind]
+  function switchLang() {
+    const next = lang === 'uk' ? 'en' : 'uk'
+    setLang(next)
+    try { localStorage.setItem('funhost-lang', next) } catch { /* Storage may be unavailable. */ }
+  }
+  return (
+    <main className="cabinet legal">
+      <span className="eyebrow">{siteInfo.name}</span>
+      <h1>{page.title}</h1>
+      <p className="page-intro">{page.intro}</p>
+      <button type="button" className="nav-button" onClick={switchLang}>{t.toggle}</button>
+      {kind !== 'support' && <p className="legal-date">{t.updated}: {siteInfo.updated}</p>}
+      {page.sections.map(([heading, paragraphs]) => (
+        <section key={heading} className="legal-section">
+          <h2>{heading}</h2>
+          {paragraphs.length === 0 ? <Contact lang={lang} withSeller={kind === 'terms'} /> : paragraphs.map((text) => (
+            text.endsWith(': ') ? (
+              <p key={text}>{text}<a href={`mailto:${siteInfo.supportEmail}`}>{siteInfo.supportEmail}</a></p>
+            ) : <p key={text}>{text}</p>
+          ))}
+        </section>
+      ))}
+      <nav className="legal-links" aria-label="Legal">
+        <a href="#support">{L[lang].support.title}</a> · <a href="#terms">{L[lang].terms.title}</a> · <a href="#privacy">{L[lang].privacy.title}</a>
+      </nav>
+    </main>
+  )
+}
