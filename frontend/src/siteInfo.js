@@ -3,6 +3,7 @@ export const siteInfo = {
   name: 'FunHost',
   domain: 'funhost.app',
   supportEmail: 'support@funhost.app',
+  telegram: 'rishnyak', // нік у Telegram без @
   // ДАНІ ФОП: заповніть перед публікацією. Поки порожньо, сторінки покажуть «буде додано».
   seller: {
     name: 'ФОП Ющик Єгор Сергійович',

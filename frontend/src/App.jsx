@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import './App.css'
 import { api } from './api'
 import { AccountPage, ResetPasswordPage, VerifyEmailPage } from './Account'
-import { LegalPage } from './Legal'
+import { LegalPage, ContactButtons } from './Legal'
 import { AdminPage } from './Admin'
 
 const allGames = 'Усі ігри'
@@ -33,9 +33,11 @@ function Pricing() {
         <h2>Як отримати доступ</h2>
         <ol>
           <li>Зареєструйтеся та підтвердьте пошту.</li>
-          <li>Напишіть нам на <a href="mailto:support@funhost.app">support@funhost.app</a> із вказаною поштою акаунта й обраним тарифом.</li>
+          <li>Напишіть нам на пошту або в Telegram, вкажіть пошту акаунта й обраний тариф.</li>
           <li>Ми надішлемо реквізити для оплати та після оплати відкриємо доступ.</li>
         </ol>
+        <ContactButtons subject="Доступ до FunHost" />
+        <p className="plan-note">Повернення коштів і право відмови описані в <a href="#terms">«Умовах»</a>.</p>
       </section>
     </main>
   )

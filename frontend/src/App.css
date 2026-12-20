@@ -189,3 +189,12 @@ footer a:hover, nav a[aria-current="page"] { color: #b696ff; }
 .plan-how h2 { font-size: 22px; margin: 0 0 10px; }
 .plan-how ol { color: #b6b2ca; line-height: 1.7; padding-left: 22px; }
 .plan-how a { color: #cbb6ff; }
+
+.contact-buttons { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0 8px; }
+.contact-button { display: inline-flex; align-items: center; padding: 12px 20px; border-radius: 12px; border: 1px solid #514767; background: #211d33; color: #fff !important; font-weight: 700; text-decoration: none; }
+.contact-button:hover { border-color: #b696ff; }
+.contact-button.telegram { background: #2a7de1; border-color: #2a7de1; }
+.contact-button.telegram:hover { background: #3a8bf0; }
+.plan-note { color: #8e89a6; font-size: 14px; }
+.legal-form { margin: 8px 0 14px; padding: 14px 16px; border-left: 3px solid #b696ff; background: #171528; border-radius: 0 10px 10px 0; color: #b6b2ca; line-height: 1.6; }
+.legal-form span { display: block; }
