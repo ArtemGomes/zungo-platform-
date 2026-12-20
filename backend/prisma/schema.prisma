@@ -1,0 +1,230 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum DeviceStatus {
+  ACTIVE
+  REVOKED
+}
+
+enum PlanInterval {
+  MONTH
+  YEAR
+}
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  EXPIRED
+}
+
+enum PaymentType {
+  SUBSCRIPTION
+  ONE_TIME
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum CreditTransactionType {
+  GRANTED
+  RESERVED
+  COMMITTED
+  RELEASED
+  REVOKED
+}
+
+enum GameSessionStatus {
+  CREATED
+  ACTIVE
+  COMPLETED
+  FAILED
+  EXPIRED
+}
+
+model User {
+  id              String     @id @default(cuid())
+  email           String     @unique
+  passwordHash    String
+  name            String?
+  status          UserStatus @default(ACTIVE)
+  emailVerifiedAt DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  devices            Device[]
+  subscriptions      Subscription[]
+  payments           Payment[]
+  creditTransactions CreditTransaction[]
+  trialUsage         TrialUsage?
+  gameSessions       GameSession[]
+  auditLogs          AuditLog[]
+}
+
+model Device {
+  id         String       @id @default(cuid())
+  userId     String
+  tokenHash  String       @unique
+  name       String?
+  status     DeviceStatus @default(ACTIVE)
+  lastSeenAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+}
+
+model Game {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  versions GameVersion[]
+  sessions GameSession[]
+}
+
+model GameVersion {
+  id        String   @id @default(cuid())
+  gameId    String
+  version   String
+  isActive  Boolean  @default(true)
+  config    Json?
+  createdAt DateTime @default(now())
+
+  game     Game          @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  sessions GameSession[]
+
+  @@unique([gameId, version])
+}
+
+model Plan {
+  id        String       @id @default(cuid())
+  code      String       @unique
+  name      String
+  interval  PlanInterval
+  priceUah  Int
+  isActive  Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id                     String             @id @default(cuid())
+  userId                 String
+  planId                 String
+  status                 SubscriptionStatus @default(PENDING)
+  startsAt               DateTime?
+  endsAt                 DateTime?
+  cancelAtPeriodEnd      Boolean            @default(false)
+  providerSubscriptionId String?            @unique
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan Plan @relation(fields: [planId], references: [id])
+
+  @@index([userId, status])
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  userId            String
+  type              PaymentType
+  status            PaymentStatus @default(PENDING)
+  provider          String        @default("WAYFORPAY")
+  amountUah         Int
+  currency          String        @default("UAH")
+  orderReference    String        @unique
+  providerPaymentId String?       @unique
+  rawResponse       Json?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  user               User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  creditTransactions CreditTransaction[]
+
+  @@index([userId, status])
+}
+
+model CreditTransaction {
+  id          String                @id @default(cuid())
+  userId      String
+  paymentId   String?
+  type        CreditTransactionType
+  amount      Int                   @default(1)
+  reference   String?               @unique
+  description String?
+  createdAt   DateTime              @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  payment Payment? @relation(fields: [paymentId], references: [id])
+
+  @@index([userId, createdAt])
+}
+
+model TrialUsage {
+  id         String    @id @default(cuid())
+  userId     String    @unique
+  claimedAt  DateTime  @default(now())
+  consumedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model GameSession {
+  id            String            @id @default(cuid())
+  userId        String
+  gameId        String
+  gameVersionId String?
+  status        GameSessionStatus @default(CREATED)
+  hostTokenHash String            @unique
+  guestCount    Int               @default(0)
+  startedAt     DateTime?
+  endedAt       DateTime?
+  expiresAt     DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  game        Game         @relation(fields: [gameId], references: [id])
+  gameVersion GameVersion? @relation(fields: [gameVersionId], references: [id])
+
+  @@index([userId, status])
+  @@index([gameId, status])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
