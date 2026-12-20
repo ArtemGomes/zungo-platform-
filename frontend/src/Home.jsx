@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { JoinForm } from './Join'
 import { GameArt } from './GameArt'
 import { ContactButtons } from './Legal'
 import { T, gameText } from './homeText'
@@ -108,11 +107,6 @@ export function Home({ lang, user, authReady, games, catalogStatus, onRetry, que
           <p>{t.lead}</p>
         </div>
         <StatusCard t={t} lang={lang} user={user} authReady={authReady} />
-      </section>
-
-      <section className="join-strip" aria-label={lang === 'uk' ? 'Приєднатися до гри' : 'Join a game'}>
-        <strong>{lang === 'uk' ? 'Маєте код гри?' : 'Have a game code?'}</strong>
-        <JoinForm lang={lang} compact />
       </section>
 
       <section id="games" className="home-section">
