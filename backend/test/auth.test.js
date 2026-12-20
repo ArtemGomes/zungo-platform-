@@ -79,7 +79,7 @@ test("full flow: register, verify email, login, me, logout", async () => {
     const login = await call("/auth/login", { email: "artem@example.com", password: "supersecret1" });
     assert.equal(login.status, 200);
     assert.equal(login.json.user.emailVerified, true);
-    assert.match(login.setCookie, /zungo_token=.+HttpOnly/i);
+    assert.match(login.setCookie, /funhost_token=.+HttpOnly/i);
     assert.equal(JSON.stringify(login.json).includes("passwordHash"), false);
     const cookie = login.setCookie.split(";")[0];
 

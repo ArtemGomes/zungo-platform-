@@ -6,7 +6,7 @@ const WebSocket = require("ws");
 const { attachLoudRaces } = require("../src/games/loud-races");
 
 const SECRET = "x".repeat(40);
-const cookieFor = (sub) => `zungo_token=${jwt.sign({ sub }, SECRET)}`;
+const cookieFor = (sub) => `funhost_token=${jwt.sign({ sub }, SECRET)}`;
 
 async function setup(canHost = async () => true) {
   const server = http.createServer((req, res) => res.end("ok"));
@@ -70,7 +70,7 @@ test("accounts that are not allowed to host are refused", async () => {
 
 test("a forged session cookie is treated as anonymous", async () => {
   const s = await setup();
-  const c = client(s.port, { cookie: `zungo_token=${jwt.sign({ sub: "u1" }, "y".repeat(40))}` });
+  const c = client(s.port, { cookie: `funhost_token=${jwt.sign({ sub: "u1" }, "y".repeat(40))}` });
   try {
     await c.opened;
     c.send({ t: "host" });

@@ -33,7 +33,7 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false }) {
   const router = express.Router();
   const requireAuth = createRequireAuth({ prisma, jwtSecret });
   // Hash used to keep login timing similar when the user does not exist.
-  const dummyHash = bcrypt.hashSync("zungo-dummy-password", BCRYPT_COST);
+  const dummyHash = bcrypt.hashSync("funhost-dummy-password", BCRYPT_COST);
 
   const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 50, standardHeaders: true, legacyHeaders: false,
     message: { error: "Забагато спроб. Спробуйте пізніше." } });

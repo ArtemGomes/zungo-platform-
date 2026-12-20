@@ -33,12 +33,12 @@ function createMailer({ apiKey, from, frontendUrl }) {
   return {
     sendVerification(to, name, token) {
       const url = `${base}/#verify-email?token=${token}`;
-      return send(to, "Підтвердіть електронну пошту — ZUNGO",
+      return send(to, "Підтвердіть електронну пошту — FunHost",
         layout("Підтвердження пошти", name, "Натисніть кнопку, щоб підтвердити адресу та завершити реєстрацію. Посилання діє 24 години.", url, "Підтвердити пошту"), url);
     },
     sendPasswordReset(to, name, token) {
       const url = `${base}/#reset-password?token=${token}`;
-      return send(to, "Відновлення пароля — ZUNGO",
+      return send(to, "Відновлення пароля — FunHost",
         layout("Відновлення пароля", name, "Натисніть кнопку, щоб створити новий пароль. Посилання діє 1 годину. Якщо це були не ви, просто проігноруйте лист.", url, "Створити новий пароль"), url);
     },
   };

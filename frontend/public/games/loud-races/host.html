@@ -85,7 +85,7 @@ body[data-phase=done] .win{display:flex}
 </head>
 <body data-phase="lobby">
 <div class="tools">
-  <a class="btn" href="/">← ZUNGO</a>
+  <a class="btn" href="/">← FunHost</a>
   <button id="bFull">⛶ На весь екран</button>
   <button id="bBot">+ Тестовий гонщик</button>
   <button id="bReset">↺ Скинути гонку</button>
@@ -127,7 +127,7 @@ body[data-phase=done] .win{display:flex}
   <h1>ГУЧНІ ПЕРЕГОНИ</h1>
   <p id="gateMsg"></p>
   <div class="row">
-    <a class="btn go" id="gateLogin" href="/#account" style="background:var(--yellow);color:#17140a;border-color:var(--yellow);font-weight:800">Увійти в ZUNGO</a>
+    <a class="btn go" id="gateLogin" href="/#account" style="background:var(--yellow);color:#17140a;border-color:var(--yellow);font-weight:800">Увійти в FunHost</a>
     <a class="btn" href="/">← На головну</a>
   </div>
 </div>
@@ -162,7 +162,7 @@ function connect() {
 }
 const send = o => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
 
-// Запуск гри доступний лише користувачам ZUNGO: показуємо підказку замість екрана гри.
+// Запуск гри доступний лише користувачам FunHost: показуємо підказку замість екрана гри.
 function showGate(m) {
   noReconnect = true;
   $('gateMsg').textContent = m.msg || 'Запуск гри недоступний.';
