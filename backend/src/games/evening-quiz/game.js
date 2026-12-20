@@ -6,7 +6,14 @@ const REVEAL_MIN_MS = 800;      // коротка пауза між питанн
 const MAX_SCORE = 1000;
 const MIN_CORRECT = 500;        // правильна, але в останню мить
 
-function correctSet(q) { return q.allCorrect ? [0, 1, 2, 3] : [q.correct]; }
+const AVATARS = 24;     // кількість смайликів-аватарок у списку клієнта (play.html)
+function cleanAvatar(a) {
+  const e = Number(a && a.e), c = Number(a && a.c);
+  return { e: Number.isInteger(e) && e >= 0 && e < AVATARS ? e : 0, c: Number.isInteger(c) && c >= 0 && c < 360 ? c : 0 };
+}
+const pub = (p) => ({ id: p.id, name: p.name, hue: p.hue, av: p.av });
+
+function correctSet(q) { return q.allCorrect ? q.options.map((_, i) => i) : [q.correct]; }
 function onlinePlayers(r) { return [...r.players.values()].filter((p) => p.bot || p.ws); }
 function ranking(r) { return [...r.players.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)); }
 
@@ -18,22 +25,27 @@ function dropOffline(r, afterMs) {
   const now = Date.now();
   for (const [id, p] of r.players) if (!p.bot && !p.ws && now - (p.off || 0) >= afterMs) r.players.delete(id);
 }
+// Відлік перед питанням (0, 3 або 5 с, налаштовується у вікторині), потім саме питання.
+function countdownSeconds(r) { const c = r.quiz.style && r.quiz.style.countdown; return [0, 3, 5].includes(c) ? c : 3; }
 function startQuestion(r, now) {
-  r.phase = "question"; r.qi += 1; r.qStart = now; r.qEnd = now + r.quiz.answerSeconds * 1000;
-  for (const p of r.players.values()) {
-    p.answer = -1; p.gain = 0; p.at = 0;
-    if (p.bot) p.botAt = now + 1500 + Math.random() * (r.quiz.answerSeconds * 1000 * 0.7);
-  }
+  r.qi += 1;
+  for (const p of r.players.values()) { p.answer = -1; p.gain = 0; p.at = 0; }
+  const cd = countdownSeconds(r);
+  if (cd > 0) { r.phase = "countdown"; r.cdEnd = now + cd * 1000; r.cdTotal = cd; } else openQuestion(r, now);
+}
+function openQuestion(r, now) {
+  r.phase = "question"; r.qStart = now; r.qEnd = now + r.quiz.answerSeconds * 1000;
+  for (const p of r.players.values()) if (p.bot) p.botAt = now + 1500 + Math.random() * (r.quiz.answerSeconds * 1000 * 0.7);
 }
 function record(r, p, a, now) {
-  if (r.phase !== "question" || p.answer !== -1 || !Number.isInteger(a) || a < 0 || a > 3) return;
+  if (r.phase !== "question" || p.answer !== -1 || !Number.isInteger(a) || a < 0 || a >= r.quiz.questions[r.qi].options.length) return;
   p.answer = a; p.at = now;
 }
 function reveal(r, now) {
   const q = r.quiz.questions[r.qi];
   const ok = correctSet(q);
   const total = r.quiz.answerSeconds * 1000;
-  r.counts = [0, 0, 0, 0];
+  r.counts = q.options.map(() => 0);
   for (const p of r.players.values()) {
     if (p.answer >= 0) r.counts[p.answer]++;
     if (p.answer >= 0 && ok.includes(p.answer)) {
@@ -55,15 +67,17 @@ module.exports = {
     if (!id) return { error: "Оберіть вікторину для гри." };
     const quiz = await services.prisma.quiz.findFirst({ where: { id, userId } });
     if (!quiz || !Array.isArray(quiz.questions) || quiz.questions.length === 0) return { error: "Вікторину не знайдено або в ній немає запитань." };
-    return { quiz: { id: quiz.id, title: quiz.title, caption: quiz.caption, theme: quiz.theme, answerSeconds: quiz.answerSeconds, questions: quiz.questions } };
+    return { quiz: { id: quiz.id, title: quiz.title, caption: quiz.caption, theme: quiz.theme, style: quiz.style || {}, answerSeconds: quiz.answerSeconds, questions: quiz.questions } };
   },
 
   createState: (extra) => ({ phase: "lobby", qi: -1, qStart: 0, qEnd: 0, revealAt: 0, counts: [0, 0, 0, 0], quiz: extra.quiz }),
-  createPlayer: () => ({ score: 0, answer: -1, gain: 0, at: 0 }),
-  joinedInfo: (r) => ({ phase: r.phase, theme: r.quiz.theme, title: r.quiz.caption || r.quiz.title }),
+  createPlayer: (r, m) => ({ score: 0, answer: -1, gain: 0, at: 0, av: m && m.av ? cleanAvatar(m.av) : { e: Math.floor(Math.random() * AVATARS), c: Math.floor(Math.random() * 360) } }),
+  onJoin(r, p, m) { if (m.av) p.av = cleanAvatar(m.av); },
+  joinedInfo: (r) => ({ phase: r.phase, theme: r.quiz.theme, style: r.quiz.style || {}, title: r.quiz.caption || r.quiz.title }),
 
   onPlayerMessage(r, p, m) {
     if (m.t === "ans" && m.qi === r.qi) record(r, p, Number(m.a), Date.now());
+    else if (m.t === "av" && r.phase === "lobby") p.av = cleanAvatar(m);
   },
 
   onHostMessage(r, m, api) {
@@ -82,7 +96,7 @@ module.exports = {
       dropOffline(r, 0); resetScores(r);
     } else if (m.t === "bot" && r.players.size < this.maxPlayers) {
       const id = crypto.randomBytes(4).toString("hex");
-      r.players.set(id, { id, name: "Тест " + (r.players.size + 1), hue: Math.floor(Math.random() * 360),
+      r.players.set(id, { id, name: "Тест " + (r.players.size + 1), hue: Math.floor(Math.random() * 360), av: { e: Math.floor(Math.random() * AVATARS), c: Math.floor(Math.random() * 360) },
         score: 0, answer: -1, gain: 0, at: 0, ws: null, last: 0, bot: true, botAt: 0 });
     } else if (m.t === "clear") {
       api.clearPlayers("Гру завершено ведучим."); resetScores(r);
@@ -92,6 +106,7 @@ module.exports = {
   },
 
   tick(r, now, dt, api, tick) {
+    if (r.phase === "countdown" && now >= r.cdEnd) openQuestion(r, now);
     if (r.phase === "lobby" && tick % 30 === 0) dropOffline(r, 45000);
     if (r.phase === "question") {
       for (const p of r.players.values()) if (p.bot && p.answer === -1 && now >= p.botAt) record(r, p, Math.floor(Math.random() * 4), now);
@@ -106,19 +121,20 @@ module.exports = {
     const q = r.qi >= 0 ? r.quiz.questions[r.qi] : null;
     const players = [...r.players.values()];
     const state = {
-      phase: r.phase, theme: r.quiz.theme, title: r.quiz.title, caption: r.quiz.caption,
+      phase: r.phase, theme: r.quiz.theme, style: r.quiz.style || {}, title: r.quiz.title, caption: r.quiz.caption,
       qi: r.qi, total: r.quiz.questions.length, quizId: r.quiz.id,
-      players: players.map((p) => ({ id: p.id, name: p.name, hue: p.hue, on: p.bot || !!p.ws, bot: p.bot })),
+      players: players.map((p) => ({ ...pub(p), on: p.bot || !!p.ws, bot: p.bot })),
       answered: players.filter((p) => p.answer !== -1).length,
       timeLeft: r.phase === "question" ? Math.max(0, Math.ceil((r.qEnd - now) / 1000)) : 0,
       timeTotal: r.quiz.answerSeconds,
     };
+    if (r.phase === "countdown") { state.cdLeft = Math.max(0, Math.ceil((r.cdEnd - now) / 1000)); state.cdTotal = r.cdTotal; }
     if (q && (r.phase === "question" || r.phase === "reveal")) {
       state.question = { text: q.text, options: q.options, imageId: q.imageId || null };
     }
     if (r.phase === "reveal") { state.correct = correctSet(q); state.counts = r.counts; }
     if (r.phase === "reveal" || r.phase === "podium") {
-      state.top = ranking(r).slice(0, r.phase === "podium" ? 10 : 5).map((p) => ({ id: p.id, name: p.name, hue: p.hue, score: p.score, gain: p.gain }));
+      state.top = ranking(r).slice(0, r.phase === "podium" ? 10 : 5).map((p) => ({ ...pub(p), score: p.score, gain: p.gain }));
     }
     return state;
   },
@@ -126,9 +142,10 @@ module.exports = {
   playerState(r, p, now) {
     const q = r.qi >= 0 ? r.quiz.questions[r.qi] : null;
     const order = ranking(r);
-    const st = { phase: r.phase, qi: r.qi, total: r.quiz.questions.length, score: p.score, gain: p.gain,
+    const st = { av: p.av, phase: r.phase, qi: r.qi, total: r.quiz.questions.length, score: p.score, gain: p.gain,
       place: order.findIndex((x) => x.id === p.id) + 1, n: r.players.size, answer: p.answer, timeTotal: r.quiz.answerSeconds };
     if (q && (r.phase === "question" || r.phase === "reveal")) st.opts = q.options;
+    if (r.phase === "countdown") st.cdLeft = Math.max(0, Math.ceil((r.cdEnd - now) / 1000));
     if (r.phase === "question") st.timeLeft = Math.max(0, Math.ceil((r.qEnd - now) / 1000));
     if (r.phase === "reveal") st.correct = correctSet(q);
     return st;

@@ -259,6 +259,7 @@ model Quiz {
   theme         String   @default("club")
   caption       String   @default("")
   answerSeconds Int      @default(20)
+  style         Json     @default("{}")
   questions     Json
   isPublic      Boolean  @default(false)
   publishedAt   DateTime?

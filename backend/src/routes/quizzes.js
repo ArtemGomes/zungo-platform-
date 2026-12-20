@@ -3,7 +3,7 @@ const { createRequireAuth } = require("../middleware/requireAuth");
 const { quizSchema, MAX_QUIZZES_PER_USER, MAX_IMAGE_BYTES, IMAGE_TYPES } = require("../lib/quiz");
 
 const summary = (q) => ({
-  id: q.id, title: q.title, theme: q.theme, caption: q.caption, answerSeconds: q.answerSeconds, isPublic: Boolean(q.isPublic),
+  id: q.id, title: q.title, theme: q.theme, caption: q.caption, answerSeconds: q.answerSeconds, style: q.style || {}, isPublic: Boolean(q.isPublic),
   count: Array.isArray(q.questions) ? q.questions.length : 0, updatedAt: q.updatedAt,
 });
 const full = (q) => ({ ...summary(q), questions: q.questions });
@@ -65,7 +65,7 @@ function createQuizzesRouter({ prisma, jwtSecret }) {
     const count = await prisma.quiz.count({ where: { userId: req.user.id } });
     if (count >= MAX_QUIZZES_PER_USER) return res.status(400).json({ error: `Можна мати до ${MAX_QUIZZES_PER_USER} вікторин. Видаліть непотрібні.` });
     const questions = src.questions.map((k) => ({ ...k, imageId: null }));
-    const copy = await prisma.quiz.create({ data: { userId: req.user.id, title: `${src.title} (копія)`.slice(0, 60), caption: src.caption, theme: src.theme, answerSeconds: src.answerSeconds, questions } });
+    const copy = await prisma.quiz.create({ data: { userId: req.user.id, title: `${src.title} (копія)`.slice(0, 60), caption: src.caption, theme: src.theme, style: src.style || {}, answerSeconds: src.answerSeconds, questions } });
     let changed = false;
     for (let i = 0; i < src.questions.length; i++) {
       const imageId = src.questions[i].imageId;

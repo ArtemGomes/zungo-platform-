@@ -135,6 +135,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
         r.players.set(id, p);
       }
       p.name = String(m.name || "Гонщик").replace(/[<>]/g, "").trim().slice(0, 14) || "Гонщик";
+      if (game.onJoin) game.onJoin(r, p, m);
       p.ws = ws; p.off = 0; p.last = Date.now(); r.touched = Date.now();
       ws.ctx = { role: "player", room: r.id, pid: p.id };
       return send(ws, { t: "joined", pid: p.id, hue: p.hue, ...game.joinedInfo(r) });

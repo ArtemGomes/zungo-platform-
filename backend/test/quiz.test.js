@@ -37,7 +37,7 @@ function fakePrisma() {
 }
 
 const quizBody = (extra = {}) => ({
-  title: "Корпоратив", caption: "Новий рік", theme: "party", answerSeconds: 10,
+  title: "Корпоратив", caption: "Новий рік", theme: "party", answerSeconds: 10, style: { countdown: 0 },
   questions: [
     { text: "Скільки днів у високосному році?", options: ["365", "366", "364", "367"], correct: 1 },
     { text: "Усе правильно?", options: ["так", "так", "так", "так"], correct: 0, allCorrect: true },
@@ -80,7 +80,7 @@ test("quiz API: owner-only CRUD with validation", async () => {
 
     const bad = [
       quizBody({ title: "" }), quizBody({ theme: "x" }), quizBody({ answerSeconds: 7 }), quizBody({ questions: [] }),
-      quizBody({ questions: [{ text: "?", options: ["a", "b", "c"], correct: 0 }] }),
+      quizBody({ questions: [{ text: "?", options: ["a"], correct: 0 }] }),
       quizBody({ questions: [{ text: "?", options: ["a", "b", "c", "d"], correct: 5 }] }),
       quizBody({ questions: Array.from({ length: 21 }, () => ({ text: "?", options: ["a", "b", "c", "d"], correct: 0 })) }),
     ];
@@ -137,7 +137,7 @@ function open(port, ck) {
 
 test("evening quiz: full round with scoring, reveal and podium", async () => {
   const prisma = fakePrisma();
-  prisma.db.quizzes.push({ id: "qz", userId: "u1", title: "T", caption: "C", theme: "club", answerSeconds: 10, questions: quizBody().questions });
+  prisma.db.quizzes.push({ id: "qz", userId: "u1", title: "T", caption: "C", theme: "club", answerSeconds: 10, style: { countdown: 0 }, questions: quizBody().questions });
   const server = http.createServer((q, r) => r.end("ok"));
   const events = [];
   const handle = attachGame(server, { game, jwtSecret: SECRET, frontendUrl: "http://x", canHost: async () => true, services: { prisma }, onEvent: (e) => events.push(e.type) });
@@ -242,4 +242,58 @@ test("quiz library: publish needs verified e-mail, others can copy, admin can un
     assert.equal((await call(`ADMIN/admin/quizzes/${id}/unpublish`, "boss", { method: "POST", body: {} })).status, 200);
     assert.equal(prisma.db.quizzes.find((q) => q.id === id).isPublic, false);
   } finally { close(); }
+});
+
+test("quiz: 2 options, custom style validation, countdown, avatars", async () => {
+  const { call, close } = await startApi();
+  try {
+    const two = quizBody({ questions: [{ text: "Так чи ні?", options: ["Так", "Ні"], correct: 1 }], style: { accent: "#ff0066", bg: "#101010", font: "classic", countdown: 3 } });
+    const ok = await call("/", "u1", { method: "POST", body: two });
+    assert.equal(ok.status, 201);
+    assert.equal(ok.json.quiz.questions[0].options.length, 2);
+    assert.equal(ok.json.quiz.style.accent, "#ff0066");
+    const bad = (extra) => call("/", "u1", { method: "POST", body: quizBody(extra) });
+    assert.equal((await bad({ questions: [{ text: "x", options: ["a"], correct: 0 }] })).status, 400, "один варіант — мало");
+    assert.equal((await bad({ questions: [{ text: "x", options: ["a", "b"], correct: 2 }] })).status, 400, "правильна поза списком");
+    assert.equal((await bad({ style: { accent: "red" } })).status, 400, "колір лише hex");
+    assert.equal((await bad({ style: { font: "comic" } })).status, 400);
+    assert.equal((await bad({ style: { countdown: 7 } })).status, 400);
+  } finally { close(); }
+});
+
+test("evening quiz: countdown before the question, avatars, two-option question", async () => {
+  const prisma = fakePrisma();
+  prisma.db.quizzes.push({ id: "qz", userId: "u1", title: "T", caption: "C", theme: "club", answerSeconds: 10, style: { countdown: 3 },
+    questions: [{ text: "Так чи ні?", options: ["Так", "Ні"], correct: 1 }] });
+  const server = http.createServer((q, r) => r.end("ok"));
+  const handle = attachGame(server, { game, jwtSecret: SECRET, frontendUrl: "http://x", canHost: async () => true, services: { prisma }, onEvent: () => {} });
+  await new Promise((r) => server.listen(0, r));
+  const port = server.address().port; const conns = [];
+  try {
+    const host = open(port, cookie("u1")); conns.push(host.ws); await host.ready;
+    host.send({ t: "host", quiz: "qz" });
+    const room = await host.wait((m) => m.t === "room");
+    const a = open(port); conns.push(a.ws); await a.ready;
+    a.send({ t: "join", room: room.id, name: "Аня", av: { e: 5, c: 200 } });
+    await a.wait((m) => m.t === "joined");
+    const lobby = await host.wait((m) => m.t === "state" && m.players.length === 1);
+    assert.deepEqual(lobby.players[0].av, { e: 5, c: 200 });
+    a.send({ t: "av", e: 999, c: 10 });          // поза списком — скидається на безпечне
+    const fixed = await host.wait((m) => m.t === "state" && m.players[0]?.av.c === 10);
+    assert.equal(fixed.players[0].av.e, 0);
+
+    host.send({ t: "start" });
+    const cd = await host.wait((m) => m.t === "state" && m.phase === "countdown");
+    assert.ok(cd.cdLeft >= 1 && cd.cdLeft <= 3);
+    const pcd = await a.wait((m) => m.t === "me" && m.phase === "countdown");
+    assert.equal(pcd.opts, undefined, "питання під час відліку не розкривається");
+    a.send({ t: "ans", qi: 0, a: 1 });           // відповідь під час відліку ігнорується
+    const q = await host.wait((m) => m.t === "state" && m.phase === "question", 6000);
+    assert.equal(q.question.options.length, 2);
+    assert.equal(q.answered, 0);
+    a.send({ t: "ans", qi: 0, a: 1 }); a.send({ t: "ans", qi: 0, a: 2 });
+    const rev = await host.wait((m) => m.t === "state" && m.phase === "reveal");
+    assert.deepEqual(rev.counts, [0, 1]);
+    assert.equal(rev.top[0].av.c, 10);
+  } finally { conns.forEach((c) => c.terminate()); handle.close(); server.close(); }
 });
