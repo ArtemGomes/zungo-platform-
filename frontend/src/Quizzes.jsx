@@ -135,7 +135,7 @@ function QuizEditor({ initial, onClose, onSaved }) {
 
   return (
     <div className="quiz-editor">
-      <button className="text-button" type="button" onClick={onClose}>← До списку вікторин</button>
+      <button className="text-button" type="button" onClick={onClose}>← До списку вікторин</button> <a className="text-button" href="/games/evening-quiz/host.html">До запуску гри</a>
       <h1>{quiz.id ? 'Редагування вікторини' : 'Нова вікторина'}</h1>
 
       <section className="q-card">
@@ -255,12 +255,13 @@ function QuizEditor({ initial, onClose, onSaved }) {
 
 export function QuizzesPage({ isAdmin = false }) {
   const [list, setList] = useState(null)
-  const [editing, setEditing] = useState(null)
+  const [editing, setEditing] = useState(() => (new URLSearchParams(window.location.hash.split('?')[1] || '').get('new') ? blankQuiz() : null))
   const [error, setError] = useState('')
   const [tick, setTick] = useState(0)
   const [tab, setTab] = useState('mine')
   const [library, setLibrary] = useState(null)
   const [search, setSearch] = useState('')
+  const [deep] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || ''))
 
   useEffect(() => {
     let alive = true
@@ -297,6 +298,10 @@ export function QuizzesPage({ isAdmin = false }) {
     if (result.ok) setTick((t) => t + 1)
     else setError(result.data.error || 'Не вдалося зняти з публікації.')
   }
+  useEffect(() => {
+    if (deep.get('edit')) api(`/api/quizzes/${deep.get('edit')}`).then((result) => { if (result.ok) setEditing(result.data.quiz) })
+  }, [deep])
+
   async function open(id) {
     const result = await api(`/api/quizzes/${id}`)
     if (result.ok) setEditing(result.data.quiz)
@@ -317,7 +322,7 @@ export function QuizzesPage({ isAdmin = false }) {
     <main className="cabinet quizzes">
       <div className="lib-head">
         <div>
-          <span className="eyebrow">Вікторина вечора</span>
+          <a className="text-button" href="/games/evening-quiz/host.html">← До запуску гри</a>
           <h1>Бібліотека вікторин</h1>
         </div>
         <button className="primary-button" type="button" onClick={() => setEditing(blankQuiz())}>+ Створити</button>

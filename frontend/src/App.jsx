@@ -279,7 +279,6 @@ function App() {
           </a>
           <nav className="main-actions" aria-label="Основна навігація">
             <a className="act act-play" href="#games" aria-current={hashPath === 'games' ? 'page' : undefined}><span aria-hidden="true">▶</span>{nav.play}</a>
-            <a className="act act-create" href="#quizzes" aria-current={inQuizzes ? 'page' : undefined}><span aria-hidden="true">＋</span>{nav.create}</a>
             <a className="act act-join" href="#join" aria-current={inJoin ? 'page' : undefined}><span aria-hidden="true">#</span>{nav.join}</a>
           </nav>
           <nav className="side-links" aria-label="Додаткова навігація">
