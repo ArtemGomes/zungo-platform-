@@ -12,7 +12,7 @@ h1{font-family:var(--display);font-size:clamp(26px,4.4vw,72px);line-height:1.05;
 .cap{text-align:center;color:var(--muted);font-size:clamp(16px,2vw,32px)}
 .screen{display:none;flex:1;flex-direction:column;gap:2vh}
 body[data-phase=pick] #sPick,body[data-phase=lobby] #sLobby,body[data-phase=question] #sQuestion,body[data-phase=reveal] #sQuestion,body[data-phase=standings] #sStand,body[data-phase=podium] #sPodium,body[data-phase=countdown] #sCountdown{display:flex}
-.tools{position:fixed;left:50%;transform:translateX(-50%);bottom:1.6vh;display:flex;gap:.6vw;flex-wrap:wrap;justify-content:center;max-width:96vw;z-index:10;opacity:.85}
+.tools{position:fixed;left:50%;transform:translateX(-50%);bottom:1.6vh;display:flex;gap:.6vw;flex-wrap:wrap;justify-content:center;width:max-content;max-width:96vw;z-index:10;opacity:.85}
 body[data-phase=pick] .tools{position:static;transform:none;margin:2vh auto 0}
 .tools button,.tools a{font:600 clamp(11px,.95vw,14px) var(--body);color:var(--text);background:var(--card);border:2px solid var(--line);border-radius:10px;padding:.45em .85em;text-decoration:none;cursor:pointer}
 .tools button:hover,.tools a:hover{border-color:var(--accent)}
