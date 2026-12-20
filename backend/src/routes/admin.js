@@ -2,6 +2,7 @@ const express = require("express");
 const { z } = require("zod");
 const { createRequireAuth } = require("../middleware/requireAuth");
 const { collectStats } = require("../lib/stats");
+const { SITE_THEMES, getSiteTheme, setSiteTheme } = require("../lib/siteTheme");
 const { PLANS, isAdmin, listSubscriptions, summarize, grant, revoke } = require("../lib/access");
 
 const grantSchema = z.object({ kind: z.enum(Object.keys(PLANS)) });
@@ -24,6 +25,14 @@ function createAdminRouter({ prisma, jwtSecret, admins }) {
   router.use(requireAuth, (req, res, next) => {
     if (!isAdmin(req.user, admins)) return res.status(403).json({ error: "Недостатньо прав" });
     next();
+  });
+
+  router.get("/site-theme", async (req, res) => res.json({ theme: await getSiteTheme(prisma), themes: SITE_THEMES }));
+  router.post("/site-theme", async (req, res) => {
+    const theme = req.body && req.body.theme;
+    if (!SITE_THEMES.includes(theme)) return res.status(400).json({ error: "Невідома тема" });
+    await setSiteTheme(prisma, theme, req.user.id, req.user.email);
+    res.json({ theme });
   });
 
   router.get("/stats", async (req, res) => {

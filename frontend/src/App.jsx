@@ -189,6 +189,16 @@ function App() {
     setCatalogAttempt((attempt) => attempt + 1)
   }
 
+  // Тема оформлення сайту (її вмикає адмін): запам'ятовуємо, щоб не було «блимання» при відкритті.
+  useEffect(() => {
+    try { document.documentElement.dataset.siteTheme = localStorage.getItem('funhost-site-theme') || 'default' } catch { /* ignore */ }
+    api('/api/site-theme').then((result) => {
+      const theme = result.ok && result.data.theme === 'newyear' ? 'newyear' : 'default'
+      document.documentElement.dataset.siteTheme = theme
+      try { localStorage.setItem('funhost-site-theme', theme) } catch { /* ignore */ }
+    })
+  }, [])
+
   useEffect(() => {
     api('/api/auth/me').then((result) => {
       setUser(result.ok ? result.data.user : null)
@@ -275,7 +285,7 @@ function App() {
       <header className="site-header">
         <div className="header-inner">
           <a className="brand" href="#top" aria-label="FunHost, на початок">
-            <span className="brand-mark">F</span> FunHost
+            <span className="brand-mark">F<i className="santa-hat" aria-hidden="true" /></span> FunHost
           </a>
           <nav className="main-actions" aria-label="Основна навігація">
             <a className="act act-play" href="#games" aria-current={hashPath === 'games' ? 'page' : undefined}><span aria-hidden="true">▶</span>{nav.play}</a>

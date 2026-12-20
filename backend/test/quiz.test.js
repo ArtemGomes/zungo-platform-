@@ -377,3 +377,18 @@ test("quiz settings: shuffle keeps the correct answer, true/false untouched, def
   const st = game.playerState(room, p, Date.now());
   assert.equal(st.qtext, undefined); assert.equal(st.avatars, false);
 });
+
+test("site theme: public read, admin-only write, validated, last change wins", async () => {
+  const { getSiteTheme, setSiteTheme } = require("../src/lib/siteTheme");
+  const rows = [];
+  const prisma = { auditLog: {
+    findFirst: async ({ where }) => [...rows].reverse().find((r) => r.action === where.action) || null,
+    create: async ({ data }) => { rows.push(data); return data; } } };
+  assert.equal(await getSiteTheme(prisma), "default");
+  await setSiteTheme(prisma, "newyear", "u1", "a@b.c");
+  assert.equal(await getSiteTheme(prisma), "newyear");
+  await setSiteTheme(prisma, "default", "u1", "a@b.c");
+  assert.equal(await getSiteTheme(prisma), "default");
+  rows.push({ action: "admin.site_theme", metadata: { theme: "evil" } });
+  assert.equal(await getSiteTheme(prisma), "default");   // невідому тему ігноруємо
+});

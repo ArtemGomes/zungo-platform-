@@ -48,6 +48,12 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
     res.json({ game, code });
   });
 
+  // Публічно: яка тема оформлення сайту зараз увімкнена (її міняє адмін).
+  app.get("/api/site-theme", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.json({ theme: await require("./lib/siteTheme").getSiteTheme(prisma) });
+  });
+
   app.use("/api/games", catalogRouter);
   app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction, admins }));
   app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins }));
