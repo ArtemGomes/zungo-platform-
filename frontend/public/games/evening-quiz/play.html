@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Вікторина вечора</title>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="theme.css">
+<style>
+body{display:flex;flex-direction:column;min-height:100vh;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));gap:14px;user-select:none;-webkit-user-select:none}
+h1{font-family:var(--display);font-size:24px;text-align:center;color:var(--accent)}
+.screen{display:none;flex:1;flex-direction:column;justify-content:center;gap:16px;text-align:center}
+.screen.on{display:flex}
+label{font-weight:600;color:var(--muted);text-align:left}
+input{width:100%;font:600 22px var(--body);padding:16px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--text);user-select:text;-webkit-user-select:text}
+input:focus{outline:3px solid var(--accent)}
+.go{padding:18px;border-radius:14px;border:0;background:var(--accent);color:var(--accent-text);font:800 22px var(--body);cursor:pointer}
+.go:active{transform:scale(.98)}
+.msg{font-size:20px;color:var(--muted)}.err{color:var(--bad);font-weight:600}
+.top{display:flex;justify-content:space-between;color:var(--muted);font-weight:600}
+.bar{height:10px;background:var(--card);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;width:100%;background:var(--accent);transition:width 1s linear}
+#grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1;min-height:46vh}
+.ans{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px;border-radius:18px;border:3px solid var(--c);background:var(--card);color:var(--text);font:700 18px var(--body);word-break:break-word;cursor:pointer}
+.ans b{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--c);color:#111;font:800 22px var(--display)}
+.ans:active{transform:scale(.97)}
+.ans.picked{background:color-mix(in srgb,var(--c) 30%,var(--card))}
+.ans.yes{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 25%,var(--card))}
+.ans.no{opacity:.35}
+.ans:disabled{cursor:default}
+.big{font:800 54px var(--display);line-height:1.1}
+.good{color:var(--ok)}.bad{color:var(--bad)}
+.place{font-size:20px;color:var(--muted)}.place b{color:var(--text);font-size:26px}
+</style>
+</head>
+<body data-theme="club">
+<h1 id="title">ВІКТОРИНА ВЕЧОРА</h1>
+
+<section class="screen on" id="sJoin">
+  <label for="name">Твоє ім’я</label>
+  <input id="name" maxlength="14" autocomplete="off" placeholder="Як тебе звати?">
+  <button class="go" id="bJoin">Приєднатися</button>
+  <p class="msg err" id="err"></p>
+</section>
+
+<section class="screen" id="sWait">
+  <p class="big">✔</p><p class="msg">Ти в грі! Чекай на старт від ведучого.</p>
+  <p class="place" id="waitInfo"></p>
+</section>
+
+<section class="screen" id="sQ">
+  <div class="top"><span id="qn"></span><span id="qt"></span></div>
+  <div class="bar"><i id="tbar"></i></div>
+  <p class="msg" id="qhint">Дивись питання на великому екрані й обирай відповідь</p>
+  <div id="grid"></div>
+</section>
+
+<section class="screen" id="sRes">
+  <p class="big" id="resMark"></p>
+  <p class="msg" id="resText"></p>
+  <p class="place" id="resPlace"></p>
+</section>
+
+<section class="screen" id="sEnd">
+  <p class="big" id="endPlace"></p>
+  <p class="msg" id="endText"></p>
+</section>
+
+<script src="../_shared/funhost-game.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const roomId = (new URLSearchParams(location.search).get('r') || '').toUpperCase();
+const letters = ['А', 'Б', 'В', 'Г'];
+let joined = false, qi = -2, answered = -1, built = -1, last = {};
+try { $('name').value = localStorage.getItem('gp_name') || ''; } catch (e) {}
+if (!roomId) $('err').textContent = 'Немає коду кімнати. Скануй QR-код з екрана.';
+
+const show = id => document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+const client = FunHost.player({
+  game: 'evening-quiz', room: roomId,
+  onError: msg => { $('err').textContent = msg; show('sJoin'); },
+  onJoined: m => { document.body.dataset.theme = m.theme || 'club'; $('title').textContent = (m.title || 'ВІКТОРИНА ВЕЧОРА').toUpperCase(); joined = true; show('sWait'); },
+  onMe: onMe,
+});
+
+$('bJoin').onclick = () => {
+  $('err').textContent = '';
+  const name = $('name').value.trim();
+  if (!name) return $('err').textContent = 'Впиши своє ім’я.';
+  if (!roomId) return;
+  try { localStorage.setItem('gp_name', name); } catch (e) {}
+  client.join(name);
+};
+
+function build(opts) {
+  const g = $('grid'); g.textContent = '';
+  opts.forEach((o, i) => {
+    const b = document.createElement('button'); b.className = 'ans opt-' + (i + 1);
+    const l = document.createElement('b'); l.textContent = letters[i];
+    const t = document.createElement('span'); t.textContent = o; b.append(l, t);
+    b.onclick = () => pick(i); g.append(b);
+  });
+}
+function pick(i) {
+  if (answered !== -1 || last.phase !== 'question') return;
+  answered = i; client.send({ t: 'ans', qi: last.qi, a: i });
+  if (navigator.vibrate) navigator.vibrate(30);
+  paint();
+}
+function paint() {
+  const btns = [...$('grid').children];
+  btns.forEach((b, i) => {
+    b.disabled = last.phase !== 'question' || answered !== -1;
+    b.classList.toggle('picked', answered === i);
+    b.classList.toggle('yes', last.phase === 'reveal' && (last.correct || []).includes(i));
+    b.classList.toggle('no', last.phase === 'reveal' && !(last.correct || []).includes(i));
+  });
+  $('qhint').textContent = last.phase === 'question' ? (answered === -1 ? 'Дивись питання на великому екрані й обирай відповідь' : 'Відповідь прийнято! Чекаємо інших…') : '';
+}
+function onMe(m) {
+  if (!joined) return;
+  last = m;
+  if (m.phase === 'lobby') { qi = -2; $('waitInfo').textContent = 'Гравців: ' + m.n; return show('sWait'); }
+  if (m.phase === 'question' || m.phase === 'reveal') {
+    if (m.qi !== qi) { qi = m.qi; answered = -1; built = -1; }
+    if (built !== m.qi && m.opts) { build(m.opts); built = m.qi; }
+    if (m.phase === 'question' && m.answer >= 0 && answered === -1) answered = m.answer; // після перепідключення
+    $('qn').textContent = `Питання ${m.qi + 1} з ${m.total}`;
+    $('qt').textContent = m.phase === 'question' ? m.timeLeft + ' с' : '';
+    $('tbar').style.width = (m.phase === 'question' ? Math.max(0, (m.timeLeft - 1) / (m.timeTotal || 20)) * 100 : 0) + '%';
+    paint();
+    if (m.phase === 'question') return show('sQ');
+    const ok = m.answer >= 0 && (m.correct || []).includes(m.answer);
+    $('resMark').textContent = m.answer < 0 ? '⏱' : ok ? '✓' : '✗';
+    $('resMark').className = 'big ' + (ok ? 'good' : 'bad');
+    $('resText').textContent = m.answer < 0 ? 'Не встиг відповісти' : ok ? `Правильно! +${m.gain} очок` : 'Цього разу не вгадав';
+    $('resPlace').innerHTML = ''; const b = document.createElement('b'); b.textContent = m.place + ' з ' + m.n;
+    $('resPlace').append('Твоє місце: ', b, ' · очок: ' + m.score);
+    return show('sRes');
+  }
+  if (m.phase === 'podium') {
+    $('endPlace').textContent = m.place === 1 ? '🏆 1' : '#' + m.place;
+    $('endText').textContent = (m.place === 1 ? 'Ти переміг! ' : m.place <= 3 ? 'Ти на п’єдесталі! ' : 'Гарна гра! ') + 'Очок: ' + m.score;
+    show('sEnd');
+  }
+}
+</script>
+</body>
+</html>

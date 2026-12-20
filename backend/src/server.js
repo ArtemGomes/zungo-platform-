@@ -37,6 +37,7 @@ const server = app.listen(PORT, () => {
 // Запускати гру може лише користувач з підтвердженою поштою та активним акаунтом.
 attachGames(server, {
   jwtSecret,
+  services: { prisma },
   onEvent: (e) => prisma.auditLog.create({
     data: { userId: e.userId || null, action: `game.${e.type}`, metadata: { game: e.game, demo: Boolean(e.demo), players: e.players } },
   }),

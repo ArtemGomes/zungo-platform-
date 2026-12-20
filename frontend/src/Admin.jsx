@@ -52,7 +52,7 @@ function StatsPanel() {
         <Stat label="Усього акаунтів" value={totals.users} hint={`${totals.verified} з підтвердженою поштою`} />
         <Stat label="Зараз є доступ" value={totals.activeAccess} />
         <Stat label="Запусків гри" value={games.launchesFull + games.launchesDemo} hint={`${games.launchesDemo} демо`} />
-        <Stat label="Завершених гонок" value={games.races} hint={games.races ? `у середньому ${games.avgPlayers} гравців` : ''} />
+        <Stat label="Завершених ігор" value={games.races} hint={games.races ? `у середньому ${games.avgPlayers} гравців` : ''} />
       </div>
       <h2 className="admin-sub">Воронка за період</h2>
       <ol className="funnel">
@@ -64,7 +64,7 @@ function StatsPanel() {
       </ol>
       <Bars data={daily} field="signups" title="Реєстрації по днях" />
       <Bars data={daily} field="launches" title="Запуски гри по днях" />
-      <Bars data={daily} field="races" title="Завершені гонки по днях" />
+      <Bars data={daily} field="races" title="Завершені ігри по днях" />
     </>
   )
 }

@@ -1,7 +1,7 @@
 // Статистика для адмін-сторінки. Без трекерів і cookie: лише те, що вже є в базі
 // (реєстрації, демо, підписки) та записи журналу про запуски ігор.
 const DAY = 24 * 60 * 60 * 1000;
-const ACTIONS = ["game.room_created", "game.race_finished", "access.demo_started", "admin.grant"];
+const ACTIONS = ["game.room_created", "game.race_finished", "game.game_finished", "access.demo_started", "admin.grant"];
 
 const dayKey = (d) => new Date(d).toISOString().slice(0, 10);
 
@@ -31,7 +31,7 @@ async function collectStats(prisma, now = new Date(), days = 30) {
       bump(l.createdAt, "launches");
       if (l.metadata?.demo) launchesDemo++; else launchesFull++;
       if (l.userId) hosts.add(l.userId);
-    } else if (l.action === "game.race_finished") {
+    } else if (l.action === "game.race_finished" || l.action === "game.game_finished") {
       bump(l.createdAt, "races"); races++; players += Number(l.metadata?.players) || 0;
     } else if (l.action === "access.demo_started") {
       bump(l.createdAt, "demos"); demoStarts++;

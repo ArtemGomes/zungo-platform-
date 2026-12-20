@@ -1,4 +1,4 @@
-const covers = { 'loud-races': '/games/loud-races/cover.svg' }
+const covers = { 'loud-races': '/games/loud-races/cover.svg', 'evening-quiz': '/games/evening-quiz/cover.svg' }
 
 export function GameArt({ game, large = false }) {
   const cover = covers[game.id]

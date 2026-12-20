@@ -1,7 +1,7 @@
 // Ціни в гривнях. Якщо міняєте, оновіть також priceUah у backend/src/lib/access.js (PLANS).
 export const T = {
   uk: {
-    nav: { games: 'Ігри', how: 'Як це працює', prices: 'Ціни', faq: 'Питання', admin: 'Адмін', cabinet: 'Кабінет', logout: 'Вийти', login: 'Увійти', catalog: 'Повний каталог' },
+    nav: { games: 'Ігри', how: 'Як це працює', prices: 'Ціни', faq: 'Питання', quizzes: 'Вікторини', admin: 'Адмін', cabinet: 'Кабінет', logout: 'Вийти', login: 'Увійти', catalog: 'Повний каталог' },
     hello: (name) => `Привіт, ${name}!`,
     guestTitle: 'Ігри для твоїх подій.',
     lead: 'Обирай гру, отримуй доступ і запускай її для гостей — просто з телефонів.',
@@ -17,7 +17,7 @@ export const T = {
     },
     btn: { login: 'Увійти або зареєструватися', tariffs: 'Відкрити доступ', demo: 'Спробувати демо 5 хв', cabinet: 'Мій кабінет', play: 'Запустити гру' },
     games: { eyebrow: 'Колекція', title: 'Ігри', popular: 'Популярні у ведучих', all: 'Усі ігри', how: 'Як грати', demo: 'Демо 5 хв', launch: 'Запустити', access: 'Відкрити доступ', login: 'Увійти', loading: 'Завантажуємо каталог…', error: 'Не вдалося завантажити каталог', retry: 'Спробувати ще раз', search: 'Пошук гри', none: 'Ігор за цим запитом не знайдено.', demoHint: 'Безкоштовне демо — один раз, 5 хвилин.', close: 'Закрити', favAdd: 'Додати до обраного', favDel: 'Прибрати з обраного' },
-    howto: { loud: ['Ведучий запускає гру на великому екрані — з’являється QR-код.', 'Гості скануючи QR-код, відкривають гру в телефоні й вводять ім’я. Акаунт гостям не потрібен.', 'Гравці кричать у мікрофон телефона — чим голосніше, тим швидше їде їхній гонщик.', 'Хто першим фінішує, той переможець. Звук ніде не записується.'], generic: ['Ведучий запускає гру на екрані.', 'Гості приєднуються з телефонів.', 'Грайте та святкуйте!'] },
+    howto: { loud: ['Ведучий запускає гру на великому екрані — з’являється QR-код.', 'Гості сканують QR-код, відкривають гру в телефоні й вводять ім’я. Акаунт гостям не потрібен.', 'Гравці кричать у мікрофон телефона — чим голосніше, тим швидше їде їхній гонщик.', 'Хто першим фінішує, той переможець. Звук ніде не записується.'], quiz: ['Заздалегідь складіть вікторину про своє свято: запитання, чотири варіанти, правильна відповідь.', 'На події запустіть гру: на великому екрані з’явиться QR-код.', 'Гості сканують QR-код, відкривають гру в телефоні й вводять ім’я.', 'Питання на екрані, гості обирають відповідь. Швидка й правильна відповідь дає більше очок.', 'Наприкінці — п’єдестал переможців.'], generic: ['Ведучий запускає гру на екрані.', 'Гості приєднуються з телефонів.', 'Грайте та святкуйте!'] },
     tariffs: { eyebrow: 'Тарифи', title: 'Оберіть формат доступу', intro: 'Для однієї події або для постійної роботи.', plans: [
       { name: 'День', price: '249 ₴', text: '24 години доступу з моменту першого запуску гри. Підходить для одного свята.' },
       { name: 'Місяць', price: '749 ₴', text: 'Необмежені запуски ігор протягом місяця. Для ведучих, які проводять події регулярно.' },
@@ -35,7 +35,7 @@ export const T = {
     foot: { support: 'Підтримка', terms: 'Умови', privacy: 'Конфіденційність' },
   },
   en: {
-    nav: { games: 'Games', how: 'How it works', prices: 'Pricing', faq: 'FAQ', admin: 'Admin', cabinet: 'Account', logout: 'Log out', login: 'Log in', catalog: 'Full catalog' },
+    nav: { games: 'Games', how: 'How it works', prices: 'Pricing', faq: 'FAQ', quizzes: 'Quizzes', admin: 'Admin', cabinet: 'Account', logout: 'Log out', login: 'Log in', catalog: 'Full catalog' },
     hello: (name) => `Hello, ${name}!`,
     guestTitle: 'Games for your events.',
     lead: 'Pick a game, get access and run it for your guests — right from their phones.',
@@ -51,7 +51,7 @@ export const T = {
     },
     btn: { login: 'Log in or sign up', tariffs: 'Open access', demo: 'Try 5-min demo', cabinet: 'My account', play: 'Launch a game' },
     games: { eyebrow: 'Collection', title: 'Games', popular: 'Popular with hosts', all: 'All games', how: 'How to play', demo: 'Demo 5 min', launch: 'Launch', access: 'Open access', login: 'Log in', loading: 'Loading the catalog…', error: 'Could not load the catalog', retry: 'Try again', search: 'Search games', none: 'No games match your search.', demoHint: 'Free demo — once, 5 minutes.', close: 'Close', favAdd: 'Add to favorites', favDel: 'Remove from favorites' },
-    howto: { loud: ['The host starts the game on a big screen — a QR code appears.', 'Guests scan the QR code, open the game on their phones and enter a name. No account needed.', 'Players shout into the phone microphone — the louder, the faster their racer goes.', 'The first to finish wins. Sound is never recorded.'], generic: ['The host starts the game on a screen.', 'Guests join from their phones.', 'Play and celebrate!'] },
+    howto: { loud: ['The host starts the game on a big screen — a QR code appears.', 'Guests scan the QR code, open the game on their phones and enter a name. No account needed.', 'Players shout into the phone microphone — the louder, the faster their racer goes.', 'The first to finish wins. Sound is never recorded.'], quiz: ['Prepare a quiz about your event in advance: questions, four options, the correct answer.', 'At the event start the game: a QR code appears on the big screen.', 'Guests scan the QR code, open the game on their phones and enter a name.', 'The question is on screen, guests pick an answer. A fast, correct answer scores more.', 'At the end there is a winners podium.'], generic: ['The host starts the game on a screen.', 'Guests join from their phones.', 'Play and celebrate!'] },
     tariffs: { eyebrow: 'Pricing', title: 'Choose your access', intro: 'For a single event or for regular work.', plans: [
       { name: 'Day', price: '249 ₴', text: '24 hours of access from your first game launch. Ideal for one party.' },
       { name: 'Month', price: '749 ₴', text: 'Unlimited game launches for a month. For hosts who run events regularly.' },
@@ -71,7 +71,7 @@ export const T = {
 }
 
 export const gameText = {
-  en: { 'loud-races': { name: 'Loud Races', category: 'Interactive game', description: 'An interactive game for groups and events.' } },
+  en: { 'evening-quiz': { name: 'Evening Quiz', category: 'Quiz', description: 'Your own quiz for your event: questions on screen, answers from phones, a winners podium.' }, 'loud-races': { name: 'Loud Races', category: 'Interactive game', description: 'An interactive game for groups and events.' } },
 }
 
 export const navText = (lang) => T[lang].nav

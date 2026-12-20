@@ -82,6 +82,7 @@ model User {
   gameSessions       GameSession[]
   auditLogs          AuditLog[]
   emailTokens        EmailToken[]
+  quizzes            Quiz[]
 }
 
 model Device {
@@ -248,4 +249,35 @@ model EmailToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, type])
+}
+
+// Вікторини ведучих для гри «Вікторина вечора».
+model Quiz {
+  id            String   @id @default(cuid())
+  userId        String
+  title         String
+  theme         String   @default("club")
+  caption       String   @default("")
+  answerSeconds Int      @default(20)
+  questions     Json
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  images QuizImage[]
+
+  @@index([userId, updatedAt])
+}
+
+// Картинки до запитань. Зберігаються стиснутими (до ~300 КБ), віддаються лише власнику вікторини.
+model QuizImage {
+  id        String   @id @default(cuid())
+  quizId    String
+  mime      String
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([quizId])
 }

@@ -1,0 +1,214 @@
+import { useEffect, useState } from 'react'
+import { api } from './api'
+import { ideaGroups, themes, answerOptions } from './quizIdeas'
+
+const apiBase = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+const letters = ['А', 'Б', 'В', 'Г']
+const blankQuestion = () => ({ text: '', options: ['', '', '', ''], correct: 0, allCorrect: false, imageId: null })
+const blankQuiz = () => ({ id: null, title: '', caption: '', theme: 'club', answerSeconds: 20, questions: [blankQuestion()] })
+
+// Стискає картинку в браузері: до 1280 пікселів, JPEG до ~280 КБ.
+async function compress(file) {
+  const bitmap = await createImageBitmap(file)
+  const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bitmap.width * scale)
+  canvas.height = Math.round(bitmap.height * scale)
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  for (const quality of [0.85, 0.75, 0.65, 0.55, 0.45]) {
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality))
+    if (blob && blob.size <= 280 * 1024) return blob
+  }
+  return null
+}
+
+function QuizEditor({ initial, onClose, onSaved }) {
+  const [quiz, setQuiz] = useState(initial)
+  const [message, setMessage] = useState({ text: '', ok: false })
+  const [busy, setBusy] = useState(false)
+  const [ideaTab, setIdeaTab] = useState(0)
+
+  const setQuestion = (i, patch) => setQuiz((q) => ({ ...q, questions: q.questions.map((x, k) => (k === i ? { ...x, ...patch } : x)) }))
+  const setOption = (i, j, value) => setQuiz((q) => ({ ...q, questions: q.questions.map((x, k) => (k === i ? { ...x, options: x.options.map((o, m) => (m === j ? value : o)) } : x)) }))
+  const addQuestion = (text = '') => setQuiz((q) => (q.questions.length >= 20 ? q : { ...q, questions: [...q.questions, { ...blankQuestion(), text }] }))
+  const removeQuestion = (i) => setQuiz((q) => ({ ...q, questions: q.questions.filter((_, k) => k !== i) }))
+
+  function validate(q) {
+    if (!q.title.trim()) return 'Впишіть назву вікторини.'
+    if (q.questions.length === 0) return 'Додайте хоча б одне запитання.'
+    const bad = q.questions.findIndex((x) => !x.text.trim() || x.options.some((o) => !o.trim()))
+    return bad >= 0 ? `Заповніть запитання й усі чотири варіанти відповіді (запитання ${bad + 1}).` : ''
+  }
+
+  async function save(current = quiz, note = 'Збережено.') {
+    const problem = validate(current)
+    if (problem) return setMessage({ text: problem, ok: false })
+    setBusy(true)
+    const body = { title: current.title, caption: current.caption, theme: current.theme, answerSeconds: current.answerSeconds, questions: current.questions }
+    const result = current.id ? await api(`/api/quizzes/${current.id}`, { method: 'PUT', body }) : await api('/api/quizzes', { method: 'POST', body })
+    setBusy(false)
+    if (!result.ok) return setMessage({ text: result.data.error || 'Не вдалося зберегти.', ok: false })
+    setQuiz(result.data.quiz)
+    setMessage({ text: note, ok: true })
+    onSaved()
+  }
+
+  async function uploadImage(i, file) {
+    if (!file || !quiz.id) return
+    setBusy(true)
+    try {
+      const blob = await compress(file)
+      if (!blob) throw new Error('Картинка завелика, оберіть меншу.')
+      const response = await fetch(`${apiBase}/api/quizzes/${quiz.id}/images`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'image/jpeg' }, body: blob })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Не вдалося завантажити картинку.')
+      const next = { ...quiz, questions: quiz.questions.map((x, k) => (k === i ? { ...x, imageId: data.imageId } : x)) }
+      setQuiz(next)
+      setBusy(false)
+      if (validate(next)) setMessage({ text: 'Картинку додано. Заповніть решту й натисніть «Зберегти».', ok: true })
+      else await save(next, 'Картинку додано й збережено.')
+      return
+    } catch (error) {
+      setMessage({ text: error.message || 'Не вдалося завантажити картинку.', ok: false })
+    }
+    setBusy(false)
+  }
+
+  return (
+    <div className="quiz-editor">
+      <button className="text-button" type="button" onClick={onClose}>← До списку вікторин</button>
+      <h1>{quiz.id ? 'Редагування вікторини' : 'Нова вікторина'}</h1>
+
+      <section className="q-card">
+        <h2>Основне</h2>
+        <label className="q-field">Назва (бачите лише ви)
+          <input value={quiz.title} maxLength={60} onChange={(e) => setQuiz({ ...quiz, title: e.target.value })} placeholder="Наприклад, Новорічний корпоратив" />
+        </label>
+        <label className="q-field">Підпис на екрані (можна лишити порожнім)
+          <input value={quiz.caption} maxLength={80} onChange={(e) => setQuiz({ ...quiz, caption: e.target.value })} placeholder="Новорічний корпоратив Ромашки" />
+        </label>
+        <label className="q-field q-inline">Час на відповідь
+          <select value={quiz.answerSeconds} onChange={(e) => setQuiz({ ...quiz, answerSeconds: Number(e.target.value) })}>
+            {answerOptions.map((s) => <option key={s} value={s}>{s} секунд</option>)}
+          </select>
+        </label>
+        <div className="q-field">Оформлення екрана
+          <div className="theme-picker">
+            {themes.map((t) => (
+              <button key={t.id} type="button" className={`theme-card theme-${t.id}`} aria-pressed={quiz.theme === t.id} onClick={() => setQuiz({ ...quiz, theme: t.id })}>
+                <strong>{t.name}</strong><span>{t.text}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="q-card">
+        <h2>Запитання <small>({quiz.questions.length} з 20)</small></h2>
+        <p className="page-intro">Впишіть запитання й чотири варіанти. Правильний позначте колом ліворуч.</p>
+        {quiz.questions.map((q, i) => (
+          <div className="q-item" key={i}>
+            <div className="q-head">
+              <span className="q-num">{i + 1}</span>
+              <textarea value={q.text} maxLength={200} rows={2} onChange={(e) => setQuestion(i, { text: e.target.value })} placeholder="Текст запитання" aria-label={`Запитання ${i + 1}`} />
+              <button className="small-button" type="button" onClick={() => removeQuestion(i)} aria-label={`Видалити запитання ${i + 1}`}>×</button>
+            </div>
+            <div className="q-options">
+              {q.options.map((o, j) => (
+                <label key={j} className={`q-opt ${q.allCorrect || q.correct === j ? 'right' : ''}`}>
+                  <input type="radio" name={`c${i}`} checked={q.correct === j} disabled={q.allCorrect} onChange={() => setQuestion(i, { correct: j })} aria-label={`Правильна відповідь ${letters[j]}`} />
+                  <span className="q-letter">{letters[j]}</span>
+                  <input value={o} maxLength={80} onChange={(e) => setOption(i, j, e.target.value)} placeholder={`Варіант ${letters[j]}`} aria-label={`Запитання ${i + 1}, варіант ${letters[j]}`} />
+                </label>
+              ))}
+            </div>
+            <label className="q-check"><input type="checkbox" checked={q.allCorrect} onChange={(e) => setQuestion(i, { allCorrect: e.target.checked })} /> Усі чотири варіанти правильні (жартівливе запитання)</label>
+            <div className="q-image">
+              {q.imageId && <><img src={`${apiBase}/api/quizzes/images/${q.imageId}`} alt="" /><button className="text-button" type="button" onClick={() => setQuestion(i, { imageId: null })}>Прибрати картинку</button></>}
+              {!q.imageId && (quiz.id
+                ? <label className="small-button q-upload">Додати картинку<input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={busy} onChange={(e) => { uploadImage(i, e.target.files[0]); e.target.value = '' }} /></label>
+                : <span className="q-hint">Картинки можна додати після першого збереження.</span>)}
+            </div>
+          </div>
+        ))}
+        <button className="small-button" type="button" disabled={quiz.questions.length >= 20} onClick={() => addQuestion()}>+ Додати запитання</button>
+      </section>
+
+      <section className="q-card">
+        <h2>Ідеї запитань</h2>
+        <p className="page-intro">Натисніть на ідею, і вона з’явиться в списку. Лишиться вписати варіанти відповіді.</p>
+        <div className="filters">
+          {ideaGroups.map((g, i) => <button key={g.name} type="button" aria-pressed={ideaTab === i} onClick={() => setIdeaTab(i)}>{g.name}</button>)}
+        </div>
+        <div className="idea-list">
+          {ideaGroups[ideaTab].items.map((text) => <button key={text} type="button" className="idea" onClick={() => addQuestion(text)}>+ {text}</button>)}
+        </div>
+        <ul className="q-tips">
+          <li>Правильну відповідь дізнайтеся заздалегідь у замовника.</li>
+          <li>Неправильні варіанти робіть схожими на правду, один можна смішним.</li>
+          <li>8–10 запитань вистачає на 10–15 хвилин гри.</li>
+        </ul>
+      </section>
+
+      {message.text && <p className={message.ok ? 'form-message ok' : 'form-message'} role="status">{message.text}</p>}
+      <div className="q-actions">
+        <button className="primary-button" type="button" disabled={busy} onClick={() => save()}>{busy ? 'Зачекайте…' : 'Зберегти'}</button>
+        {quiz.id && <a className="small-button" href={`/games/evening-quiz/host.html?quiz=${quiz.id}`}>Запустити гру →</a>}
+      </div>
+    </div>
+  )
+}
+
+export function QuizzesPage() {
+  const [list, setList] = useState(null)
+  const [editing, setEditing] = useState(null)
+  const [error, setError] = useState('')
+  const [tick, setTick] = useState(0)
+
+  useEffect(() => {
+    let alive = true
+    api('/api/quizzes').then((result) => {
+      if (!alive) return
+      if (result.ok) setList(result.data.quizzes)
+      else setError(result.data.error || 'Не вдалося завантажити вікторини.')
+    })
+    return () => { alive = false }
+  }, [tick])
+
+  async function open(id) {
+    const result = await api(`/api/quizzes/${id}`)
+    if (result.ok) setEditing(result.data.quiz)
+    else setError(result.data.error || 'Не вдалося відкрити вікторину.')
+  }
+  async function remove(quiz) {
+    if (!window.confirm(`Видалити вікторину «${quiz.title}»?`)) return
+    const result = await api(`/api/quizzes/${quiz.id}`, { method: 'DELETE' })
+    if (result.ok) setTick((t) => t + 1)
+    else setError(result.data.error || 'Не вдалося видалити.')
+  }
+
+  if (editing) return <main className="cabinet quizzes"><QuizEditor key={editing.id || 'new'} initial={editing} onClose={() => { setEditing(null); setTick((t) => t + 1) }} onSaved={() => setTick((t) => t + 1)} /></main>
+
+  return (
+    <main className="cabinet quizzes">
+      <span className="eyebrow">Вікторина вечора</span>
+      <h1>Мої вікторини</h1>
+      <p className="page-intro">Складіть вікторину про своє свято заздалегідь: запитання на екрані, чотири варіанти, гості відповідають з телефонів.</p>
+      <button className="primary-button" type="button" onClick={() => setEditing(blankQuiz())}>+ Нова вікторина</button>
+      {error && <p className="form-message" role="status">{error}</p>}
+      {list === null ? <p className="empty">Завантаження…</p> : list.length === 0 ? <p className="empty">Поки що немає жодної вікторини.</p> : (
+        <ul className="admin-list quiz-list">
+          {list.map((q) => (
+            <li key={q.id} className="admin-user">
+              <div><strong>{q.title}</strong><p className="admin-none">{q.count} запитань · {q.answerSeconds} с · оформлення «{themes.find((t) => t.id === q.theme)?.name || q.theme}»</p></div>
+              <div className="admin-actions">
+                <button className="small-button" type="button" onClick={() => open(q.id)}>Редагувати</button>
+                <button className="small-button" type="button" onClick={() => remove(q)}>Видалити</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </main>
+  )
+}
