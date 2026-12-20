@@ -11,3 +11,11 @@ export const themes = [
   { id: 'class', name: 'Клас', text: 'Шкільна дошка, крейда' },
 ]
 export const answerOptions = [10, 15, 20, 30, 45, 60]
+export const accentPresets = ['#ff4fd8', '#6c5cff', '#18c5b6', '#ffb02e', '#e4572e', '#3ddc84', '#2e86ab', '#f4e285']
+export const bgPresets = ['#0b0716', '#0f1b2d', '#1f3a2e', '#2b1020', '#fbf3e4', '#eef4ff', '#fff0f3', '#ffffff']
+export const fontChoices = [
+  { id: 'modern', name: 'Сучасний', text: 'Жирні широкі літери' },
+  { id: 'classic', name: 'Класичний', text: 'Елегантний із засічками' },
+  { id: 'fun', name: 'Веселий', text: 'Круглі й дружні' },
+]
+export const countdownChoices = [{ id: 0, name: 'Без відліку' }, { id: 3, name: '3 секунди' }, { id: 5, name: '5 секунд' }]

@@ -295,7 +295,7 @@ function App() {
             : <AccountPage notice="Увійдіть, щоб відкрити особистий кабінет." onAuth={handleAuth} />
       ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} /> : inQuizzes ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
-          : user ? <QuizzesPage /> : <AccountPage notice="Увійдіть, щоб складати вікторини." onAuth={handleAuth} />
+          : user ? <QuizzesPage isAdmin={!!user.isAdmin} /> : <AccountPage notice="Увійдіть, щоб складати вікторини." onAuth={handleAuth} />
       ) : inAdmin ? (
         user?.isAdmin ? <AdminPage /> : <main className="cabinet"><p className="page-intro">Ця сторінка доступна лише адміністраторам.</p></main>
       ) : inInfo ? (

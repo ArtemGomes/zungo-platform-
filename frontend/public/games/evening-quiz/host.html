@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Вікторина вечора</title>
-<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&family=Unbounded:wght@800&family=Playfair+Display:wght@800&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css">
 <style>
 body{display:flex;flex-direction:column;padding:2vh 2.4vw 13vh;gap:2vh;min-height:100vh}
 h1{font-family:var(--display);font-size:clamp(26px,4.4vw,72px);line-height:1.05;text-align:center}
 .cap{text-align:center;color:var(--muted);font-size:clamp(16px,2vw,32px)}
 .screen{display:none;flex:1;flex-direction:column;gap:2vh}
-body[data-phase=pick] #sPick,body[data-phase=lobby] #sLobby,body[data-phase=question] #sQuestion,body[data-phase=reveal] #sQuestion,body[data-phase=podium] #sPodium{display:flex}
+body[data-phase=pick] #sPick,body[data-phase=lobby] #sLobby,body[data-phase=question] #sQuestion,body[data-phase=reveal] #sQuestion,body[data-phase=podium] #sPodium,body[data-phase=countdown] #sCountdown{display:flex}
 .tools{position:fixed;left:2vw;bottom:2vh;display:flex;gap:.8vw;flex-wrap:wrap;z-index:10;opacity:.85}
 .tools button,.tools a{font:600 clamp(13px,1.2vw,18px) var(--body);color:var(--text);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:.6em 1em;text-decoration:none;cursor:pointer}
 .tools button:hover,.tools a:hover{border-color:var(--accent)}
@@ -24,14 +24,17 @@ body[data-phase=pick] #sPick,body[data-phase=lobby] #sLobby,body[data-phase=ques
 #picks button:hover{border-color:var(--accent)}
 #picks small{color:var(--muted);font-weight:400}
 /* лобі */
-#sLobby{flex-direction:row;align-items:center;justify-content:center;gap:4vw}
+#sLobby{flex-direction:row;align-items:center;justify-content:center;gap:3vw;height:calc(100vh - 19vh);min-height:0;overflow:hidden}
 #sLobby.on{display:flex}
-.steps{font-size:clamp(18px,2.3vw,38px);line-height:1.6;font-weight:600;max-width:30vw}
+.steps{font-size:clamp(14px,min(2.1vw,3.2vh),34px);line-height:1.5;font-weight:600;max-width:28vw}
 .steps b{color:var(--accent)}
-#qrbox{background:#fff;padding:1.2vw;border-radius:20px;width:min(30vw,52vh);aspect-ratio:1;box-shadow:var(--glow)}
+#qrbox{background:#fff;padding:1.2vw;border-radius:20px;width:min(28vw,48vh);aspect-ratio:1;box-shadow:var(--glow)}
 #qrbox svg{width:100%;height:100%}
 #link{color:var(--muted);margin-top:1vh;text-align:center;font-size:clamp(12px,1.2vw,18px)}
-.roster{min-width:16vw;max-width:26vw}
+.roster{min-width:16vw;max-width:34vw;flex:1;height:100%;display:flex;flex-direction:column;min-height:0}
+.roster .startrow{margin:1vh 0}
+#names{overflow-y:auto;align-content:flex-start;min-height:0}
+#names.many{gap:5px}#names.many .chip{font-size:clamp(11px,.95vw,15px);padding:.1em .5em;gap:4px}#names.huge .chip{font-size:clamp(10px,.8vw,13px);padding:.05em .4em}
 .roster h2{font-size:clamp(20px,2.2vw,34px);display:flex;justify-content:space-between}
 #names{display:flex;flex-wrap:wrap;gap:8px;margin-top:1.2vh}
 .chip{display:inline-flex;gap:8px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:99px;padding:.3em .9em;font-weight:600;font-size:clamp(14px,1.5vw,24px)}
@@ -58,13 +61,32 @@ body[data-phase=reveal] .opt.yes{background:color-mix(in srgb,var(--ok) 22%,var(
 body[data-phase=reveal] #board{display:flex}
 .row{display:flex;justify-content:space-between;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:.5em 1em;font-weight:600;font-size:clamp(16px,2vw,32px)}
 .row em{color:var(--ok);font-style:normal;margin-left:.6em}
+/* відлік */
+#sCountdown{align-items:center;justify-content:center;text-align:center;gap:3vh}
+#cdCap{font:800 clamp(22px,3.4vw,56px) var(--body);color:var(--muted)}
+#cdNum{font:800 clamp(140px,34vh,420px)/1 var(--display);color:var(--accent);text-shadow:var(--glow);animation:pop 1s ease-out}
+@keyframes pop{0%{transform:scale(2.2);opacity:0}25%{transform:scale(1);opacity:1}85%{transform:scale(.92);opacity:1}100%{transform:scale(.7);opacity:.2}}
+#cdQ{font:600 clamp(18px,2.4vw,40px) var(--body)}
+.chip .av{font-size:1.1em;margin-left:-.5em}
+.chip{padding-left:.5em}
 /* п'єдестал */
 #sPodium{align-items:center;justify-content:center}
-#podium{display:flex;align-items:flex-end;gap:2vw;height:44vh}
+#podium{display:flex;align-items:flex-end;gap:2vw;min-height:56vh}
 .step{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:18vw;border-radius:16px 16px 0 0;background:var(--card);border:3px solid var(--accent);padding:1vh 1vw;text-align:center}
 .step .nm{font:800 clamp(18px,2.4vw,40px) var(--body);word-break:break-word}.step .sc{color:var(--muted);font-size:clamp(14px,1.6vw,26px)}
 .step .pl{font:800 clamp(28px,4vw,64px) var(--display);color:var(--accent)}
-#rest{max-width:50vw;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#rest{margin-top:1vh;max-width:50vw;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;opacity:0;transition:opacity .8s}
+#rest.on{opacity:1}
+.step{visibility:hidden}
+.step.in{visibility:visible;animation:rise .9s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes rise{from{transform:translateY(60vh)}to{transform:none}}
+.step .av{font-size:clamp(28px,3.6vw,64px);margin-bottom:1vh;animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-.15em) rotate(4deg)}}
+.step.first{box-shadow:var(--glow);transform-origin:bottom}
+.step.first .pl::before{content:'👑';display:block;font-size:.8em;animation:bob 1.2s ease-in-out infinite}
+#pdTitle{transition:opacity .5s}
+.conf{position:fixed;top:-5vh;width:1.1vw;height:1.8vw;z-index:20;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translate(var(--dx),110vh) rotate(var(--rot))}}
 </style>
 </head>
 <body data-phase="pick" data-theme="club">
@@ -89,8 +111,13 @@ body[data-phase=reveal] #board{display:flex}
   <div class="steps"><h1 id="lobbyTitle" style="text-align:left;margin-bottom:2vh"></h1>
     1. Наведи камеру на <b>QR-код</b><br>2. Впиши своє <b>ім’я</b><br>3. Чекай на старт і <b>відповідай!</b></div>
   <div><div id="qrbox"><div id="qr"></div></div><p id="link"></p></div>
-  <div class="roster"><h2>Гравці <span id="count">0</span></h2><div id="names"></div><p class="empty" id="empty">Поки нікого… Скануйте QR-код!</p>
-    <p style="margin-top:3vh"><button class="big" id="bStart" disabled>▶ Старт</button></p></div>
+  <div class="roster"><h2>Гравці <span id="count">0</span></h2><p class="startrow"><button class="big" id="bStart" disabled>▶ Старт</button></p><div id="names"></div><p class="empty" id="empty">Поки нікого… Скануйте QR-код!</p></div>
+</section>
+
+<section class="screen" id="sCountdown">
+  <p id="cdCap"></p>
+  <div id="cdNum"></div>
+  <p id="cdQ"></p>
 </section>
 
 <section class="screen" id="sQuestion">
@@ -111,6 +138,7 @@ body[data-phase=reveal] #board{display:flex}
 </section>
 
 <script src="../_shared/qrcode.js"></script>
+<script src="../_shared/quiz-style.js"></script>
 <script src="../_shared/funhost-game.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -145,15 +173,19 @@ init();
 
 function render(s) {
   document.body.dataset.phase = s.phase;
-  document.body.dataset.theme = s.theme;
+  QuizStyle.apply(document.body, s.theme, s.style);
+  if (s.phase !== 'podium') podiumKey = '';
+  if (s.phase === 'countdown') renderCountdown(s);
   $('count').textContent = s.players.length;
+  $('names').classList.toggle('many', s.players.length > 8);
+  $('names').classList.toggle('huge', s.players.length > 24);
   $('empty').style.display = s.players.length ? 'none' : 'block';
   $('bStart').disabled = !s.players.length;
   $('lobbyTitle').textContent = s.caption || s.title;
   const names = $('names'); names.textContent = '';
   s.players.forEach(p => {
-    const c = el('span', 'chip' + (p.on ? '' : ' off')); const dot = el('i'); dot.style.background = `hsl(${p.hue} 85% 58%)`;
-    c.append(dot, document.createTextNode(p.name));
+    const c = el('span', 'chip' + (p.on ? '' : ' off'));
+    c.append(QuizStyle.avatar(p.av), document.createTextNode(p.name));
     const x = el('button', '', '×'); x.title = 'Прибрати'; x.onclick = () => send({ t: 'kick', pid: p.id }); c.append(x); names.append(c);
   });
   $('bNext').style.display = s.phase === 'reveal' ? '' : 'none';
@@ -162,7 +194,15 @@ function render(s) {
   if (s.phase === 'reveal') renderBoard(s);
   if (s.phase === 'podium') renderPodium(s);
 }
-let shownQ = -1;
+let shownQ = -1, cdShown = '';
+function renderCountdown(s) {
+  $('cdCap').textContent = s.caption || s.title;
+  $('cdQ').textContent = s.qi === 0 ? 'Гра починається! Приготуйтесь' : `Питання ${s.qi + 1} з ${s.total}`;
+  const key = s.qi + ':' + s.cdLeft;
+  if (key === cdShown) return;
+  cdShown = key;
+  const n = $('cdNum'); n.textContent = s.cdLeft; n.style.animation = 'none'; void n.offsetWidth; n.style.animation = '';
+}
 function renderQuestion(s) {
   const q = s.question;
   $('qnum').textContent = `Питання ${s.qi + 1} з ${s.total}`;
@@ -176,6 +216,7 @@ function renderQuestion(s) {
     const img = $('qimg');
     if (q.imageId) { img.src = '/api/quizzes/images/' + q.imageId; img.style.display = 'block'; } else { img.removeAttribute('src'); img.style.display = 'none'; }
     const box = $('opts'); box.textContent = '';
+    box.dataset.n = q.options.length;
     q.options.forEach((o, i) => { const d = el('div', 'opt opt-' + (i + 1)); d.append(el('b', '', letters[i]), el('span', '', o), el('span', 'cnt', '')); box.append(d); });
   }
   [...$('opts').children].forEach((d, i) => {
@@ -188,16 +229,36 @@ function renderBoard(s) {
   const b = $('board'); b.textContent = '';
   s.top.forEach((p, i) => { const r = el('div', 'row'); r.append(el('span', '', (i + 1) + '. ' + p.name)); const sc = el('span', '', String(p.score)); if (p.gain) sc.append(el('em', '', '+' + p.gain)); r.append(sc); b.append(r); });
 }
+let podiumKey = '';
+function confetti() {
+  const colors = ['#ff4fd8', '#6c5cff', '#18c5b6', '#ffb02e', '#3ddc84', '#ff5c7a'];
+  for (let i = 0; i < 90; i++) {
+    const c = el('i', 'conf'); c.style.left = Math.random() * 100 + 'vw'; c.style.background = colors[i % colors.length];
+    c.style.setProperty('--dx', (Math.random() * 20 - 10) + 'vw'); c.style.setProperty('--rot', (Math.random() * 900 - 450) + 'deg');
+    c.style.animationDuration = (2.6 + Math.random() * 2.4) + 's'; c.style.animationDelay = Math.random() * .8 + 's';
+    document.body.append(c); setTimeout(() => c.remove(), 6500);
+  }
+}
+// Нагородження по черзі: 3-є місце, потім 2-е, потім 1-е. Малюється один раз, щоб анімація не перезапускалась.
 function renderPodium(s) {
+  const key = s.top.map(p => p.id + p.score).join();
+  if (key === podiumKey) return;
+  podiumKey = key;
   const pd = $('podium'); pd.textContent = '';
-  const order = [1, 0, 2]; const heights = ['60%', '100%', '40%'];
-  order.forEach((idx, k) => {
+  const heights = { 0: '48vh', 1: '36vh', 2: '28vh' };
+  const steps = {};
+  [1, 0, 2].forEach(idx => {
     const p = s.top[idx]; if (!p) return;
-    const d = el('div', 'step'); d.style.height = heights[k];
-    d.append(el('div', 'nm', p.name), el('div', 'sc', p.score + ' очок'), el('div', 'pl', String(idx + 1))); pd.append(d);
+    const d = el('div', 'step' + (idx === 0 ? ' first' : '')); d.style.minHeight = heights[idx];
+    d.append(QuizStyle.avatar(p.av), el('div', 'nm', p.name), el('div', 'sc', p.score + ' очок'), el('div', 'pl', String(idx + 1)));
+    pd.append(d); steps[idx] = d;
   });
-  const rest = $('rest'); rest.textContent = '';
-  s.top.slice(3).forEach((p, i) => rest.append(el('span', 'chip', (i + 4) + '. ' + p.name + ' · ' + p.score)));
+  const rest = $('rest'); rest.textContent = ''; rest.classList.remove('on');
+  s.top.slice(3).forEach((p, i) => { const c = el('span', 'chip'); c.append(QuizStyle.avatar(p.av), (i + 4) + '. ' + p.name + ' · ' + p.score); rest.append(c); });
+  [2, 1, 0].filter(i => steps[i]).forEach((idx, k) => {
+    setTimeout(() => { if (podiumKey !== key) return; steps[idx].classList.add('in'); if (idx === 0) { confetti(); rest.classList.add('on'); } }, 600 + k * 2600);
+  });
+  if (!steps[0]) rest.classList.add('on');
 }
 $('bStart').onclick = () => send({ t: 'start' });
 $('bNext').onclick = () => send({ t: 'next' });

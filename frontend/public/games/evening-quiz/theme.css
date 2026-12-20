@@ -11,3 +11,10 @@ html,body{height:100%}
 body{background:var(--bg);color:var(--text);font-family:var(--body);-webkit-tap-highlight-color:transparent}
 button{font:700 18px var(--body);cursor:pointer}
 .opt-1{--c:var(--o1)}.opt-2{--c:var(--o2)}.opt-3{--c:var(--o3)}.opt-4{--c:var(--o4)}
+
+/* аватарки */
+.av{display:inline-grid;place-items:center;width:1.9em;height:1.9em;border-radius:50%;font-size:1em;line-height:1;box-shadow:inset 0 0 0 2px #ffffff40;flex:none}
+/* кількість варіантів: 2 — в одну колонку, 3 — третій по центру */
+#opts[data-n="2"],#grid[data-n="2"]{grid-template-columns:1fr}
+#opts[data-n="3"] .opt:nth-child(3),#grid[data-n="3"] .ans:nth-child(3){grid-column:1/-1;justify-self:center;width:calc(50% - .7vw)}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}

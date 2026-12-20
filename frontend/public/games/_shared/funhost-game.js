@@ -77,9 +77,9 @@
   }
 
   function player(opts) {
-    var game = opts.game, room = (opts.room || '').toUpperCase(), ws, pid = null, joined = false, name = '';
+    var game = opts.game, room = (opts.room || '').toUpperCase(), ws, pid = null, joined = false, name = '', extra = null;
     try { pid = localStorage.getItem('funhost_pid_' + game + '_' + room); } catch (e) { /* ignore */ }
-    function sendJoin() { ws.send(JSON.stringify({ t: 'join', room: room, name: name, pid: pid })); }
+    function sendJoin() { var m = { t: 'join', room: room, name: name, pid: pid }; if (extra) for (var k in extra) m[k] = extra[k]; ws.send(JSON.stringify(m)); }
     function connect() {
       ws = new WebSocket(WS(game));
       ws.onopen = function () { if (joined) sendJoin(); };
@@ -98,7 +98,7 @@
     connect();
     setInterval(function () { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping' })); }, 30000);
     return {
-      join: function (n) { name = n; joined = true; if (ws.readyState === 1) sendJoin(); },
+      join: function (n, more) { name = n; extra = more || null; joined = true; if (ws.readyState === 1) sendJoin(); },
       send: function (o) { if (joined && ws.readyState === 1) ws.send(JSON.stringify(o)); },
       get joined() { return joined; },
     };

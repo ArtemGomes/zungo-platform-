@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Вікторина вечора</title>
-<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&family=Unbounded:wght@800&family=Playfair+Display:wght@800&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css">
 <style>
 body{display:flex;flex-direction:column;min-height:100vh;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));gap:14px;user-select:none;-webkit-user-select:none}
@@ -27,6 +27,16 @@ input:focus{outline:3px solid var(--accent)}
 .ans.yes{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 25%,var(--card))}
 .ans.no{opacity:.35}
 .ans:disabled{cursor:default}
+.picker{display:flex;flex-direction:column;gap:10px;align-items:center}
+.me-av{font-size:54px}
+.av-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:100%}
+.av-grid button{font-size:24px;padding:6px 0;border-radius:12px;border:2px solid var(--line);background:var(--card);line-height:1.2}
+.av-grid button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 25%,var(--card))}
+.sw{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.sw button{width:32px;height:32px;border-radius:50%;border:3px solid transparent;padding:0}
+.sw button[aria-pressed=true]{border-color:var(--text)}
+.cd{font:800 120px var(--display);color:var(--accent);animation:pop 1s ease-out}
+@keyframes pop{0%{transform:scale(2);opacity:0}25%{transform:scale(1);opacity:1}100%{transform:scale(.75);opacity:.3}}
 .big{font:800 54px var(--display);line-height:1.1}
 .good{color:var(--ok)}.bad{color:var(--bad)}
 .place{font-size:20px;color:var(--muted)}.place b{color:var(--text);font-size:26px}
@@ -38,13 +48,21 @@ input:focus{outline:3px solid var(--accent)}
 <section class="screen on" id="sJoin">
   <label for="name">Твоє ім’я</label>
   <input id="name" maxlength="14" autocomplete="off" placeholder="Як тебе звати?">
+  <label>Обери аватарку</label>
+  <div class="picker" id="pickJoin"></div>
   <button class="go" id="bJoin">Приєднатися</button>
   <p class="msg err" id="err"></p>
 </section>
 
 <section class="screen" id="sWait">
-  <p class="big">✔</p><p class="msg">Ти в грі! Чекай на старт від ведучого.</p>
+  <div class="picker"><span id="meAv"></span><p class="msg">Ти в грі! Чекай на старт від ведучого.</p></div>
+  <div class="picker" id="pickWait"></div>
   <p class="place" id="waitInfo"></p>
+</section>
+
+<section class="screen" id="sCd">
+  <p class="msg" id="cdText">Приготуйся!</p>
+  <p class="cd" id="cdNum"></p>
 </section>
 
 <section class="screen" id="sQ">
@@ -65,11 +83,14 @@ input:focus{outline:3px solid var(--accent)}
   <p class="msg" id="endText"></p>
 </section>
 
+<script src="../_shared/quiz-style.js"></script>
 <script src="../_shared/funhost-game.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const roomId = (new URLSearchParams(location.search).get('r') || '').toUpperCase();
 const letters = ['А', 'Б', 'В', 'Г'];
+let av = { e: Math.floor(Math.random() * QuizStyle.AVATARS.length), c: Math.floor(Math.random() * 360) };
+try { const saved = JSON.parse(localStorage.getItem('gp_av') || 'null'); if (saved && saved.e < QuizStyle.AVATARS.length) av = saved; } catch (e) {}
 let joined = false, qi = -2, answered = -1, built = -1, last = {};
 try { $('name').value = localStorage.getItem('gp_name') || ''; } catch (e) {}
 if (!roomId) $('err').textContent = 'Немає коду кімнати. Скануй QR-код з екрана.';
@@ -78,7 +99,7 @@ const show = id => document.querySelectorAll('.screen').forEach(s => s.classList
 const client = FunHost.player({
   game: 'evening-quiz', room: roomId,
   onError: msg => { $('err').textContent = msg; show('sJoin'); },
-  onJoined: m => { document.body.dataset.theme = m.theme || 'club'; $('title').textContent = (m.title || 'ВІКТОРИНА ВЕЧОРА').toUpperCase(); joined = true; show('sWait'); },
+  onJoined: m => { QuizStyle.apply(document.body, m.theme, m.style); paintAv(); $('title').textContent = (m.title || 'ВІКТОРИНА ВЕЧОРА').toUpperCase(); joined = true; show('sWait'); },
   onMe: onMe,
 });
 
@@ -88,11 +109,30 @@ $('bJoin').onclick = () => {
   if (!name) return $('err').textContent = 'Впиши своє ім’я.';
   if (!roomId) return;
   try { localStorage.setItem('gp_name', name); } catch (e) {}
-  client.join(name);
+  client.join(name, { av });
 };
 
+// вибір аватарки: смайлик і колір; після входу змінюється, поки чекаємо старт
+function buildPicker(box) {
+  box.textContent = '';
+  const grid = document.createElement('div'); grid.className = 'av-grid';
+  QuizStyle.AVATARS.forEach((ch, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = ch; b.setAttribute('aria-pressed', av.e === i); b.onclick = () => setAv({ e: i, c: av.c }); grid.append(b); });
+  const sw = document.createElement('div'); sw.className = 'sw';
+  [0, 30, 60, 120, 170, 210, 260, 300, 340].forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.style.background = 'hsl(' + c + ' 70% 45%)'; b.setAttribute('aria-pressed', av.c === c); b.setAttribute('aria-label', 'Колір'); b.onclick = () => setAv({ e: av.e, c }); sw.append(b); });
+  box.append(grid, sw);
+}
+function setAv(next) {
+  av = next; try { localStorage.setItem('gp_av', JSON.stringify(av)); } catch (e) {}
+  paintAv(); if (joined) client.send({ t: 'av', e: av.e, c: av.c });
+}
+function paintAv() {
+  buildPicker($('pickJoin')); buildPicker($('pickWait'));
+  const m = $('meAv'); m.textContent = ''; m.append(QuizStyle.avatar(av, 'me-av'));
+}
+paintAv();
+
 function build(opts) {
-  const g = $('grid'); g.textContent = '';
+  const g = $('grid'); g.textContent = ''; g.dataset.n = opts.length;
   opts.forEach((o, i) => {
     const b = document.createElement('button'); b.className = 'ans opt-' + (i + 1);
     const l = document.createElement('b'); l.textContent = letters[i];
@@ -120,6 +160,11 @@ function onMe(m) {
   if (!joined) return;
   last = m;
   if (m.phase === 'lobby') { qi = -2; $('waitInfo').textContent = 'Гравців: ' + m.n; return show('sWait'); }
+  if (m.phase === 'countdown') {
+    if ($('cdNum').textContent !== String(m.cdLeft)) { $('cdNum').textContent = m.cdLeft; $('cdNum').style.animation = 'none'; void $('cdNum').offsetWidth; $('cdNum').style.animation = ''; }
+    $('cdText').textContent = m.qi === 0 ? 'Гра починається! Приготуйся' : 'Наступне питання';
+    return show('sCd');
+  }
   if (m.phase === 'question' || m.phase === 'reveal') {
     if (m.qi !== qi) { qi = m.qi; answered = -1; built = -1; }
     if (built !== m.qi && m.opts) { build(m.opts); built = m.qi; }

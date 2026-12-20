@@ -78,7 +78,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
     emit,
     kick(room, pid, msg) {
       const p = room.players.get(pid);
-      if (p) { send(p.ws, { t: "err", msg: msg || "Тебе вилучив ведучий." }); room.players.delete(pid); }
+      if (p) { if (p.ws) send(p.ws, { t: "err", msg: msg || "Тебе вилучив ведучий." }); room.players.delete(pid); }
     },
     clearPlayers(room, msg) {
       for (const p of room.players.values()) if (p.ws) send(p.ws, { t: "err", msg: msg || "Гру завершено ведучим." });
@@ -135,6 +135,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
         r.players.set(id, p);
       }
       p.name = String(m.name || "Гонщик").replace(/[<>]/g, "").trim().slice(0, 14) || "Гонщик";
+      if (game.onJoin) game.onJoin(r, p, m);
       p.ws = ws; p.off = 0; p.last = Date.now(); r.touched = Date.now();
       ws.ctx = { role: "player", room: r.id, pid: p.id };
       return send(ws, { t: "joined", pid: p.id, hue: p.hue, ...game.joinedInfo(r) });

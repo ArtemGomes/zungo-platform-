@@ -30,6 +30,15 @@ function createAdminRouter({ prisma, jwtSecret, admins }) {
     res.json(await collectStats(prisma));
   });
 
+  // Модерація бібліотеки: зняти вікторину з публікації (вона лишається в автора як приватна).
+  router.post("/quizzes/:id/unpublish", async (req, res) => {
+    const quiz = await prisma.quiz.findUnique({ where: { id: req.params.id } });
+    if (!quiz) return res.status(404).json({ error: "Вікторину не знайдено" });
+    await prisma.quiz.update({ where: { id: quiz.id }, data: { isPublic: false, publishedAt: null } });
+    await prisma.auditLog.create({ data: { userId: quiz.userId, action: "admin.quiz_unpublish", metadata: { quizId: quiz.id, by: req.user.email } } });
+    res.json({ ok: true });
+  });
+
   router.get("/users", async (req, res) => {
     const q = String(req.query.q || "").trim().slice(0, 100);
     const users = await prisma.user.findMany({
