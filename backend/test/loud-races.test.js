@@ -1,0 +1,133 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const jwt = require("jsonwebtoken");
+const WebSocket = require("ws");
+const { attachLoudRaces } = require("../src/games/loud-races");
+
+const SECRET = "x".repeat(40);
+const cookieFor = (sub) => `zungo_token=${jwt.sign({ sub }, SECRET)}`;
+
+async function setup(canHost = async () => true) {
+  const server = http.createServer((req, res) => res.end("ok"));
+  const game = attachLoudRaces(server, { jwtSecret: SECRET, frontendUrl: "http://localhost:5173", canHost });
+  await new Promise((resolve) => server.listen(0, resolve));
+  return { port: server.address().port, close() { game.close(); server.close(); } };
+}
+
+function client(port, { cookie, origin } = {}) {
+  const headers = {};
+  if (cookie) headers.cookie = cookie;
+  if (origin) headers.origin = origin;
+  const ws = new WebSocket(`ws://localhost:${port}/ws/loud-races`, { headers });
+  const queue = [];
+  const waiting = [];
+  ws.on("message", (data) => {
+    const m = JSON.parse(data);
+    const i = waiting.findIndex((w) => w.pred(m));
+    if (i >= 0) waiting.splice(i, 1)[0].resolve(m); else queue.push(m);
+  });
+  return {
+    opened: new Promise((resolve, reject) => {
+      ws.on("open", resolve);
+      ws.on("error", reject);
+      ws.on("unexpected-response", (req, res) => { res.resume(); reject(new Error(`HTTP ${res.statusCode}`)); });
+    }),
+    send: (o) => ws.send(JSON.stringify(o)),
+    wait: (pred, ms = 3000) => {
+      const i = queue.findIndex(pred);
+      if (i >= 0) return Promise.resolve(queue.splice(i, 1)[0]);
+      return new Promise((resolve, reject) => {
+        waiting.push({ pred, resolve });
+        setTimeout(() => reject(new Error("timeout waiting for message")), ms).unref();
+      });
+    },
+    close: () => ws.terminate(),
+  };
+}
+
+test("anonymous visitors cannot host a game", async () => {
+  const s = await setup();
+  const c = client(s.port);
+  try {
+    await c.opened;
+    c.send({ t: "host" });
+    const err = await c.wait((m) => m.t === "err");
+    assert.equal(err.code, "auth");
+  } finally { c.close(); s.close(); }
+});
+
+test("accounts that are not allowed to host are refused", async () => {
+  const s = await setup(async () => false);
+  const c = client(s.port, { cookie: cookieFor("u1") });
+  try {
+    await c.opened;
+    c.send({ t: "host" });
+    const err = await c.wait((m) => m.t === "err");
+    assert.equal(err.code, "forbidden");
+  } finally { c.close(); s.close(); }
+});
+
+test("a forged session cookie is treated as anonymous", async () => {
+  const s = await setup();
+  const c = client(s.port, { cookie: `zungo_token=${jwt.sign({ sub: "u1" }, "y".repeat(40))}` });
+  try {
+    await c.opened;
+    c.send({ t: "host" });
+    assert.equal((await c.wait((m) => m.t === "err")).code, "auth");
+  } finally { c.close(); s.close(); }
+});
+
+test("host creates a room, guest joins without an account, race starts", async () => {
+  const s = await setup();
+  const host = client(s.port, { cookie: cookieFor("u1") });
+  const guest = client(s.port);
+  try {
+    await host.opened; await guest.opened;
+    host.send({ t: "host" });
+    const room = await host.wait((m) => m.t === "room");
+    assert.match(room.id, /^[A-Z0-9]{5}$/);
+
+    guest.send({ t: "join", room: room.id, name: "  Олег <b> " });
+    const joined = await guest.wait((m) => m.t === "joined");
+    assert.ok(joined.pid);
+
+    const lobby = await host.wait((m) => m.t === "state" && m.players.length === 1);
+    assert.equal(lobby.players[0].name, "Олег b");
+
+    host.send({ t: "start" });
+    await host.wait((m) => m.t === "state" && m.phase === "countdown");
+    const me = await guest.wait((m) => m.t === "me" && m.phase === "countdown");
+    assert.equal(me.n, 1);
+  } finally { host.close(); guest.close(); s.close(); }
+});
+
+test("a guest cannot control the room", async () => {
+  const s = await setup();
+  const host = client(s.port, { cookie: cookieFor("u1") });
+  const guest = client(s.port);
+  try {
+    await host.opened; await guest.opened;
+    host.send({ t: "host" });
+    const room = await host.wait((m) => m.t === "room");
+    guest.send({ t: "join", room: room.id, name: "Гість" });
+    await guest.wait((m) => m.t === "joined");
+    guest.send({ t: "start" });
+    guest.send({ t: "bot" });
+    guest.send({ t: "clear" });
+    await new Promise((r) => setTimeout(r, 400));
+    const state = await host.wait((m) => m.t === "state" && m.players.length >= 1);
+    assert.equal(state.phase, "lobby");
+    assert.equal(state.players.length, 1);
+  } finally { host.close(); guest.close(); s.close(); }
+});
+
+test("websocket upgrades from foreign origins are rejected", async () => {
+  const s = await setup();
+  const evil = client(s.port, { cookie: cookieFor("u1"), origin: "http://evil.example" });
+  const ok = client(s.port, { cookie: cookieFor("u1"), origin: "http://localhost:5173" });
+  try {
+    await assert.rejects(evil.opened, /403/);
+    await ok.opened;
+  } finally { evil.close(); ok.close(); s.close(); }
+});

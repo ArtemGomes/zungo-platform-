@@ -1,0 +1,16 @@
+{
+  "name": "zungo-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ZUNGO — ігрова платформа для подій (сайт, акаунти, ігри) в одному сервісі",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "build": "npm --prefix frontend ci --include=dev && npm --prefix frontend run build && npm --prefix backend ci --include=dev && npm --prefix backend run db:generate",
+    "start": "npm --prefix backend run db:migrate && (npm --prefix backend run db:seed || true) && npm --prefix backend start",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "test": "npm --prefix backend test"
+  }
+}
