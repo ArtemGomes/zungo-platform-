@@ -1,0 +1,192 @@
+// Спільний ігровий рушій FunHost. Він робить усе, що однакове для будь-якої гри:
+//   вебсокет /ws/<id гри>, розпізнавання користувача за cookie, перевірку доступу (canHost),
+//   одноразове демо на 5 хвилин, кімнати в пам'яті, підключення гостей без акаунта,
+//   перепідключення, прибирання старих кімнат і події для статистики.
+// Сама гра описується невеликим модулем (див. docs/new-game.md та loud-races/game.js).
+const crypto = require("crypto");
+const jwt = require("jsonwebtoken");
+const { WebSocketServer } = require("ws");
+const { COOKIE_NAME } = require("../middleware/requireAuth");
+
+const TICK_MS = 33;
+const HOST_EVERY = 2;     // стан ведучому: кожен 2-й тік
+const PLAYER_EVERY = 5;   // стан гравцям: кожен 5-й тік
+const IDLE_ROOM_MS = 6 * 3600 * 1000;
+
+const rid = () => Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[O0I1L]/g, "X");
+const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+
+function readCookie(header, name) {
+  for (const part of String(header || "").split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0 && part.slice(0, i).trim() === name) {
+      try { return decodeURIComponent(part.slice(i + 1).trim()); } catch { return null; }
+    }
+  }
+  return null;
+}
+
+/**
+ * Модуль гри (game) має:
+ *   id                      — id гри (збігається з id у каталозі, шлях /ws/<id>)
+ *   maxPlayers              — ліміт гравців у кімнаті
+ *   createState()           — початковий стан кімнати (об'єкт, додається до кімнати)
+ *   createPlayer(room, m)   — додаткові поля нового гравця
+ *   joinedInfo(room)        — що додати у відповідь "joined" (наприклад { phase })
+ *   onPlayerMessage(room, player, m, api)
+ *   onHostMessage(room, m, api)
+ *   tick(room, now, dt, api) — повертає true, якщо кімнату треба пропустити в цьому тіку
+ *   hostState(room, now)    — об'єкт для ведучого (поле t: "state" додає рушій)
+ *   playerState(room, player, now) — об'єкт для гравця (поле t: "me" додає рушій)
+ * api: { send, kick(pid, msg), clearPlayers(msg), emit(event) }
+ */
+function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent }) {
+  const wsPath = `/ws/${game.id}`;
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
+  const rooms = new Map();
+  const allowedOrigin = String(frontendUrl || "").replace(/\/$/, "");
+  const emit = (event) => {
+    try { Promise.resolve(onEvent && onEvent({ game: game.id, ...event })).catch(() => {}); } catch { /* статистика не має ламати гру */ }
+  };
+
+  function originAllowed(req) {
+    const origin = req.headers.origin;
+    if (!origin) return true; // не браузерні клієнти
+    try { return new URL(origin).host === req.headers.host || origin === allowedOrigin; } catch { return false; }
+  }
+  function userIdFrom(req) {
+    const token = readCookie(req.headers.cookie, COOKIE_NAME);
+    if (!token) return null;
+    try { return jwt.verify(token, jwtSecret).sub || null; } catch { return null; }
+  }
+
+  server.on("upgrade", (req, socket, head) => {
+    let pathname;
+    try { pathname = new URL(req.url, "http://localhost").pathname; } catch { return; }
+    if (pathname !== wsPath) return;
+    if (!originAllowed(req)) {
+      socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+      return socket.destroy();
+    }
+    const userId = userIdFrom(req);
+    wss.handleUpgrade(req, socket, head, (ws) => { ws.userId = userId; wss.emit("connection", ws, req); });
+  });
+
+  const api = {
+    send,
+    emit,
+    kick(room, pid, msg) {
+      const p = room.players.get(pid);
+      if (p) { send(p.ws, { t: "err", msg: msg || "Тебе вилучив ведучий." }); room.players.delete(pid); }
+    },
+    clearPlayers(room, msg) {
+      for (const p of room.players.values()) if (p.ws) send(p.ws, { t: "err", msg: msg || "Гру завершено ведучим." });
+      room.players.clear();
+    },
+  };
+  const roomApi = (room) => ({
+    send, emit,
+    kick: (pid, msg) => api.kick(room, pid, msg),
+    clearPlayers: (msg) => api.clearPlayers(room, msg),
+  });
+
+  async function onMessage(ws, raw) {
+    let m; try { m = JSON.parse(raw); } catch { return; }
+    if (!m || typeof m !== "object") return;
+    const ctx = ws.ctx;
+
+    if (m.t === "host") {
+      if (!ws.userId) {
+        return send(ws, { t: "err", code: "auth", msg: "Щоб запустити гру, увійдіть у свій акаунт FunHost." });
+      }
+      let allowed = false;
+      try { allowed = await canHost(ws.userId); } catch { /* вважаємо, що не можна */ }
+      if (!allowed) {
+        return send(ws, { t: "err", code: "forbidden", msg: "Для запуску гри потрібен активний доступ і підтверджена пошта. Тарифи — на головній сторінці, питання — support@funhost.app." });
+      }
+      let r = m.room && rooms.get(String(m.room));
+      if (!(r && r.key === m.key)) {
+        let id; do { id = rid(); } while (rooms.has(id));
+        r = { id, key: crypto.randomBytes(8).toString("hex"), host: null, players: new Map(), touched: Date.now(),
+          hostUserId: ws.userId, demoUntil: 0, ...game.createState() };
+        rooms.set(id, r);
+        emit({ type: "room_created", userId: ws.userId, demo: Boolean(allowed && allowed.demoUntil) });
+      }
+      r.demoUntil = allowed && allowed.demoUntil ? allowed.demoUntil : 0;
+      r.host = ws; r.touched = Date.now();
+      ws.ctx = { role: "host", room: r.id };
+      return send(ws, { t: "room", id: r.id, key: r.key });
+    }
+
+    if (m.t === "join") {
+      const r = rooms.get(String(m.room || "").toUpperCase());
+      if (!r) return send(ws, { t: "err", msg: "Кімнату не знайдено. Скануй QR-код ще раз." });
+      let p = m.pid && r.players.get(m.pid);
+      if (!p) {
+        if (r.players.size >= game.maxPlayers) return send(ws, { t: "err", msg: "У кімнаті вже забагато гравців." });
+        const id = crypto.randomBytes(4).toString("hex");
+        p = { id, name: "", hue: Math.floor(Math.random() * 360), ws: null, last: 0, bot: false, ...game.createPlayer(r, m) };
+        r.players.set(id, p);
+      }
+      p.name = String(m.name || "Гонщик").replace(/[<>]/g, "").trim().slice(0, 14) || "Гонщик";
+      p.ws = ws; p.off = 0; p.last = Date.now(); r.touched = Date.now();
+      ws.ctx = { role: "player", room: r.id, pid: p.id };
+      return send(ws, { t: "joined", pid: p.id, hue: p.hue, ...game.joinedInfo(r) });
+    }
+
+    if (!ctx) return;
+    const r = rooms.get(ctx.room); if (!r) return;
+    r.touched = Date.now();
+    if (ctx.role === "player") {
+      const p = r.players.get(ctx.pid);
+      if (p) game.onPlayerMessage(r, p, m, roomApi(r));
+    } else if (ctx.role === "host" && r.host === ws) {
+      game.onHostMessage(r, m, roomApi(r));
+    }
+  }
+
+  wss.on("connection", (ws) => {
+    ws.ctx = null;
+    ws.on("message", (raw) => { onMessage(ws, raw).catch(() => {}); });
+    ws.on("close", () => {
+      const c = ws.ctx; if (!c) return;
+      const r = rooms.get(c.room); if (!r) return;
+      if (c.role === "host" && r.host === ws) r.host = null;
+      if (c.role === "player") { const p = r.players.get(c.pid); if (p && p.ws === ws) { p.ws = null; p.off = Date.now(); } }
+    });
+    ws.on("error", () => {});
+  });
+
+  let tick = 0, last = Date.now();
+  const timer = setInterval(() => {
+    const now = Date.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; tick++;
+    for (const r of rooms.values()) {
+      if (r.demoUntil && now >= r.demoUntil) {
+        if (r.host) send(r.host, { t: "err", code: "demo_end", msg: "Демо на 5 хвилин завершено. Щоб продовжити, відкрийте доступ — тарифи на головній сторінці." });
+        for (const p of r.players.values()) if (p.ws) send(p.ws, { t: "err", msg: "Демо-гру завершено ведучим." });
+        rooms.delete(r.id);
+        continue;
+      }
+      if (game.tick(r, now, dt, roomApi(r), tick)) continue;
+      if (tick % HOST_EVERY === 0 && r.host) {
+        send(r.host, { t: "state", ...game.hostState(r, now),
+          demoLeft: r.demoUntil ? Math.max(0, Math.ceil((r.demoUntil - now) / 1000)) : null });
+      }
+      if (tick % PLAYER_EVERY === 0) {
+        for (const p of r.players.values()) if (p.ws) send(p.ws, { t: "me", ...game.playerState(r, p, now) });
+      }
+    }
+    if (tick % 600 === 0) for (const [id, r] of rooms) if (now - r.touched > IDLE_ROOM_MS) rooms.delete(id);
+  }, TICK_MS);
+
+  return {
+    wsPath,
+    close() {
+      clearInterval(timer);
+      for (const client of wss.clients) client.terminate();
+      wss.close();
+    },
+  };
+}
+
+module.exports = { attachGame };

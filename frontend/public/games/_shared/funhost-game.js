@@ -1,0 +1,102 @@
+// Спільна клієнтська частина ігор FunHost (підключається на сторінках ведучого й гравця).
+//   FunHost.host({ game, onState, onRoom })  — екран ведучого: вебсокет, кімната, QR, екран-заглушка
+//     (немає входу / немає доступу), таймер демо, статус зв'язку. Повертає { send }.
+//   FunHost.player({ game, room, onJoined, onMe, onError }) — телефон гравця: вебсокет, перепідключення.
+//     Повертає { join(name), send(obj), get joined() }.
+// Потрібні на сторінці ведучого елементи #qr і #link (для QR-коду) — решту елементів додає цей скрипт.
+(function () {
+  var WS = function (game) { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/' + game; };
+  var el = function (html) { var d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
+  var css = '#fh-gate{position:fixed;inset:0;z-index:50;background:var(--asphalt,#0e1016);color:var(--text,#f2f0ea);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;padding:5vw;font-family:var(--body,system-ui,Arial,sans-serif)}' +
+    '#fh-gate[hidden]{display:none}#fh-gate p{font-size:clamp(18px,2.4vw,36px);max-width:28em;line-height:1.5}' +
+    '#fh-gate .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}' +
+    '#fh-gate a{font:700 18px var(--body,system-ui,Arial,sans-serif);padding:14px 22px;border-radius:12px;border:1px solid var(--line,#2b3040);background:var(--lane,#171a23);color:inherit;text-decoration:none}' +
+    '#fh-gate a.go{background:var(--yellow,#ffc933);border-color:var(--yellow,#ffc933);color:#17140a;font-weight:800}' +
+    '#fh-demo{position:fixed;right:14px;top:14px;z-index:40;background:#2b2244;border:1px solid #6b52b3;color:#e6dfff;padding:8px 16px;border-radius:99px;font:700 15px system-ui,Arial,sans-serif}' +
+    '#fh-demo.low{background:#5a1f2a;border-color:#ff6b7f;color:#fff}#fh-demo[hidden]{display:none}' +
+    '#fh-status{position:fixed;right:1vw;bottom:.8vh;z-index:5;font:12px system-ui,Arial,sans-serif;color:var(--muted,#8e93a6)}';
+
+  function host(opts) {
+    var game = opts.game, ws, noReconnect = false, saveKey = 'funhost_host_' + game;
+    var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    var gate = el('<div id="fh-gate" hidden role="alert"><h1 id="fh-gate-title"></h1><p id="fh-gate-msg"></p><div class="row">' +
+      '<a class="go" id="fh-login" href="/#account">Увійти в FunHost</a><a class="go" id="fh-pricing" href="/#tariffs" hidden>Відкрити доступ</a><a href="/">← На головну</a></div></div>');
+    var demo = el('<div id="fh-demo" hidden></div>'), status = el('<div id="fh-status">з’єднання…</div>');
+    document.body.append(gate, demo, status);
+    document.getElementById('fh-gate-title').textContent = opts.title || '';
+
+    function showGate(m) {
+      noReconnect = true;
+      document.getElementById('fh-gate-msg').textContent = m.msg || 'Запуск гри недоступний.';
+      document.getElementById('fh-login').style.display = m.code === 'auth' ? '' : 'none';
+      document.getElementById('fh-pricing').hidden = !(m.code === 'forbidden' || m.code === 'demo_end');
+      demo.hidden = true; gate.hidden = false; status.textContent = '';
+      try { ws.close(); } catch (e) { /* ignore */ }
+    }
+    function connect() {
+      ws = new WebSocket(WS(game));
+      ws.onopen = function () {
+        status.textContent = 'підключено';
+        var saved = {}; try { saved = JSON.parse(localStorage.getItem(saveKey) || '{}'); } catch (e) { /* ignore */ }
+        ws.send(JSON.stringify({ t: 'host', room: saved.id, key: saved.key }));
+      };
+      ws.onmessage = function (e) {
+        var m = JSON.parse(e.data);
+        if (m.t === 'room') {
+          try { localStorage.setItem(saveKey, JSON.stringify({ id: m.id, key: m.key })); } catch (err) { /* ignore */ }
+          var url = location.origin + '/games/' + game + '/play.html?r=' + m.id;
+          if (window.qrcode && document.getElementById('qr')) {
+            var q = window.qrcode(0, 'M'); q.addData(url); q.make();
+            document.getElementById('qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
+          }
+          if (document.getElementById('link')) document.getElementById('link').textContent = url.replace(/^https?:\/\//, '');
+          if (opts.onRoom) opts.onRoom(m, url);
+        }
+        if (m.t === 'state') {
+          if (typeof m.demoLeft === 'number') {
+            demo.hidden = false;
+            demo.textContent = 'Демо: залишилось ' + Math.floor(m.demoLeft / 60) + ':' + String(m.demoLeft % 60).padStart(2, '0');
+            demo.classList.toggle('low', m.demoLeft <= 60);
+          } else demo.hidden = true;
+          if (opts.onState) opts.onState(m);
+        }
+        if (m.t === 'err') showGate(m);
+      };
+      ws.onclose = function () { if (noReconnect) return; status.textContent = 'зв’язок втрачено, підключаюсь…'; setTimeout(connect, 1500); };
+    }
+    var send = function (o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+    connect();
+    setInterval(function () { send({ t: 'ping' }); }, 30000); // щоб хостинг не «засинав»
+    return { send: send };
+  }
+
+  function player(opts) {
+    var game = opts.game, room = (opts.room || '').toUpperCase(), ws, pid = null, joined = false, name = '';
+    try { pid = localStorage.getItem('funhost_pid_' + game + '_' + room); } catch (e) { /* ignore */ }
+    function sendJoin() { ws.send(JSON.stringify({ t: 'join', room: room, name: name, pid: pid })); }
+    function connect() {
+      ws = new WebSocket(WS(game));
+      ws.onopen = function () { if (joined) sendJoin(); };
+      ws.onmessage = function (e) {
+        var m = JSON.parse(e.data);
+        if (m.t === 'err') { joined = false; if (opts.onError) opts.onError(m.msg); }
+        if (m.t === 'joined') {
+          pid = m.pid;
+          try { localStorage.setItem('funhost_pid_' + game + '_' + room, pid); } catch (err) { /* ignore */ }
+          if (opts.onJoined) opts.onJoined(m);
+        }
+        if (m.t === 'me' && opts.onMe) opts.onMe(m);
+      };
+      ws.onclose = function () { setTimeout(connect, 1200); };
+    }
+    connect();
+    setInterval(function () { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping' })); }, 30000);
+    return {
+      join: function (n) { name = n; joined = true; if (ws.readyState === 1) sendJoin(); },
+      send: function (o) { if (joined && ws.readyState === 1) ws.send(JSON.stringify(o)); },
+      get joined() { return joined; },
+    };
+  }
+
+  window.FunHost = { host: host, player: player };
+})();
