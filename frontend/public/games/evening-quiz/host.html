@@ -125,7 +125,7 @@ body[data-phase=reveal] #board{display:flex}
   <div class="lib-bar">
     <button class="tab" id="tabMine" role="tab" aria-selected="true">Мої</button>
     <button class="tab" id="tabPub" role="tab" aria-selected="false">Опубліковані</button>
-    <input id="pickSearch" type="search" placeholder="Пошук за назвою…">
+    <input id="pickSearch" type="search" autocomplete="off" placeholder="Пошук за назвою…">
   </div>
   <p class="cap" id="pickMsg"></p>
   <div id="picks"></div>
@@ -240,8 +240,9 @@ async function init() {
   if (!res.ok) { $('pickMsg').textContent = 'Не вдалося завантажити вікторини (код ' + res.status + '). Оновіть сторінку або напишіть у підтримку.'; return; }
   try {
     mine = (await res.json()).quizzes || [];
-    try { const me = await fetch('/api/auth/me', { credentials: 'include' }); if (me.ok) isAdmin = !!(await me.json()).user?.isAdmin; } catch (e) {}
     drawPick();
+    // Права адміна перевіряємо у фоні, щоб не затримувати показ списку.
+    fetch('/api/auth/me', { credentials: 'include' }).then(r => (r.ok ? r.json() : null)).then(j => { if (j && j.user && j.user.isAdmin) { isAdmin = true; drawPick(); } }).catch(() => {});
   } catch (e) { $('pickMsg').textContent = 'Помилка відображення бібліотеки: ' + e.message; }
 }
 init();
