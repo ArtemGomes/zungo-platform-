@@ -16,7 +16,7 @@ function createQuizzesRouter({ prisma, jwtSecret }) {
   async function parse(req, res) {
     const parsed = quizSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: "Перевірте вікторину: назва, від 1 до 20 запитань, у кожному 4 варіанти відповіді." });
+      res.status(400).json({ error: "Перевірте вікторину: назва, від 1 до 20 запитань, у кожному від 2 до 4 варіантів відповіді." });
       return null;
     }
     return parsed.data;

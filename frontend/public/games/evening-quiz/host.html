@@ -231,11 +231,18 @@ $('pickSearch').oninput = () => { clearTimeout(searchTimer); searchTimer = setTi
 async function init() {
   if (chosen) return host.connect();
   let res;
-  try { res = await fetch('/api/quizzes', { credentials: 'include' }); } catch (e) { return host.connect(); }
-  if (!res.ok) return host.connect(); // сервер покаже екран «увійдіть»
-  mine = (await res.json()).quizzes;
-  try { const me = await fetch('/api/auth/me', { credentials: 'include' }); if (me.ok) isAdmin = !!(await me.json()).user?.isAdmin; } catch (e) {}
-  drawPick();
+  try { res = await fetch('/api/quizzes', { credentials: 'include' }); } catch (e) { $('pickMsg').textContent = 'Немає зв’язку із сервером. Оновіть сторінку.'; return; }
+  if (res.status === 401) {
+    $('pickMsg').textContent = '';
+    const a = el('a', 'make', 'Увійдіть у свій акаунт FunHost, щоб бачити вікторини'); a.href = '/#account'; $('picks').style.display = 'block'; $('picks').append(a);
+    return;
+  }
+  if (!res.ok) { $('pickMsg').textContent = 'Не вдалося завантажити вікторини (код ' + res.status + '). Оновіть сторінку або напишіть у підтримку.'; return; }
+  try {
+    mine = (await res.json()).quizzes || [];
+    try { const me = await fetch('/api/auth/me', { credentials: 'include' }); if (me.ok) isAdmin = !!(await me.json()).user?.isAdmin; } catch (e) {}
+    drawPick();
+  } catch (e) { $('pickMsg').textContent = 'Помилка відображення бібліотеки: ' + e.message; }
 }
 init();
 
