@@ -162,7 +162,7 @@ body[data-phase=reveal] .opt.yes .cnt{margin-right:2em}
 <body data-phase="pick" data-theme="club">
 <div class="tools">
   <a href="/">← На головну</a>
-  <button id="bFull">⛶ На весь екран</button>
+  <button id="bFull" title="На весь екран (F)">⛶ На весь екран</button>
   <button id="bBot">+ Тестовий гравець</button>
   <button id="bMain" style="display:none">⏭ Показати відповідь</button>
   <button id="bReset">↺ Почати спочатку</button>
@@ -449,6 +449,16 @@ $('bReset').onclick = () => send({ t: 'reset' });
 $('bAgain').onclick = () => send({ t: 'reset' });
 $('bClear').onclick = () => { if (confirm('Прибрати всіх гравців з кімнати?')) send({ t: 'clear' }); };
 $('bFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+
+addEventListener('keydown', (e) => {
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k === 'f' || k === 'а') $('bFull').click();
+  else if (e.key === ' ' || e.key === 'Enter') {
+    const btn = [$('bMain'), $('bStart'), $('bAgain')].find((b) => b && b.offsetParent !== null && !b.disabled);
+    if (btn) { e.preventDefault(); btn.click(); }
+  }
+});
 </script>
 </body>
 </html>

@@ -129,9 +129,9 @@ select{font:600 15px var(--body);padding:8px 10px;border-radius:10px;background:
 </div>
 
 <div id="tools">
-  <button id="bMod">Перевірка <span class="n" id="nPend">0</span></button>
-  <button id="bSet">Налаштування</button>
-  <button id="bFull">На весь екран</button>
+  <button id="bMod" title="Перевірка (M)">Перевірка <span class="n" id="nPend">0</span></button>
+  <button id="bSet" title="Налаштування (H)">Налаштування</button>
+  <button id="bFull" title="На весь екран (F)">На весь екран</button>
   <button id="bHome">← На головну</button>
 </div>
 
@@ -291,6 +291,15 @@ $('bMod').onclick = () => drawer(!$('drawer').classList.contains('open'));
 $('bClose').onclick = () => drawer(false);
 $('bSet').onclick = () => openSetup(false);
 $('bFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); };
+
+addEventListener('keydown', (e) => {
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { if (e.key === 'Escape') e.target.blur(); return; }
+  const k = e.key.toLowerCase();
+  if (e.key === 'Escape') drawer(false);
+  else if (k === 'm' || k === 'ь') $('bMod').click();
+  else if (k === 'h' || k === 'р') $('bSet').click();
+  else if (k === 'f' || k === 'а') $('bFull').click();
+});
 
 applyTheme();
 let saved = null; try { saved = localStorage.getItem(ROOMKEY); } catch (e) {}
