@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="Стіна вітань">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b2a5a"/><stop offset="1" stop-color="#c2417a"/></linearGradient>
+<radialGradient id="gl" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#ffd27a" stop-opacity=".4"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient></defs>
+<rect width="800" height="450" fill="url(#bg)"/><rect width="800" height="450" fill="url(#gl)"/>
+<g fill="#fff" opacity=".5"><circle cx="70" cy="70" r="3"/><circle cx="730" cy="60" r="2.4"/><circle cx="130" cy="390" r="2.4"/><circle cx="700" cy="380" r="3"/><circle cx="400" cy="40" r="2"/></g>
+<!-- бульбашки привітань -->
+<g>
+<rect x="110" y="92" width="400" height="92" rx="46" fill="#fff"/><circle cx="156" cy="138" r="30" fill="#ff6fb5"/><rect x="204" y="118" width="250" height="14" rx="7" fill="#2a3150"/><rect x="204" y="144" width="170" height="14" rx="7" fill="#9aa3c4"/>
+<rect x="290" y="206" width="400" height="92" rx="46" fill="#ffc933"/><circle cx="644" cy="252" r="30" fill="#5b8cff"/><rect x="336" y="232" width="250" height="14" rx="7" fill="#3a2a05"/><rect x="336" y="258" width="150" height="14" rx="7" fill="#7a5a10"/>
+<rect x="150" y="320" width="400" height="92" rx="46" fill="#fff" opacity=".95"/><circle cx="196" cy="366" r="30" fill="#5ee08a"/><rect x="244" y="346" width="230" height="14" rx="7" fill="#2a3150"/><rect x="244" y="372" width="120" height="14" rx="7" fill="#9aa3c4"/>
+</g>
+<g fill="#ffd166"><path d="M660 120l8 18 18 8-18 8-8 18-8-18-18-8 18-8z"/><path d="M92 300l5 11 11 5-11 5-5 11-5-11-11-5 11-5z" opacity=".8"/></g>
+</svg>

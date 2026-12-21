@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Стіна вітань</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="modpanel.css">
+<style>
+:root{--asphalt:#0e1016;--lane:#171a23;--line:#2b3040;--yellow:#ffc933;--flame:#ff5a36;--muted:#8e93a6;
+  --display:"Unbounded","Arial Black",Impact,sans-serif;--body:"Onest",system-ui,Arial,sans-serif;
+  --bg:#0e1016;--accent:#ffc933;--text:#f2f0ea;--bub:#1d2232;--fs:2.4vw}
+body[data-theme=newyear]{--bg:#0a1b3a;--accent:#ffd166;--text:#ffffff;--bub:#16305f}
+body[data-theme=custom]{--bub:color-mix(in srgb,var(--accent) 16%,var(--bg))}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--body);overflow:hidden;display:flex}
+body[data-theme=classic]{background:radial-gradient(120% 90% at 20% 0%,#1c2030 0,var(--bg) 60%)}
+button{font:700 clamp(13px,1.1vw,17px) var(--body);color:#f2f0ea;background:#232838;border:1px solid #3a4157;border-radius:10px;padding:.6em 1em;cursor:pointer}
+button:hover{border-color:var(--yellow)}
+button.go{background:var(--yellow);color:#17140a;border-color:var(--yellow);font-weight:800}
+
+/* ---- сцена ---- */
+#stage{flex:1;min-width:0;display:flex;gap:3vw;padding:4vh 3vw 9vh}
+.side{width:24vw;min-width:230px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vh;text-align:center}
+.side h1{font-family:var(--display);font-size:clamp(22px,2.6vw,46px);line-height:1.1;color:var(--accent)}
+.qrbox{background:#fff;border-radius:2vh;padding:1.6vh;line-height:0;width:100%;max-width:min(30vh,100%)}
+#qr svg{width:100%;height:auto;display:block}
+.side p{font-size:clamp(13px,1.3vw,21px);line-height:1.4;color:color-mix(in srgb,var(--text) 80%,transparent)}
+.side .code{font-family:var(--display);font-size:clamp(20px,2.4vw,40px);letter-spacing:.08em;color:var(--text)}
+.side small{font-size:clamp(10px,.9vw,14px);opacity:.6;word-break:break-all}
+#feed{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;gap:1.6vh;overflow:hidden;position:relative}
+.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:clamp(18px,2.6vw,44px);font-weight:600;opacity:.55;padding:0 4vw}
+.bub{display:flex;align-items:center;gap:1.2vw;max-width:88%;background:var(--bub);border:2px solid color-mix(in srgb,var(--accent) 55%,transparent);border-radius:2.4vw;padding:1.4vh 1.8vw;
+  box-shadow:0 .8vh 2.4vh #0006;animation:pop .5s cubic-bezier(.2,1.4,.4,1);transition:opacity .6s,transform .6s}
+.bub.r{align-self:flex-end;flex-direction:row-reverse;text-align:right}
+.bub.l{align-self:flex-start}
+.bub.out{opacity:0;transform:translateY(-3vh) scale(.96)}
+.av{flex:none;width:calc(var(--fs)*1.9);height:calc(var(--fs)*1.9);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:calc(var(--fs)*.95);color:#fff;text-shadow:0 1px 2px #0006}
+.bt{min-width:0}
+.bt .tx{font-size:var(--fs);font-weight:600;line-height:1.22;overflow-wrap:anywhere}
+.bt .nm{font-size:calc(var(--fs)*.55);font-weight:800;color:var(--accent);margin-top:.3vh;overflow-wrap:anywhere}
+@keyframes pop{from{opacity:0;transform:translateY(4vh) scale(.85)}to{opacity:1;transform:none}}
+
+/* новорічна тема */
+body[data-theme=newyear]::before,body[data-theme=newyear]::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background-repeat:repeat;animation:snow linear infinite}
+body[data-theme=newyear]::before{background-image:radial-gradient(circle,#fff 0 2px,transparent 3px),radial-gradient(circle,#ffffffcc 0 1.5px,transparent 2.5px),radial-gradient(circle,#ffffff99 0 1px,transparent 2px);
+  background-size:200px 200px,400px 400px,200px 200px;background-position:10px 20px,120px 90px,60px 150px;animation-duration:22s}
+body[data-theme=newyear]::after{background-image:radial-gradient(circle,#ffffffee 0 3px,transparent 4px),radial-gradient(circle,#ffffffaa 0 2px,transparent 3px);
+  background-size:600px 600px,300px 300px;background-position:70px 10px,230px 170px;animation-name:snow2;animation-duration:34s;filter:blur(.6px)}
+@keyframes snow{to{background-position:10px 420px,120px 490px,60px 550px}}
+@keyframes snow2{to{background-position:70px 610px,230px 770px}}
+.garland{display:none;position:fixed;left:0;right:0;top:0;height:14px;z-index:2;pointer-events:none;
+  background:radial-gradient(circle 5px at 12px 7px,#ff5a6e 0 4px,transparent 5px) 0 0/48px 14px repeat-x,radial-gradient(circle 5px at 36px 7px,#ffd166 0 4px,transparent 5px) 0 0/48px 14px repeat-x,radial-gradient(circle 5px at 24px 7px,#5ee08a 0 4px,transparent 5px) 24px 0/48px 14px repeat-x;animation:tw 2.4s ease-in-out infinite alternate}
+body[data-theme=newyear] .garland{display:block}
+@keyframes tw{from{opacity:.55}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){body[data-theme=newyear]::before,body[data-theme=newyear]::after,.garland,.bub{animation:none}}
+#stage,#tools{position:relative;z-index:1}
+#stage{transition:margin-right .25s}
+body.dr #stage{margin-right:min(440px,92vw)}
+body.dr #tools{left:calc(50% - min(220px,46vw))}
+
+/* ---- нижня панель ---- */
+#tools{position:fixed;left:50%;transform:translateX(-50%);bottom:1.6vh;z-index:10;display:flex;gap:.6vw;opacity:.85;width:max-content;max-width:96vw}
+#tools:hover{opacity:1}
+#tools button{white-space:nowrap}
+#bMod .n{display:inline-block;min-width:1.6em;margin-left:.5em;border-radius:99px;background:#3a4157;padding:0 .5em}
+#bMod.has{border-color:var(--yellow)}
+#bMod.has .n{background:var(--yellow);color:#17140a;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{transform:scale(1.18)}}
+
+/* ---- бокова панель модерації ---- */
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,92vw);background:#12151e;border-left:1px solid var(--line);z-index:45;transform:translateX(105%);transition:transform .25s;display:flex;flex-direction:column;color:#f2f0ea}
+#drawer.open{transform:none}
+#drawer header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);font-family:var(--display);font-size:16px}
+#drawer .body{flex:1;overflow:auto;padding:14px 16px 24px;display:flex;flex-direction:column;gap:18px}
+.remote{background:#1b1f2c;border:1px solid #2f3547;border-radius:14px;padding:14px;display:flex;gap:14px;align-items:center}
+.remote .q{background:#fff;border-radius:8px;padding:6px;width:96px;flex:none;line-height:0}
+.remote .q svg{width:100%;height:auto}
+.remote p{font-size:13px;line-height:1.4;color:#aab0c4}.remote b{color:#f2f0ea;display:block;font-size:14px;margin-bottom:3px}
+
+/* ---- налаштування ---- */
+#setup{position:fixed;inset:0;z-index:30;background:#0e1016ee;display:none;align-items:center;justify-content:center;padding:3vh 3vw;overflow:auto}
+#setup.open{display:flex}
+.card{background:#171a23;border:1px solid var(--line);border-radius:22px;padding:28px;width:min(640px,100%);display:flex;flex-direction:column;gap:18px;color:#f2f0ea}
+.card h2{font-family:var(--display);font-size:22px;color:var(--yellow)}
+.card h3{font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:#aab0c4;margin-bottom:8px}
+.themes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.th{border:2px solid var(--line);border-radius:14px;padding:0;overflow:hidden;background:none;cursor:pointer;text-align:left}
+.th i{display:block;height:64px;position:relative}
+.th b{display:block;padding:8px 10px;font-size:14px}
+.th.on{border-color:var(--yellow);box-shadow:0 0 0 2px #ffc93355}
+.th[data-t=classic] i{background:linear-gradient(135deg,#1c2030,#0e1016)}
+.th[data-t=newyear] i{background:linear-gradient(135deg,#16305f,#0a1b3a)}
+.th[data-t=custom] i{background:linear-gradient(135deg,var(--c-accent,#ff6fb5),var(--c-bg,#16161d))}
+.th i::after{content:"";position:absolute;left:12px;right:30px;top:18px;height:14px;border-radius:99px;background:#fff3}
+.th i::before{content:"";position:absolute;left:30px;right:12px;top:38px;height:14px;border-radius:99px;background:#ffffff26}
+.colors{display:none;gap:12px;flex-wrap:wrap}.colors.on{display:flex}
+.colors label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#aab0c4;flex:1;min-width:120px}
+.colors input{width:100%;height:44px;border:2px solid var(--line);border-radius:10px;background:#0e1016;padding:3px;cursor:pointer}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.sw{display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer}.sw input{width:20px;height:20px;accent-color:var(--yellow)}
+select{font:600 15px var(--body);padding:8px 10px;border-radius:10px;background:#0e1016;color:#f2f0ea;border:2px solid var(--line)}
+.sub{font-size:13px;color:#8e93a6;line-height:1.4}
+.actions{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.actions .go{flex:1;font-size:18px;padding:.8em 1em}
+.danger{color:#ffb4bf;border-color:#7a3340}
+</style>
+</head>
+<body data-theme="classic">
+<div class="garland"></div>
+
+<div id="stage">
+  <aside class="side">
+    <h1>Стіна вітань</h1>
+    <div class="qrbox"><div id="qr"></div></div>
+    <p>Скануй QR-код і надішли привітання — воно з’явиться на екрані</p>
+    <div class="code" id="code"></div>
+    <small id="link"></small>
+  </aside>
+  <main id="feed"><div class="empty" id="empty">Привітання гостей з’являться тут</div></main>
+</div>
+
+<div id="tools">
+  <button id="bMod">Перевірка <span class="n" id="nPend">0</span></button>
+  <button id="bSet">Налаштування</button>
+  <button id="bFull">На весь екран</button>
+</div>
+
+<aside id="drawer" aria-label="Модерація привітань">
+  <header><span>Модерація</span><button id="bClose">Закрити</button></header>
+  <div class="body">
+    <div class="remote"><div class="q" id="rqr"></div><div><b>Пульт для діджея</b><p>Скануйте з другого телефона, щоб схвалювати привітання не біля ноутбука. Не показуйте цей код гостям.</p></div></div>
+    <div id="panel"></div>
+  </div>
+</aside>
+
+<div id="setup">
+  <div class="card">
+    <h2 id="setTitle">Стіна вітань</h2>
+    <div>
+      <h3>Оформлення</h3>
+      <div class="themes" id="themes">
+        <button class="th" data-t="classic"><i></i><b>Звичайна</b></button>
+        <button class="th" data-t="newyear"><i></i><b>Новорічна</b></button>
+        <button class="th" data-t="custom"><i></i><b>Своя</b></button>
+      </div>
+    </div>
+    <div class="colors" id="colors">
+      <label>Фон<input type="color" id="cBg"></label>
+      <label>Акцент<input type="color" id="cAccent"></label>
+      <label>Текст<input type="color" id="cText"></label>
+    </div>
+    <div>
+      <h3>Показ</h3>
+      <div class="row">
+        <label class="sw"><input type="checkbox" id="oMod"><span>Спершу перевіряти привітання</span></label>
+      </div>
+      <p class="sub" style="margin:6px 0 12px">Якщо вимкнути, привітання з’являтимуться на екрані одразу. Ризик: гості можуть написати щось недоречне.</p>
+      <div class="row"><span>Привітання на екрані</span>
+        <select id="oTtl"><option value="10">10 секунд</option><option value="20">20 секунд</option><option value="40">40 секунд</option><option value="90">півтори хвилини</option></select></div>
+    </div>
+    <div class="actions">
+      <button id="bNew" class="danger" hidden>Нова стіна</button>
+      <button id="bGo" class="go">Старт</button>
+      <button id="bCancel" hidden>Скасувати</button>
+    </div>
+  </div>
+</div>
+
+<script src="../_shared/qrcode.js"></script>
+<script src="../_shared/funhost-game.js"></script>
+<script src="modpanel.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const KEY = 'fh_wall_settings', ROOMKEY = 'funhost_host_greetings-wall';
+const DEFAULT = { theme: 'classic', moderation: true, ttl: 20, custom: { bg: '#16161d', accent: '#ff6fb5', text: '#ffffff' } };
+let settings = load(), game = null, started = false, remoteUrl = '';
+
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) return Object.assign({}, DEFAULT, s, { custom: Object.assign({}, DEFAULT.custom, s.custom) }); } catch (e) {}
+  return JSON.parse(JSON.stringify(DEFAULT));
+}
+function store() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) {} }
+
+function applyTheme() {
+  const b = document.body;
+  b.dataset.theme = settings.theme;
+  ['--bg', '--accent', '--text'].forEach((v) => b.style.removeProperty(v));
+  if (settings.theme === 'custom') {
+    b.style.setProperty('--bg', settings.custom.bg);
+    b.style.setProperty('--accent', settings.custom.accent);
+    b.style.setProperty('--text', settings.custom.text);
+  }
+}
+
+/* ---- налаштування ---- */
+function openSetup(first) {
+  $('setTitle').textContent = first ? 'Налаштуйте стіну вітань' : 'Налаштування';
+  $('bGo').textContent = first ? 'Старт' : 'Зберегти';
+  $('bCancel').hidden = first; $('bNew').hidden = first;
+  paintSetup(); $('setup').classList.add('open');
+}
+function paintSetup() {
+  document.querySelectorAll('.th').forEach((t) => t.classList.toggle('on', t.dataset.t === settings.theme));
+  $('colors').classList.toggle('on', settings.theme === 'custom');
+  $('cBg').value = settings.custom.bg; $('cAccent').value = settings.custom.accent; $('cText').value = settings.custom.text;
+  const c = document.querySelector('.th[data-t=custom]'); c.style.setProperty('--c-accent', settings.custom.accent); c.style.setProperty('--c-bg', settings.custom.bg);
+  $('oMod').checked = settings.moderation; $('oTtl').value = String(settings.ttl);
+  applyTheme();
+}
+document.querySelectorAll('.th').forEach((t) => t.onclick = () => { settings.theme = t.dataset.t; paintSetup(); });
+[['cBg', 'bg'], ['cAccent', 'accent'], ['cText', 'text']].forEach(([id, k]) => $(id).oninput = () => { settings.custom[k] = $(id).value; paintSetup(); });
+$('oMod').onchange = () => { settings.moderation = $('oMod').checked; };
+$('oTtl').onchange = () => { settings.ttl = Number($('oTtl').value); };
+$('bGo').onclick = () => {
+  store(); $('setup').classList.remove('open'); applyTheme();
+  if (!started) start(); else game.send({ t: 'settings', settings });
+};
+$('bCancel').onclick = () => { settings = load(); applyTheme(); $('setup').classList.remove('open'); };
+$('bNew').onclick = () => {
+  if (!confirm('Закрити цю стіну й почати нову? Старий QR-код перестане працювати.')) return;
+  try { localStorage.removeItem(ROOMKEY); } catch (e) {}
+  location.reload();
+};
+
+/* ---- гра ---- */
+const panel = ModPanel.mount($('panel'), (m) => game && game.send(m));
+function start() {
+  started = true;
+  game = FunHost.host({ game: 'greetings-wall', title: 'Стіна вітань', manual: true, hello: () => ({ settings }), onRoom, onState });
+  game.connect();
+}
+function onRoom(m) { $('code').textContent = 'Код ' + m.id; window.__room = m.id; drawRemote(); }
+function drawRemote() { /* QR пульта малюється, коли відомий ключ */
+  if (!window.__room || !window.__rk || !window.qrcode) return;
+  const url = location.origin + '/games/greetings-wall/remote.html?r=' + window.__room + '&k=' + window.__rk;
+  if (url === remoteUrl) return;
+  remoteUrl = url;
+  const q = window.qrcode(0, 'M'); q.addData(url); q.make();
+  $('rqr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true });
+}
+
+let order = 0; const nodes = new Map();
+function onState(s) {
+  window.__rk = s.rk; drawRemote();
+  if (JSON.stringify(s.settings) !== JSON.stringify(settings) && !$('setup').classList.contains('open')) { settings = Object.assign({}, settings, s.settings); store(); applyTheme(); }
+  panel.update(s);
+  const n = s.pending.length;
+  $('nPend').textContent = n; $('bMod').classList.toggle('has', n > 0);
+  renderFeed(s.shown);
+}
+function renderFeed(shown) {
+  const ids = new Set(shown.map((x) => x.id)); let changed = false;
+  for (const [id, el] of nodes) if (!ids.has(id)) {
+    nodes.delete(id); changed = true; el.classList.add('out'); setTimeout(() => { el.remove(); fit(); }, 650);
+  }
+  for (const m of shown) if (!nodes.has(m.id)) {
+    const el = document.createElement('div'); el.className = 'bub ' + (order++ % 2 ? 'r' : 'l');
+    const av = document.createElement('div'); av.className = 'av'; av.style.background = 'hsl(' + m.hue + ' 62% 48%)';
+    av.textContent = (m.name.trim()[0] || '?').toUpperCase();
+    const bt = document.createElement('div'); bt.className = 'bt';
+    const tx = document.createElement('div'); tx.className = 'tx'; tx.textContent = m.text;
+    const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = '— ' + m.name;
+    bt.append(tx, nm); el.append(av, bt); $('feed').append(el); nodes.set(m.id, el); changed = true;
+  }
+  $('empty').style.display = nodes.size ? 'none' : '';
+  if (changed) fit();
+}
+// Підбирає розмір тексту так, щоб усі привітання влізли на екран.
+function fit() {
+  const f = $('feed'); let fs = Math.max(2.4, Math.min(3.2, 3.4 - nodes.size * 0.2));
+  f.style.setProperty('--fs', fs + 'vw');
+  let guard = 12;
+  while (f.scrollHeight > f.clientHeight + 2 && fs > 1.2 && guard--) { fs -= 0.2; f.style.setProperty('--fs', fs + 'vw'); }
+}
+window.addEventListener('resize', fit);
+
+/* ---- кнопки ---- */
+const drawer = (on) => { $('drawer').classList.toggle('open', on); document.body.classList.toggle('dr', on); setTimeout(fit, 300); };
+$('bMod').onclick = () => drawer(!$('drawer').classList.contains('open'));
+$('bClose').onclick = () => drawer(false);
+$('bSet').onclick = () => openSetup(false);
+$('bFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); };
+
+applyTheme();
+let saved = null; try { saved = localStorage.getItem(ROOMKEY); } catch (e) {}
+if (saved) start(); else openSetup(true);
+</script>
+</body>
+</html>

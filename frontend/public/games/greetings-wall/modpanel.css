@@ -1,0 +1,21 @@
+/* Панель модерації (екран ведучого й пульт). Кольори беруться зі змінних сторінки з запасними значеннями. */
+.mp{display:flex;flex-direction:column;gap:14px;font-family:var(--body,system-ui,Arial,sans-serif);color:#f2f0ea}
+.mp *{box-sizing:border-box}
+.mp-switch{display:flex;gap:10px;align-items:center;font-weight:600;font-size:15px;background:#1b1f2c;border:1px solid #2f3547;border-radius:12px;padding:12px 14px;cursor:pointer}
+.mp-switch input{width:20px;height:20px;accent-color:#ffc933}
+.mp-sec h3{font:800 15px var(--body,system-ui,Arial,sans-serif);letter-spacing:.02em;text-transform:uppercase;color:#aab0c4;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+.mp-n{background:#2f3547;color:#fff;border-radius:99px;padding:1px 10px;font-size:13px}
+.pend .mp-n{background:#ffc933;color:#17140a}
+.mp-empty{color:#8e93a6;font-size:14px;margin:4px 0 0}
+.mp-card{background:#1b1f2c;border:1px solid #2f3547;border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.mp-card.pending{border-color:#6b5a1f;background:#232010}
+.mp-who{font-weight:800;font-size:14px;color:#ffc933;margin-bottom:2px;overflow-wrap:anywhere}
+.mp-text{font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.mp-edit{width:100%;font:600 17px var(--body,system-ui,Arial,sans-serif);padding:8px 10px;border-radius:10px;border:2px solid #ffc933;background:#0e1016;color:#fff;resize:vertical}
+.mp-row{display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap}
+.mp-tag{color:#8e93a6;font-size:13px;flex:1}
+.mp-b{font:700 15px var(--body,system-ui,Arial,sans-serif);padding:10px 14px;border-radius:10px;border:1px solid #3a4157;background:#2a3042;color:#f2f0ea;cursor:pointer;min-height:42px}
+.mp-b:hover{border-color:#ffc933}
+.mp-b.ok{background:#ffc933;border-color:#ffc933;color:#17140a;flex:1}
+.mp-b.no{background:#3a1f27;border-color:#7a3340;color:#ffb4bf}
+.mp-b.wide{width:100%}
