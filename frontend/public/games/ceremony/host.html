@@ -67,14 +67,14 @@ body.pres #show{display:block}
   linear-gradient(255deg,transparent 30%,color-mix(in srgb,var(--accent) 12%,transparent) 38%,transparent 48%) no-repeat}
 #show[data-theme=newyear] .beams{background:radial-gradient(90% 70% at 50% 0%,#1c5a5a55,transparent 70%)}
 #show[data-theme=newyear]::before,#show[data-theme=newyear]::after{content:"";position:absolute;inset:0;pointer-events:none;background-repeat:repeat;animation:snow linear infinite}
-#show[data-theme=newyear]::before{background-image:radial-gradient(circle,#fff 0 2px,transparent 3px),radial-gradient(circle,#ffffffcc 0 1.5px,transparent 2.5px),radial-gradient(circle,#ffffff99 0 1px,transparent 2px);background-size:200px 200px,400px 400px,200px 200px;background-position:10px 20px,120px 90px,60px 150px;animation-duration:22s}
-#show[data-theme=newyear]::after{background-image:radial-gradient(circle,#ffffffee 0 3px,transparent 4px),radial-gradient(circle,#ffffffaa 0 2px,transparent 3px);background-size:600px 600px,300px 300px;background-position:70px 10px,230px 170px;animation-name:snow2;animation-duration:34s;filter:blur(.6px)}
-@keyframes snow{to{background-position:10px 420px,120px 490px,60px 550px}}
-@keyframes snow2{to{background-position:70px 610px,230px 770px}}
+#show[data-theme=newyear]::before{background-image:radial-gradient(circle,#fff 0 2px,transparent 3px),radial-gradient(circle,#ffffffcc 0 1.5px,transparent 2.5px),radial-gradient(circle,#fff 0 2.5px,transparent 3.5px),radial-gradient(circle,#ffffffaa 0 1px,transparent 2px),radial-gradient(circle,#fff 0 3px,transparent 4px);background-size:130px 130px,170px 170px,230px 230px,110px 110px,310px 310px;background-position:10px 20px,60px 90px,120px 150px,30px 60px,200px 40px;animation-duration:14s}
+#show[data-theme=newyear]::after{background-image:radial-gradient(circle,#ffffffee 0 4px,transparent 5px),radial-gradient(circle,#ffffffcc 0 3px,transparent 4px),radial-gradient(circle,#fff 0 5px,transparent 6px),radial-gradient(circle,#ffffffaa 0 2px,transparent 3px);background-size:420px 420px,260px 260px,560px 560px,190px 190px;background-position:70px 10px,130px 120px,320px 200px,20px 80px;animation-name:snow2;animation-duration:22s;filter:blur(.8px)}
+@keyframes snow{to{background-position:10px 150px,60px 260px,120px 380px,30px 170px,200px 350px}}
+@keyframes snow2{to{background-position:70px 430px,130px 380px,320px 760px,20px 270px}}
 .garland{display:none;position:absolute;left:0;right:0;top:0;height:14px;pointer-events:none;background:radial-gradient(circle 5px at 12px 7px,#ff5a6e 0 4px,transparent 5px) 0 0/48px 14px repeat-x,radial-gradient(circle 5px at 36px 7px,#ffd166 0 4px,transparent 5px) 0 0/48px 14px repeat-x,radial-gradient(circle 5px at 24px 7px,#5ee08a 0 4px,transparent 5px) 24px 0/48px 14px repeat-x;animation:tw 2.4s ease-in-out infinite alternate}
 #show[data-theme=newyear] .garland{display:block}
 @keyframes tw{from{opacity:.55}to{opacity:1}}
-#scene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;padding:4vh 4vw;text-align:center}
+#scene{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;padding:4vh 4vw;text-align:center}
 .kick{font:800 clamp(11px,1.3vw,20px) var(--body);letter-spacing:.32em;text-transform:uppercase;color:var(--accent)}
 .big{font-weight:800;font-size:clamp(34px,7.2vw,120px);line-height:1.05;color:var(--accent);text-shadow:0 .04em .5em color-mix(in srgb,var(--accent) 35%,transparent);max-width:90vw;overflow-wrap:anywhere}
 .mid{font-weight:800;font-size:clamp(24px,3.6vw,60px);color:var(--accent);max-width:88vw}
@@ -97,6 +97,8 @@ body.pres #show{display:block}
 .drum .big{animation:pulse 1.1s infinite}
 @keyframes pulse{50%{transform:scale(1.04);opacity:.85}}
 #confetti{position:absolute;inset:0;pointer-events:none;z-index:3}
+a.exit{position:absolute;bottom:2.4vh;left:50%;transform:translateX(-50%);font:700 clamp(14px,1.3vw,20px) var(--body);color:var(--text);text-decoration:none;border:1px solid color-mix(in srgb,var(--accent) 60%,transparent);border-radius:99px;padding:.7em 1.6em;background:color-mix(in srgb,var(--bg) 70%,transparent);z-index:5;animation:fin 1s 1.5s ease both}
+a.exit:hover{background:var(--accent);color:var(--bg)}
 #hud{position:absolute;left:0;right:0;bottom:1.4vh;display:flex;justify-content:space-between;padding:0 1.6vw;font:12px var(--body);color:color-mix(in srgb,var(--text) 45%,transparent);pointer-events:none;z-index:4;transition:opacity 1s}
 #hud.hide{opacity:0}
 #dots{position:absolute;top:1.6vh;left:0;right:0;display:flex;justify-content:center;gap:6px;z-index:4;pointer-events:none}
@@ -268,8 +270,9 @@ function buildSteps() {
   steps = [{ k: 'cover' }];
   data.nominations.forEach((n, i) => {
     steps.push({ k: 'title', i });
-    n.nominees.forEach((m, j) => steps.push({ k: 'nominee', i, j }));
-    steps.push({ k: 'drum', i }); steps.push({ k: 'winner', i });
+    // Єдиного номінанта показуємо одразу переможцем: без виходу по одному й барабанного дробу.
+    if (n.nominees.length > 1) { n.nominees.forEach((m, j) => steps.push({ k: 'nominee', i, j })); steps.push({ k: 'drum', i }); }
+    steps.push({ k: 'winner', i });
   });
   if (data.nominations.length > 1) steps.push({ k: 'all' });
 }
@@ -278,9 +281,13 @@ function card(m, n, cls) {
   const pic = h('div', 'pic'); if (m.photo) pic.style.backgroundImage = 'url(' + m.photo + ')'; else pic.textContent = (m.name.trim()[0] || '?').toUpperCase();
   c.append(pic, h('div', 'nm', m.name)); if (m.role) c.append(h('div', 'rl', m.role)); return c;
 }
+function exitBtn() {
+  const b = h('a', 'exit', '← На головну'); b.href = '/'; b.onclick = (e) => e.stopPropagation(); return b;
+}
 function render() {
   const s = steps[si], sc = $('scene'); sc.textContent = ''; sc.className = '';
   $('hudL').textContent = (si + 1) + ' / ' + steps.length;
+  const last = si === steps.length - 1;
   const dots = $('dots'); dots.textContent = ''; data.nominations.forEach((n, i) => { const d = h('i'); if (s.i === i) d.className = 'on'; dots.append(d); });
   stopRoll();
   if (s.k !== 'winner' && s.k !== 'all') { cancelAnimationFrame(raf); const cv = $('confetti'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }
@@ -306,6 +313,7 @@ function render() {
     const row = h('div', 'cards'); data.nominations.forEach((n) => { const c = card(n.nominees[n.winner], data.nominations.length, 'in'); const t = h('div', 'rl', '«' + n.title + '»'); t.style.color = 'var(--accent)'; c.append(t); row.append(c); }); sc.append(row);
     confetti(true);
   }
+  if (last) sc.append(exitBtn());
 }
 const go = (d) => { const n = Math.max(0, Math.min(steps.length - 1, si + d)); if (n !== si) { si = n; render(); } };
 
