@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="Церемонія нагородження">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0c0b10"/><stop offset="1" stop-color="#2b2142"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6dc8b"/><stop offset="1" stop-color="#c79a2e"/></linearGradient>
+<linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8c872" stop-opacity=".35"/><stop offset="1" stop-color="#e8c872" stop-opacity="0"/></linearGradient></defs>
+<rect width="800" height="450" fill="url(#bg)"/>
+<path d="M120 0h110l-70 450H20z" fill="url(#beam)"/><path d="M680 0H570l70 450h120z" fill="url(#beam)"/>
+<g stroke="url(#gold)" stroke-width="5" fill="#1a1620">
+<rect x="130" y="190" width="150" height="190" rx="4" transform="rotate(-6 205 285)"/><rect x="520" y="190" width="150" height="190" rx="4" transform="rotate(6 595 285)"/>
+<rect x="305" y="120" width="190" height="250" rx="4" fill="#241d2e"/></g>
+<g fill="#8a7a9a"><circle cx="400" cy="205" r="34"/><path d="M335 340q0-80 65-80t65 80z"/><circle cx="205" cy="270" r="24" opacity=".6"/><path d="M165 350q0-55 40-55t40 55z" opacity=".6"/><circle cx="595" cy="270" r="24" opacity=".6"/><path d="M555 350q0-55 40-55t40 55z" opacity=".6"/></g>
+<g fill="url(#gold)"><path d="M440 60h70v30q0 40-35 48-35-8-35-48z"/><rect x="468" y="136" width="14" height="22"/><rect x="450" y="156" width="50" height="10" rx="3"/></g>
+<g fill="#e8c872"><rect x="90" y="60" width="9" height="5" transform="rotate(30 90 60)"/><rect x="700" y="90" width="9" height="5" transform="rotate(-20 700 90)"/><rect x="250" y="40" width="8" height="5" transform="rotate(60 250 40)"/><rect x="600" y="50" width="9" height="5"/><rect x="380" y="30" width="8" height="5" transform="rotate(-40 380 30)"/></g>
+<g fill="#fff" opacity=".7"><rect x="140" y="110" width="7" height="4" transform="rotate(20 140 110)"/><rect x="660" y="160" width="7" height="4" transform="rotate(-30 660 160)"/></g>
+</svg>

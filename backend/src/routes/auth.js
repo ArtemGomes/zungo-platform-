@@ -156,7 +156,7 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
   });
 
   // Історія сесій: кожен запуск гри ведучим.
-  const GAME_NAMES = { "loud-races": "Гучні перегони", "evening-quiz": "Вікторина вечора", "greetings-wall": "Стіна вітань" };
+  const GAME_NAMES = { "loud-races": "Гучні перегони", "evening-quiz": "Вікторина вечора", "greetings-wall": "Стіна вітань", ceremony: "Церемонія нагородження" };
   router.get("/sessions", requireAuth, async (req, res) => {
     const rows = await prisma.auditLog.findMany({ where: { userId: req.user.id, action: "game.room_created" }, orderBy: { createdAt: "desc" }, take: 100 });
     res.json({ sessions: rows.map((r) => {
