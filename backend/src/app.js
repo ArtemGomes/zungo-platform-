@@ -69,6 +69,13 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
     res.set({ "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" }).send(buf);
   });
 
+  // Фото гостей «Ялинки гостей»: лише з пам'яті, до 24 годин.
+  app.get("/api/tree-photo/:room/:id", (req, res) => {
+    const buf = require("./games/photo-tree/game").getPhoto(req.params.room, req.params.id);
+    if (!buf) return res.status(404).end();
+    res.set({ "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" }).send(buf);
+  });
+
   // Публічно: яка тема оформлення сайту зараз увімкнена (її міняє адмін).
   app.get("/api/site-theme", async (req, res) => {
     res.set("Cache-Control", "no-store");

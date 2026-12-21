@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Ялинка гостей</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&family=Playfair+Display:wght@800&family=Rubik:wght@500;700&family=Unbounded:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--accent:#ffcf7a;--on:#2a1210;--ink:#fff4e4;--muted:#e7c9a8;--panel:rgba(22,10,10,.62);--panel-line:rgba(255,207,122,.35);--glow:0 8px 14px rgba(0,0,0,.55);
+  --display:"Playfair Display",Georgia,serif;--body:"Onest",system-ui,Arial,sans-serif}
+body[data-theme=forest]{--accent:#bfe3ff;--on:#0a1633;--ink:#eef6ff;--muted:#b9d3ee;--panel:rgba(10,24,52,.66);--panel-line:rgba(190,227,255,.4);--glow:0 0 16px 3px rgba(190,227,255,.55);--display:"Rubik","Arial Black",sans-serif}
+body[data-theme=hall]{--accent:#ffc866;--on:#06161a;--ink:#fff6e2;--muted:#e0cc9d;--panel:rgba(4,22,24,.7);--panel-line:rgba(255,200,102,.4);--glow:0 0 14px 2px rgba(255,200,102,.6);--display:"Unbounded","Arial Black",sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:#06070d;color:var(--ink);font-family:var(--body);overflow:hidden}
+button{font:700 clamp(13px,1.05vw,17px) var(--body);color:var(--ink);background:#242838;border:1px solid #3d4460;border-radius:12px;padding:.6em 1em;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:disabled{opacity:.4;cursor:default}
+button.go{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:800}
+button.on{border-color:var(--accent);background:#2e3550;color:var(--accent)}
+#stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;background:#111}
+#scene{position:absolute;inset:0;width:1280px;height:720px;object-fit:cover}
+#orns{position:absolute;inset:0}
+.orn{position:absolute;transition:opacity .4s}
+.orn.out{opacity:0}
+.orn .sw{position:absolute;inset:0;transform-origin:50% -14px;animation:sway 5s ease-in-out infinite alternate}
+@keyframes sway{from{transform:rotate(-2.2deg)}to{transform:rotate(2.2deg)}}
+.orn.drop .sw{animation:drop 1s cubic-bezier(.2,1.25,.4,1) both,sway 5s ease-in-out 1s infinite alternate}
+@keyframes drop{0%{transform:translateY(-460px) scale(.35);opacity:0}25%{opacity:1}100%{transform:none}}
+.orn .str{position:absolute;left:50%;top:-14px;width:1.5px;height:14px;margin-left:-.75px;background:var(--accent);opacity:.9}
+.orn .ph{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;background:#2a2a30;border:var(--bw,3px) solid var(--accent);box-shadow:var(--glow)}
+.orn .nm{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:3px;max-width:150%;padding:1px 7px;border-radius:99px;background:rgba(0,0,0,.65);color:#fff;font:700 var(--nf,11px) var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:none}
+#orns.names .nm{display:block}
+#panel{position:absolute;left:36px;top:36px;width:380px;padding:24px;border-radius:26px;background:var(--panel);border:1px solid var(--panel-line);display:flex;flex-direction:column;gap:15px}
+#panel .tag{font:700 14px var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+#panel h1{font-family:var(--display);font-weight:800;font-size:34px;line-height:1.1}
+.qrcard{display:flex;gap:16px;align-items:center;background:#fff;border-radius:18px;padding:14px;color:#14161f}
+.qrbox{width:150px;flex:none;line-height:0}
+.qrbox svg{width:100%;height:auto;display:block}
+.qrcard small{display:block;font:700 13px var(--body);color:#5b6070}
+.qrcard>div:last-child{min-width:0}.qrcard #link{font-size:11px;font-weight:600;word-break:break-all;line-height:1.3;margin-top:4px}
+.code{font-family:var(--display);font-weight:800;font-size:29px;letter-spacing:.03em;margin-top:2px}
+.count{display:flex;align-items:baseline;gap:10px}
+.count b{font-family:var(--display);font-weight:800;font-size:52px;line-height:1;color:var(--accent)}
+.count span{font:700 17px var(--body);color:var(--muted)}
+.prog{height:8px;border-radius:4px;background:rgba(255,255,255,.2)}
+.prog i{display:block;height:8px;border-radius:4px;background:var(--accent);width:0;transition:width .4s}
+#modline{font:700 15px var(--body);display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.1);border-radius:12px;padding:10px 14px}
+#modline i{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none}
+#full{font:800 16px var(--body);color:var(--on);background:var(--accent);border-radius:12px;padding:10px 14px;text-align:center}
+#chip{position:absolute;left:50%;top:18px;transform:translate(-50%,-140%);display:flex;align-items:center;gap:12px;padding:7px 22px 7px 7px;border-radius:99px;background:rgba(10,12,22,.88);border:2px solid var(--accent);font:700 17px var(--body);transition:transform .35s cubic-bezier(.2,1.3,.4,1);white-space:nowrap}
+#chip.on{transform:translate(-50%,0)}
+#chip img{width:46px;height:46px;border-radius:50%;object-fit:cover;background:#333}
+#bar{position:fixed;left:0;right:0;bottom:0;height:8.5vh;min-height:56px;display:flex;gap:.7vw;align-items:center;justify-content:center;background:rgba(8,10,20,.86);border-top:1px solid #2b3040;z-index:10;padding:0 1.5vw;flex-wrap:nowrap}
+#bar .sep{width:1px;height:60%;background:#3a4054;margin:0 .4vw}
+#badge{display:inline-block;min-width:1.5em;padding:0 .4em;margin-left:.4em;border-radius:99px;background:var(--accent);color:var(--on);font-weight:800}
+#badge.pulse{animation:pb .6s 3}
+@keyframes pb{50%{transform:scale(1.35)}}
+#drawer{position:fixed;top:0;right:0;bottom:8.5vh;width:min(560px,94vw);background:#12151f;border-left:1px solid #2b3040;z-index:20;padding:20px;overflow:auto;transform:translateX(105%);transition:transform .25s}
+#drawer.open{transform:none}
+#drawer h3{font:800 18px var(--body);color:var(--accent);margin:18px 0 10px}
+#drawer h3:first-child{margin-top:4px}
+#drawer p{font-size:13px;color:#98a0bd;line-height:1.4;margin:6px 0}
+#drawer label{display:flex;gap:10px;align-items:center;margin:10px 0;font-size:15px}
+#drawer input[type=number]{font:600 16px var(--body);background:#1c2030;color:var(--ink);border:1px solid #3d4460;border-radius:10px;padding:8px 10px;width:100px}
+#drawer input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+.pgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.pc{background:#1c2030;border:1px solid #333a52;border-radius:14px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.pc img{width:120px;height:120px;border-radius:50%;object-fit:cover;background:#333}
+.pc b{font-size:15px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc .row{display:flex;gap:8px;width:100%}
+.pc .row button{flex:1;padding:.55em}
+.pc .ok{background:var(--accent);color:var(--on);border-color:var(--accent)}
+.hgrid{display:flex;flex-wrap:wrap;gap:8px}
+.hg{position:relative;width:54px;height:54px}
+.hg img{width:100%;height:100%;border-radius:50%;object-fit:cover;background:#333;border:2px solid #3d4460}
+.hg button{position:absolute;right:-6px;top:-6px;width:22px;height:22px;padding:0;border-radius:50%;font-size:12px;line-height:20px;background:#5a1f2a;border-color:#ff6b7f}
+.remote{background:#1c2030;border:1px solid #333a52;border-radius:14px;padding:12px;display:flex;gap:14px;align-items:center}
+.remote .q{background:#fff;border-radius:8px;padding:6px;width:96px;flex:none;line-height:0}
+.remote .q svg{width:100%;height:auto}
+.empty{color:#7c849e;font-size:14px;padding:6px 0}
+#toast{position:fixed;left:50%;top:3vh;transform:translateX(-50%);background:#1c2030;border:1px solid var(--accent);padding:.5em 1.2em;border-radius:99px;z-index:30;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+</style>
+</head>
+<body data-theme="room">
+<div id="stage">
+  <img id="scene" src="scene-room.jpg" alt="">
+  <div id="orns"></div>
+  <div id="panel">
+    <div class="tag">FunHost · Ялинка гостей</div>
+    <h1>Скануй, роби селфі й повісь себе на ялинку</h1>
+    <div class="qrcard"><div class="qrbox" id="qr"></div><div><small>Код кімнати</small><div class="code" id="code">······</div><small id="link"></small></div></div>
+    <div class="count"><b id="cnt">0</b><span id="cmax">з 100 прикрас</span></div>
+    <div class="prog"><i id="prog"></i></div>
+    <div id="modline" hidden><i></i><span id="modtxt"></span></div>
+    <div id="full" hidden>Ялинка заповнена. Дякуємо всім!</div>
+  </div>
+  <div id="chip"><img id="chipimg" alt=""><span id="chiptxt"></span></div>
+</div>
+<div id="toast"></div>
+<div id="bar">
+  <button id="th-room" data-th="room" title="Вітальня (1)">🛋 Вітальня</button>
+  <button id="th-forest" data-th="forest" title="Зимова ніч (2)">❄ Зимова ніч</button>
+  <button id="th-hall" data-th="hall" title="Золота зала (3)">✨ Золота зала</button>
+  <span class="sep"></span>
+  <button id="bMod" title="Фото на перевірці (M)">🛡 Перевірка<span id="badge" hidden>0</span></button>
+  <button id="bSave" class="go" title="Зберегти ялинку картинкою (P)">🖼 Зберегти ялинку</button>
+  <span class="sep"></span>
+  <button id="bSound" title="Звук (S)">🔊</button>
+  <button id="bFs" title="На весь екран (F)">⛶</button>
+  <button id="bHome" title="Вийти на головну сторінку">← На головну</button>
+  <button id="bSet" title="Налаштування (H)">⚙</button>
+</div>
+<div id="drawer">
+  <h3>Фото на перевірці</h3>
+  <p>Ці фото бачите лише ви. На ялинці вони з’являться після схвалення. Не відкривайте це вікно, поки гості дивляться на екран.</p>
+  <div id="pend"></div>
+  <button id="bAll" class="go" style="margin-top:10px;width:100%">Схвалити всі</button>
+  <h3>На ялинці</h3>
+  <div id="hung" class="hgrid"></div>
+  <h3>Налаштування</h3>
+  <label><input type="checkbox" id="sMod"> Перевіряти фото перед показом</label>
+  <label><input type="checkbox" id="sNames"> Показувати імена під прикрасами</label>
+  <label for="sMax">Скільки гостей вміщає ялинка (6–100)</label>
+  <input type="number" id="sMax" min="6" max="100" step="1">
+  <p>Чим менше місць, тим більші фото на ялинці. Ліміт не може бути меншим за кількість прикрас, що вже висять.</p>
+  <h3>Пульт модератора</h3>
+  <div class="remote"><div class="q" id="rqr"></div><div><b>Для діджея чи помічника</b><p>Скануйте з другого телефона, щоб схвалювати фото не біля ноутбука. Не показуйте цей код гостям.</p></div></div>
+  <button id="bClear" style="margin-top:18px;width:100%">Очистити ялинку</button>
+  <button id="dClose" class="go" style="margin-top:10px;width:100%">Готово</button>
+</div>
+<script src="../_shared/qrcode.js"></script>
+<script src="../_shared/funhost-game.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const THEMES = { room: 'scene-room.jpg', forest: 'scene-forest.jpg', hall: 'scene-hall.jpg' };
+let settings = { theme: 'room', moderation: true, maxOrn: 100, names: false };
+try { const s = JSON.parse(localStorage.getItem('fh_tree_settings') || 'null'); if (s && typeof s === 'object') settings = Object.assign(settings, s); } catch (e) {}
+let S = null, sound = true, firstState = true, room = '', rk = '', remoteUrl = '';
+const known = new Set(), els = new Map();
+let lay = { n: 0, s: 40, slots: [] }, pendSig = '', hungSig = '', lastPend = 0, chipT = 0;
+const save = () => { try { localStorage.setItem('fh_tree_settings', JSON.stringify(settings)); } catch (e) {} };
+const photoUrl = (id) => '/api/tree-photo/' + room + '/' + id;
+
+const host = FunHost.host({ game: 'photo-tree', title: 'Ялинка гостей', hello: () => ({ settings }), onState, onRoom: (m, url) => { window.__url = url; room = m.id; $('code').textContent = m.id.replace(/(\d{3})(\d{3})/, '$1 $2'); } });
+
+// ---------- масштаб сцени 1280×720 під екран ----------
+function fit() {
+  const bar = $('bar').offsetHeight, w = innerWidth, h = innerHeight - bar, k = Math.min(w / 1280, h / 720);
+  $('stage').style.transform = 'translate(' + (w - 1280 * k) / 2 + 'px,' + (h - 720 * k) / 2 + 'px) scale(' + k + ')';
+}
+addEventListener('resize', fit); fit();
+
+// ---------- звук ----------
+let ac = null;
+function audio() { if (!sound) return null; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} return ac; }
+function tone(f, d, vol, at) { const a = audio(); if (!a) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + (at || 0); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(vol || .12, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + .02); }
+const chime = () => { tone(1568, .5, .1); tone(2093, .7, .08, .1); };
+const ding = () => tone(880, .25, .08);
+
+// ---------- розкладка прикрас на ялинці ----------
+// Ялинка в сцені — трикутник з вершиною (850, 62) і півшириною 300 на висоті 586. Підбираємо найбільший розмір фото, щоб вміститись N штук.
+function layout(N) {
+  const cx = 850, y0 = 62, k = 300 / 586, yTop = 112, yBot = 596, half = (y) => k * (y - y0) * 0.88;
+  let best = null;
+  for (let s = 72; s >= 22; s--) {
+    const dy = s * 1.07, gx = s * 1.1, pts = [];
+    let i = 0;
+    for (let y = yTop + s / 2; y <= yBot - s / 2 + 0.5; y += dy, i++) {
+      const w = 2 * half(y) - s, n = w > 0 ? Math.floor(w / gx) + 1 : 1, step = n > 1 ? w / (n - 1) : 0;
+      for (let j = 0; j < n; j++) pts.push({ x: cx + (j - (n - 1) / 2) * step, y: y + Math.sin((i * 7 + j) * 1.9) * s * 0.06 });
+    }
+    best = { s, pts };
+    if (pts.length >= N) break;
+  }
+  let pts = best.pts;
+  if (pts.length > N) { const keep = []; for (let i = 0; i < N; i++) keep.push(pts[Math.floor(i * pts.length / N)]); pts = keep; }
+  // Порядок заповнення: «випадковий» (але однаковий в усіх), щоб ялинка наповнювалась рівномірно.
+  let seed = 7; const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  const a = pts.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+  return { n: N, s: best.s, slots: a };
+}
+
+// ---------- малювання ----------
+function setTheme(t) {
+  if (!THEMES[t] || document.body.dataset.theme === t && $('scene').getAttribute('src') === THEMES[t]) return;
+  document.body.dataset.theme = t; $('scene').src = THEMES[t];
+  for (const b of document.querySelectorAll('[data-th]')) b.classList.toggle('on', b.dataset.th === t);
+}
+function makeOrn(o) {
+  const e = document.createElement('div'); e.className = 'orn';
+  const sw = document.createElement('div'); sw.className = 'sw'; sw.style.animationDelay = '-' + (Math.random() * 5).toFixed(2) + 's';
+  const str = document.createElement('i'); str.className = 'str';
+  const im = document.createElement('img'); im.className = 'ph'; im.alt = ''; im.src = photoUrl(o.photo);
+  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = o.name;
+  sw.append(str, im, nm); e.append(sw);
+  return e;
+}
+function syncOrns(st) {
+  const N = st.settings.maxOrn;
+  if (lay.n !== N) { lay = layout(N); for (const e of els.values()) e.dataset.slot = ''; }
+  $('orns').classList.toggle('names', Boolean(st.settings.names));
+  const live = new Set(st.orns.map((o) => o.id));
+  for (const [id, e] of els) if (!live.has(id)) { e.classList.add('out'); setTimeout(() => e.remove(), 450); els.delete(id); }
+  let fresh = null;
+  for (const o of st.orns) {
+    const p = lay.slots[o.slot]; if (!p) continue;
+    let e = els.get(o.id);
+    if (!e) {
+      e = makeOrn(o); els.set(o.id, e); $('orns').append(e);
+      if (!firstState && !known.has(o.id)) { e.classList.add('drop'); fresh = o; }
+      known.add(o.id);
+    }
+    if (e.dataset.slot !== String(o.slot) || e.dataset.size !== String(lay.s)) {
+      e.dataset.slot = String(o.slot); e.dataset.size = String(lay.s);
+      const s = lay.s; e.style.cssText = 'left:' + (p.x - s / 2).toFixed(1) + 'px;top:' + (p.y - s / 2).toFixed(1) + 'px;width:' + s + 'px;height:' + s + 'px;--bw:' + Math.max(2, s * 0.06).toFixed(1) + 'px;--nf:' + Math.max(9, s * 0.2).toFixed(1) + 'px;z-index:' + o.slot;
+    }
+  }
+  if (fresh) newChip(fresh);
+}
+function newChip(o) {
+  $('chipimg').src = photoUrl(o.photo); $('chiptxt').textContent = 'Нова прикраса · ' + o.name;
+  $('chip').classList.add('on'); chime(); clearTimeout(chipT); chipT = setTimeout(() => $('chip').classList.remove('on'), 3200);
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+
+function renderPending(st) {
+  const sig = st.pending.map((o) => o.id).join(',');
+  if (sig === pendSig) return; pendSig = sig;
+  const root = $('pend'); root.textContent = '';
+  if (!st.pending.length) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'Нових фото немає.'; root.append(d); }
+  const g = document.createElement('div'); g.className = 'pgrid';
+  for (const o of st.pending) {
+    const c = document.createElement('div'); c.className = 'pc';
+    const im = document.createElement('img'); im.alt = ''; im.src = photoUrl(o.photo);
+    const b = document.createElement('b'); b.textContent = o.name;
+    const row = document.createElement('div'); row.className = 'row';
+    const ok = document.createElement('button'); ok.className = 'ok'; ok.textContent = '✓'; ok.title = 'Повісити'; ok.disabled = st.free === 0; ok.onclick = () => host.send({ t: 'approve', id: o.id });
+    const no = document.createElement('button'); no.textContent = '✕'; no.title = 'Відхилити'; no.onclick = () => host.send({ t: 'reject', id: o.id });
+    row.append(ok, no); c.append(im, b, row); g.append(c);
+  }
+  root.append(g); $('bAll').disabled = !st.pending.length || st.free === 0;
+}
+function renderHung(st) {
+  const sig = st.orns.map((o) => o.id).join(',');
+  if (sig === hungSig) return; hungSig = sig;
+  const root = $('hung'); root.textContent = '';
+  if (!st.orns.length) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'Поки що порожньо.'; root.append(d); }
+  for (const o of st.orns) {
+    const d = document.createElement('div'); d.className = 'hg'; d.title = o.name;
+    const im = document.createElement('img'); im.alt = ''; im.src = photoUrl(o.photo);
+    const x = document.createElement('button'); x.textContent = '✕'; x.title = 'Зняти з ялинки'; x.onclick = () => { if (confirm('Зняти прикрасу «' + o.name + '» з ялинки?')) host.send({ t: 'remove', id: o.id }); };
+    d.append(im, x); root.append(d);
+  }
+}
+function drawRemote() {
+  if (!room || !rk || !window.qrcode) return;
+  const url = location.origin + '/games/photo-tree/remote.html?r=' + room + '&k=' + rk;
+  if (url === remoteUrl) return; remoteUrl = url;
+  const q = window.qrcode(0, 'M'); q.addData(url); q.make(); $('rqr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true });
+}
+function paintQr() { if (!window.qrcode || !window.__url) return; $('link').textContent = window.__url.replace(/^https?:\/\//, ''); }
+
+function onState(m) {
+  S = m; room = m.room; rk = m.rk;
+  if (m.settings.theme !== settings.theme || m.settings.maxOrn !== settings.maxOrn || m.settings.moderation !== settings.moderation || m.settings.names !== settings.names) { Object.assign(settings, m.settings); save(); }
+  setTheme(m.settings.theme);
+  syncOrns(m);
+  const n = m.orns.length;
+  $('cnt').textContent = n; $('cmax').textContent = 'з ' + m.settings.maxOrn + ' прикрас'; $('prog').style.width = Math.min(100, n / m.settings.maxOrn * 100) + '%';
+  $('full').hidden = m.free > 0;
+  const mod = $('modline');
+  if (m.settings.moderation) { mod.hidden = false; $('modtxt').textContent = m.pending.length ? 'Фото на перевірці: ' + m.pending.length : 'Перевірка фото увімкнена'; } else mod.hidden = true;
+  const b = $('badge'); b.hidden = !m.pending.length; b.textContent = m.pending.length;
+  if (m.pending.length > lastPend) { b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); ding(); }
+  lastPend = m.pending.length;
+  renderPending(m); renderHung(m); drawRemote(); paintQr();
+  if (document.activeElement !== $('sMax')) $('sMax').value = m.settings.maxOrn;
+  $('sMod').checked = m.settings.moderation; $('sNames').checked = m.settings.names;
+  firstState = false;
+}
+
+// ---------- керування ----------
+const push = (patch) => { Object.assign(settings, patch); save(); host.send({ t: 'settings', settings: patch }); };
+for (const b of document.querySelectorAll('[data-th]')) b.onclick = () => { host.send({ t: 'theme', theme: b.dataset.th }); settings.theme = b.dataset.th; save(); setTheme(b.dataset.th); };
+$('sMod').onchange = () => push({ moderation: $('sMod').checked });
+$('sNames').onchange = () => push({ names: $('sNames').checked });
+$('sMax').onchange = () => { const v = Math.round(Number($('sMax').value)); if (v >= 6 && v <= 100) push({ maxOrn: v }); else $('sMax').value = settings.maxOrn; };
+$('bAll').onclick = () => host.send({ t: 'approveall' });
+$('bClear').onclick = () => { if (confirm('Прибрати всі прикраси з ялинки? Фото буде видалено.')) host.send({ t: 'clear' }); };
+const drawer = (on) => $('drawer').classList.toggle('open', on);
+$('bMod').onclick = () => drawer(!$('drawer').classList.contains('open'));
+$('bSet').onclick = () => drawer(!$('drawer').classList.contains('open'));
+$('dClose').onclick = () => drawer(false);
+$('bHome').onclick = () => { if (confirm('Вийти на головну? Кімната лишиться відкритою, і ви зможете повернутись на цю сторінку.')) location.href = '/'; };
+$('bFs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(fit, 300); };
+$('bSound').onclick = () => { sound = !sound; $('bSound').textContent = sound ? '🔊' : '🔇'; audio(); };
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1600); }
+
+// ---------- зберегти ялинку картинкою ----------
+const loadImg = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+async function savePic() {
+  if (!S) return;
+  $('bSave').disabled = true; toast('Готую картинку…');
+  try {
+    const K = 1.5, c = document.createElement('canvas'); c.width = 1920; c.height = 1080; const x = c.getContext('2d');
+    const bg = await loadImg(THEMES[S.settings.theme]); if (bg) x.drawImage(bg, 0, 0, 1920, 1080); else { x.fillStyle = '#111'; x.fillRect(0, 0, 1920, 1080); }
+    const acc = getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#ffcf7a';
+    const imgs = await Promise.all(S.orns.map((o) => loadImg(photoUrl(o.photo))));
+    S.orns.forEach((o, i) => {
+      const p = lay.slots[o.slot]; if (!p) return; const s = lay.s * K, cx = p.x * K, cy = p.y * K, bw = Math.max(2, lay.s * 0.06) * K;
+      x.strokeStyle = acc; x.lineWidth = 1.5 * K; x.beginPath(); x.moveTo(cx, cy - s / 2 - 14 * K); x.lineTo(cx, cy - s / 2); x.stroke();
+      x.save(); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 14; x.shadowOffsetY = 6; x.fillStyle = acc; x.beginPath(); x.arc(cx, cy, s / 2, 0, 6.2832); x.fill(); x.restore();
+      x.save(); x.beginPath(); x.arc(cx, cy, s / 2 - bw, 0, 6.2832); x.clip();
+      if (imgs[i]) x.drawImage(imgs[i], cx - s / 2, cy - s / 2, s, s); x.restore();
+      if (S.settings.names) { x.font = '700 ' + Math.max(13, lay.s * 0.2 * K) + 'px Onest, Arial, sans-serif'; x.textAlign = 'center'; const w = x.measureText(o.name).width + 14; x.fillStyle = 'rgba(0,0,0,.65)'; x.fillRect(cx - w / 2, cy + s / 2 + 4, w, Math.max(18, lay.s * 0.2 * K) + 6); x.fillStyle = '#fff'; x.fillText(o.name, cx, cy + s / 2 + 4 + Math.max(15, lay.s * 0.2 * K)); }
+    });
+    x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, 1080 - 64, 1920, 64);
+    x.fillStyle = '#fff'; x.font = '800 30px Onest, Arial, sans-serif'; x.textAlign = 'left';
+    x.fillText('Ялинка гостей · ' + S.orns.length + ' ' + (S.orns.length === 1 ? 'гість' : 'гостей') + ' · ' + new Date().toLocaleDateString('uk-UA'), 32, 1080 - 22);
+    x.textAlign = 'right'; x.fillStyle = acc; x.fillText('FunHost', 1920 - 32, 1080 - 22);
+    c.toBlob((b) => {
+      if (!b) { toast('Не вдалося зберегти'); $('bSave').disabled = false; return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'yalynka-gostey-' + new Date().toISOString().slice(0, 10) + '.png';
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Ялинку збережено ✓'); $('bSave').disabled = false;
+    }, 'image/png');
+  } catch (e) { toast('Не вдалося зберегти'); $('bSave').disabled = false; }
+}
+$('bSave').onclick = savePic;
+
+addEventListener('keydown', (e) => {
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { if (e.key === 'Escape') e.target.blur(); return; }
+  const k = e.key.toLowerCase();
+  if (e.key === 'Escape') drawer(false);
+  else if (k === 'm' || k === 'ь' || k === 'h' || k === 'р') $('bMod').click();
+  else if (k === 'f' || k === 'а') $('bFs').click();
+  else if (k === 's' || k === 'і') $('bSound').click();
+  else if (k === 'p' || k === 'з') $('bSave').click();
+  else if (e.key === '1') $('th-room').click();
+  else if (e.key === '2') $('th-forest').click();
+  else if (e.key === '3') $('th-hall').click();
+});
+addEventListener('pointerdown', () => audio(), { once: true });
+setTheme(settings.theme);
+for (const b of document.querySelectorAll('[data-th]')) b.classList.toggle('on', b.dataset.th === settings.theme);
+</script>
+</body>
+</html>
