@@ -17,7 +17,7 @@
   function mount(root, send) {
     var editing = null;            // { id, text }
     var last = '';
-    var state = { pending: [], shown: [], recent: [], settings: { moderation: true } };
+    var state = { pending: [], shown: [], queued: [], recent: [], settings: { moderation: true } };
     root.classList.add('mp');
 
     function card(m, kind) {
@@ -45,6 +45,8 @@
           btn('', '✎', function () { editing = { id: m.id, text: m.text }; draw(true); }),
           btn('no', '✕', function () { send({ t: 'reject', id: m.id }); })
         );
+      } else if (kind === 'queued') {
+        r.append(h('span', 'mp-tag', 'чекає в черзі на екран'), btn('no', 'Прибрати', function () { send({ t: 'remove', id: m.id }); }));
       } else if (kind === 'shown') {
         r.append(btn('no', 'Прибрати з екрана', function () { send({ t: 'remove', id: m.id }); }));
       } else {
@@ -65,7 +67,7 @@
     }
 
     function draw(force) {
-      var sig = JSON.stringify([state.pending, state.shown.map(function (x) { return x.id; }), state.recent.map(function (x) { return x.id + x.status; }), state.settings.moderation]);
+      var sig = JSON.stringify([state.pending, state.shown.map(function (x) { return x.id; }), state.queued.map(function (x) { return x.id; }), state.recent.map(function (x) { return x.id + x.status; }), state.settings.moderation]);
       if (!force && sig === last && !editing) return;
       if (!force && editing && sig === last) return;
       last = sig;
@@ -84,6 +86,11 @@
       state.pending.forEach(function (m) { p.append(card(m, 'pending')); });
       root.append(p);
 
+      if (state.queued.length) {
+        var qs = section('У черзі на екран', state.queued.length);
+        state.queued.forEach(function (m) { qs.append(card(m, 'queued')); });
+        root.append(qs);
+      }
       var s = section('Зараз на екрані', state.shown.length);
       if (!state.shown.length) s.append(h('p', 'mp-empty', 'Екран порожній.'));
       state.shown.forEach(function (m) { s.append(card(m, 'shown')); });
@@ -100,7 +107,7 @@
 
     return {
       update: function (s) {
-        state = { pending: s.pending || [], shown: s.shown || [], recent: s.recent || [], settings: s.settings || { moderation: true } };
+        state = { pending: s.pending || [], shown: s.shown || [], queued: s.queued || [], recent: s.recent || [], settings: s.settings || { moderation: true } };
         draw(false);
       },
     };
