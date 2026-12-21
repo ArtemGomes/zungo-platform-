@@ -107,3 +107,19 @@ test("only a remote with the right key can moderate", async () => {
     [g, fake, remote, host].forEach((c) => c.close());
   } finally { s.close(); }
 });
+
+test("approved greetings queue up and appear on screen one by one", async () => {
+  const s = await setup();
+  try {
+    const { host, id } = await room(s);
+    const gs = [];
+    for (const n of ["А", "Б", "В"]) { const g = await guest(s, id, n); g.send({ t: "greet", text: "Привіт від " + n }); gs.push(g); }
+    const p = await host.wait((m) => m.t === "state" && m.pending.length === 3);
+    for (const x of p.pending) host.send({ t: "approve", id: x.id });
+    const first = await host.wait((m) => m.t === "state" && m.shown.length === 1 && m.queued.length === 2);
+    assert.equal(first.pending.length, 0);
+    const all = await host.wait((m) => m.t === "state" && m.shown.length === 3, 9000);
+    assert.equal(all.queued.length, 0);
+    gs.forEach((g) => g.close()); host.close();
+  } finally { s.close(); }
+});

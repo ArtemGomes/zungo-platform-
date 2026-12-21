@@ -75,7 +75,7 @@ function send(text) {
   $('sent').hidden = false;
   $('sent').textContent = mod ? 'Привітання надіслано на перевірку. Воно з’явиться на екрані після схвалення.' : 'Привітання надіслано! Дивись на екран.';
 }
-const LABEL = { pending: ['⏳ Чекає на перевірку', 'pending'], shown: ['✓ Зараз на екрані', 'shown'], done: ['✓ Було на екрані', 'done'], removed: ['Прибрано з екрана', 'removed'], rejected: ['Не пройшло перевірку', 'rejected'] };
+const LABEL = { queued: ['✓ Схвалено, скоро на екрані', 'shown'], pending: ['⏳ Чекає на перевірку', 'pending'], shown: ['✓ Зараз на екрані', 'shown'], done: ['✓ Було на екрані', 'done'], removed: ['Прибрано з екрана', 'removed'], rejected: ['Не пройшло перевірку', 'rejected'] };
 function onMe(m) {
   wait = m.wait || 0;
   $('go').disabled = !roomId || wait > 0;

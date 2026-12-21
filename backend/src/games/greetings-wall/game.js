@@ -8,6 +8,7 @@ const NAME_MAX = 20;        // символів в імені під приві�
 const COOLDOWN_MS = 7000;   // пауза між привітаннями одного гостя
 const PENDING_MAX = 60;     // скільки привітань може чекати на перевірку
 const HISTORY_MAX = 300;    // скільки привітань пам'ятаємо в кімнаті
+const GAP_MS = 2500;        // пауза між появою схвалених привітань на екрані (черга)
 const SCREEN_MAX = 30;      // скільки привітань тримаємо «на екрані» (старі йдуть угору за межі екрана)
 const THEMES = ["classic", "newyear", "custom"];
 const TTL_CHOICES = [0, 10, 20, 40, 90]; // 0 = без таймера: привітання йдуть угору, поки не зникнуть за краєм
@@ -39,9 +40,15 @@ function show(r, msg, now) {
   const live = onScreen(r);
   while (live.length > SCREEN_MAX) { const old = live.shift(); old.status = "done"; }
 }
+// Схвалені привітання стають у чергу й з'являються на екрані по одному.
+function enqueue(r, msg) { msg.status = "queued"; flush(r, Date.now()); }
+function flush(r, now) {
+  const next = r.msgs.find((x) => x.status === "queued");
+  if (next && now - (r.lastShow || 0) >= GAP_MS) { show(r, next, now); r.lastShow = now; }
+}
 function trim(r) {
   while (r.msgs.length > HISTORY_MAX) {
-    const i = r.msgs.findIndex((x) => x.status !== "pending" && x.status !== "shown");
+    const i = r.msgs.findIndex((x) => x.status !== "pending" && x.status !== "shown" && x.status !== "queued");
     if (i < 0) break;
     r.msgs.splice(i, 1);
   }
@@ -53,13 +60,13 @@ function moderate(r, m, now) {
   const msg = typeof m.id === "string" ? find(r, m.id) : null;
   if (m.t === "approve" && msg && msg.status === "pending") {
     if (typeof m.text === "string") { const t = clean(m.text, TEXT_MAX); if (t) msg.text = t; }
-    show(r, msg, now);
+    enqueue(r, msg);
   } else if (m.t === "reject" && msg && msg.status === "pending") {
     msg.status = "rejected";
-  } else if (m.t === "remove" && msg && msg.status === "shown") {
+  } else if (m.t === "remove" && msg && (msg.status === "shown" || msg.status === "queued")) {
     msg.status = "removed";
   } else if (m.t === "again" && msg && (msg.status === "done" || msg.status === "removed")) {
-    show(r, msg, now);
+    enqueue(r, msg);
   } else if (m.t === "clearscreen") {
     for (const x of onScreen(r)) x.status = "removed";
   } else if (m.t === "settings") {
@@ -101,7 +108,7 @@ module.exports = {
     p.nextAt = now + COOLDOWN_MS;
     const msg = { id: crypto.randomBytes(4).toString("hex"), pid: p.id, name, text, hue: p.hue, status: "pending", at: now, exp: 0, shownAt: 0 };
     r.msgs.push(msg);
-    if (!r.settings.moderation) show(r, msg, now);
+    if (!r.settings.moderation) enqueue(r, msg);
     trim(r);
   },
 
@@ -111,6 +118,7 @@ module.exports = {
   },
 
   tick(r, now, dt, api, tick) {
+    if (tick % 3 === 0) flush(r, now);
     if (tick % 15 !== 0) return false;
     for (const x of r.msgs) if (x.status === "shown" && now >= x.exp) x.status = "done";
     return false;
@@ -122,14 +130,15 @@ module.exports = {
       settings: r.settings, rk: r.rk, guests,
       pending: r.msgs.filter((x) => x.status === "pending").map((x) => view(x, now)),
       shown: onScreen(r).map((x) => view(x, now)),
-      recent: r.msgs.filter((x) => x.status !== "pending" && x.status !== "shown").slice(-12).reverse().map((x) => view(x, now)),
+      queued: r.msgs.filter((x) => x.status === "queued").map((x) => view(x, now)),
+      recent: r.msgs.filter((x) => x.status !== "pending" && x.status !== "shown" && x.status !== "queued").slice(-12).reverse().map((x) => view(x, now)),
     };
   },
 
   playerState(r, p, now) {
     if (p.mod) {
       const s = this.hostState(r, now);
-      return { mod: true, settings: s.settings, guests: s.guests, pending: s.pending, shown: s.shown, recent: s.recent };
+      return { mod: true, settings: s.settings, guests: s.guests, pending: s.pending, shown: s.shown, queued: s.queued, recent: s.recent };
     }
     return {
       moderation: r.settings.moderation,
