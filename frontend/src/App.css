@@ -58,7 +58,9 @@ h3 { font-size: 21px; letter-spacing: -.035em; margin: 5px 0 7px; }
 .how-section p { margin-top: 10px; }
 footer { border-top: 1px solid #29283b; padding: 22px 0; color: #a9a5bd; font-size: 14px; }
 .modal-backdrop { position: fixed; inset: 0; background: #080811bb; display: grid; place-items: center; padding: 20px; z-index: 2; }
-.modal { width: min(420px, 100%); position: relative; }
+.modal { width: min(420px, 100%); position: relative; display: flex; flex-direction: column; max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); }
+.modal .game-art { flex: none; }
+.modal-body { overflow-y: auto; overscroll-behavior: contain; }
 .close { position: absolute; top: 10px; right: 10px; z-index: 1; border: 0; border-radius: 50%; width: 34px; height: 34px; background: #171425; color: white; font-size: 24px; }
 .modal-body p { margin-top: 10px; }
 @media (max-width: 850px) {
