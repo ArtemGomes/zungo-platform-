@@ -83,6 +83,7 @@ model User {
   auditLogs          AuditLog[]
   emailTokens        EmailToken[]
   quizzes            Quiz[]
+  ceremonies         Ceremony[]
 }
 
 model Device {
@@ -284,4 +285,20 @@ model QuizImage {
   quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
 
   @@index([quizId])
+}
+
+// «Церемонія нагородження»: номінації, номінанти (фото стиснуті й лежать у JSON як data-URI) і переможці.
+model Ceremony {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  theme       String   @default("premium")
+  style       Json     @default("{}")
+  nominations Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
 }

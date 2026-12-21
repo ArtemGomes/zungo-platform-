@@ -7,6 +7,7 @@ const cookieParser = require("cookie-parser");
 const { createAuthRouter } = require("./routes/auth");
 const { createAdminRouter } = require("./routes/admin");
 const { createQuizzesRouter } = require("./routes/quizzes");
+const { createCeremoniesRouter } = require("./routes/ceremonies");
 const catalogRouter = require("./modules/catalog/catalog");
 
 // Сторінки ігор мають власні вбудовані скрипти та шрифти, тому для /games/ CSP м'якша.
@@ -34,6 +35,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use(cookieParser());
   // Вікторини мають більші тіла запитів (до 20 запитань), тому підключені до загального парсера JSON.
   app.use("/api/quizzes", express.json({ limit: "64kb" }), createQuizzesRouter({ prisma, jwtSecret }));
+  app.use("/api/ceremonies", express.json({ limit: "8mb" }), createCeremoniesRouter({ prisma, jwtSecret }));
   app.use(express.json({ limit: "10kb" }));
 
   app.get("/api/health", (req, res) => {
