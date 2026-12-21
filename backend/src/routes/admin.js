@@ -19,7 +19,7 @@ function view(user, subs) {
   };
 }
 
-function createAdminRouter({ prisma, jwtSecret, admins }) {
+function createAdminRouter({ prisma, jwtSecret, admins, monitor }) {
   const router = express.Router();
   const requireAuth = createRequireAuth({ prisma, jwtSecret });
   router.use(requireAuth, (req, res, next) => {
@@ -33,6 +33,13 @@ function createAdminRouter({ prisma, jwtSecret, admins }) {
     if (!SITE_THEMES.includes(theme)) return res.status(400).json({ error: "Невідома тема" });
     await setSiteTheme(prisma, theme, req.user.id, req.user.email);
     res.json({ theme });
+  });
+
+  // Моніторинг сервера (тільки для адміна). Вкладка опитує цей маршрут кожні кілька секунд.
+  router.get("/monitor", async (req, res) => {
+    if (!monitor) return res.status(404).json({ error: "Моніторинг недоступний" });
+    res.set("Cache-Control", "no-store");
+    res.json(await monitor.snapshot());
   });
 
   router.get("/stats", async (req, res) => {

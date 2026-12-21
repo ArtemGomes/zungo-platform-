@@ -6,6 +6,7 @@ const helmet = require("helmet");
 const cookieParser = require("cookie-parser");
 const { createAuthRouter } = require("./routes/auth");
 const { createAdminRouter } = require("./routes/admin");
+const { createMonitor } = require("./lib/monitor");
 const { createQuizzesRouter } = require("./routes/quizzes");
 const { createCeremoniesRouter } = require("./routes/ceremonies");
 const catalogRouter = require("./modules/catalog/catalog");
@@ -30,6 +31,10 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   const app = express();
 
   if (isProduction) app.set("trust proxy", 1);
+  // Моніторинг: лічильники запитів; ігрову статистику підставляє server.js (app.locals.gameStats).
+  const monitor = createMonitor({ prisma, getGameStats: () => (app.locals.gameStats ? app.locals.gameStats() : { total: { rooms: 0, hosts: 0, players: 0, sockets: 0 }, byGame: {} }) });
+  app.locals.monitor = monitor;
+  app.use(monitor.middleware);
   app.use((req, res, next) => (req.path.startsWith("/games/") ? gameHelmet : siteHelmet)(req, res, next));
   app.use(cors({ origin: frontendUrl, credentials: true }));
   app.use(cookieParser());
@@ -72,7 +77,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
 
   app.use("/api/games", catalogRouter);
   app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction, admins }));
-  app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins }));
+  app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins, monitor }));
 
   app.use("/api", (req, res) => res.status(404).json({ error: "Не знайдено" }));
 

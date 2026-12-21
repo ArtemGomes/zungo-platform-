@@ -53,3 +53,5 @@ const gameHub = attachGames(server, {
   },
 });
 app.locals.findRoom = gameHub.findRoom;
+app.locals.gameStats = gameHub.stats;
+app.locals.monitor.start();

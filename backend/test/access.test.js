@@ -157,3 +157,20 @@ test("admin stats: totals, funnel and daily series; admins only", async () => {
     assert.equal(s.json.daily.at(-1).launches, 2);
   } finally { close(); }
 });
+
+test("admin monitor: admins only, no personal data, counts requests and games", async () => {
+  const { prisma, boss, user, call, close } = await start();
+  try {
+    prisma.$queryRaw = async () => [{ "?column?": 1 }];
+    assert.equal((await call("/admin/monitor", user)).status, 403);
+    const m = await call("/admin/monitor", boss);
+    assert.equal(m.status, 200);
+    for (const k of ["uptimeSec", "limits", "current", "games", "alerts", "history"]) assert.ok(k in m.json, k);
+    assert.ok(m.json.limits.memBytes > 0 && m.json.limits.cores > 0);
+    assert.ok(m.json.current.mem > 0);
+    assert.equal(typeof m.json.current.db, "number");
+    assert.equal(m.json.dbOk, true);
+    assert.ok(Array.isArray(m.json.history) && m.json.history.length >= 1);
+    assert.ok(!JSON.stringify(m.json).includes("@"));
+  } finally { close(); }
+});
