@@ -42,7 +42,8 @@ button.go{background:var(--yellow);color:#17140a;border-color:var(--yellow);font
 .bub.r{align-self:flex-end;flex-direction:row-reverse;text-align:right}
 .bub.l{align-self:flex-start}
 .bub.out{opacity:0;transform:translateY(-3vh) scale(.96)}
-.av{flex:none;width:calc(var(--fs)*1.9);height:calc(var(--fs)*1.9);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:calc(var(--fs)*.95);color:#fff;text-shadow:0 1px 2px #0006}
+.av{flex:none;width:calc(var(--fs)*1.9);height:calc(var(--fs)*1.9);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:calc(var(--fs)*1.1);line-height:1;overflow:hidden;border:2px solid color-mix(in srgb,var(--accent) 60%,transparent)}
+.av img{width:100%;height:100%;object-fit:cover;display:block}
 .bt{min-width:0}
 .bt .tx{font-size:var(--fs);font-weight:600;line-height:1.22;overflow-wrap:anywhere}
 .bt .nm{font-size:calc(var(--fs)*.55);font-weight:800;color:var(--accent);margin-top:.3vh;overflow-wrap:anywhere}
@@ -263,8 +264,11 @@ function renderFeed(shown) {
   }
   for (const m of shown) if (!nodes.has(m.id)) {
     const el = document.createElement('div'); el.className = 'bub ' + (order++ % 2 ? 'r' : 'l');
-    const av = document.createElement('div'); av.className = 'av'; av.style.background = 'hsl(' + m.hue + ' 62% 48%)';
-    av.textContent = (m.name.trim()[0] || '?').toUpperCase();
+    const av = document.createElement('div'); av.className = 'av'; av.style.background = 'hsl(' + m.hue + ' 55% 32%)';
+    const showEmoji = () => { av.textContent = m.emoji || '🙂'; };
+    if (m.photo) {
+      const im = document.createElement('img'); im.alt = ''; im.src = '/api/wall-photo/' + window.__room + '/' + m.photo; im.onerror = showEmoji; av.append(im);
+    } else showEmoji();
     const bt = document.createElement('div'); bt.className = 'bt';
     const tx = document.createElement('div'); tx.className = 'tx'; tx.textContent = m.text;
     const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = '— ' + m.name;

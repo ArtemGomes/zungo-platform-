@@ -44,7 +44,7 @@ function readCookie(header, name) {
  */
 function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, services, codeTaken }) {
   const wsPath = `/ws/${game.id}`;
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: game.maxPayload || 2048 });
   const rooms = new Map();
   const allowedOrigin = String(frontendUrl || "").replace(/\/$/, "");
   const emit = (event) => {

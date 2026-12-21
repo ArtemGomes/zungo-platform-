@@ -17,12 +17,21 @@
   function mount(root, send) {
     var editing = null;            // { id, text }
     var last = '';
-    var state = { pending: [], shown: [], queued: [], recent: [], settings: { moderation: true } };
+    var state = { room: '', pending: [], shown: [], queued: [], recent: [], settings: { moderation: true } };
     root.classList.add('mp');
 
+    function avatar(m) {
+      var a = h('span', 'mp-av');
+      if (m.photo && state.room) {
+        var im = document.createElement('img'); im.alt = ''; im.src = '/api/wall-photo/' + state.room + '/' + m.photo;
+        im.onerror = function () { a.textContent = m.emoji || '🙂'; im.remove(); };
+        a.append(im);
+      } else a.textContent = m.emoji || '🙂';
+      return a;
+    }
     function card(m, kind) {
       var c = h('div', 'mp-card ' + kind);
-      var who = h('div', 'mp-who', m.name);
+      var who = h('div', 'mp-who'); who.append(avatar(m), h('span', null, m.name));
       var isEdit = editing && editing.id === m.id && kind === 'pending';
       if (isEdit) {
         var ta = h('textarea', 'mp-edit');
@@ -107,7 +116,7 @@
 
     return {
       update: function (s) {
-        state = { pending: s.pending || [], shown: s.shown || [], queued: s.queued || [], recent: s.recent || [], settings: s.settings || { moderation: true } };
+        state = { room: s.room || '', pending: s.pending || [], shown: s.shown || [], queued: s.queued || [], recent: s.recent || [], settings: s.settings || { moderation: true } };
         draw(false);
       },
     };
