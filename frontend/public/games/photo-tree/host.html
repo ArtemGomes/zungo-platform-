@@ -443,8 +443,12 @@ addEventListener('pointerdown', () => audio(), { once: true });
 
 // Перед появою QR-коду та лобі — спершу налаштування. Якщо кімната вже існує
 // (повернулись на цю сторінку), одразу підключаємось без повторного налаштування.
+// «Резюме» (пропустити налаштування) — лише якщо це справжнє перезавантаження сторінки
+// під час живої трансляції. Будь-який інший перехід на цю сторінку (з головної, нова вкладка)
+// завжди показує налаштування наново, навіть якщо в цьому браузері раніше вже була кімната.
 let savedRoom = null; try { savedRoom = localStorage.getItem('funhost_host_photo-tree'); } catch (e) {}
-if (savedRoom) start(); else drawer(true);
+let isReload = false; try { isReload = performance.getEntriesByType('navigation')[0].type === 'reload'; } catch (e) {}
+if (savedRoom && isReload) start(); else drawer(true);
 setTheme(settings.theme);
 for (const b of document.querySelectorAll('[data-th]')) b.classList.toggle('on', b.dataset.th === settings.theme);
 </script>
