@@ -46,6 +46,10 @@ test("settings are cleaned", () => {
   const s = game.cleanSettings({ secs: 7, triggers: [{ emoji: "🍷", word: "<b>вино</b>", task: "x" }, { word: "", task: "" }, null] });
   assert.equal(s.secs, 30); assert.equal(s.triggers.length, 1); assert.ok(!s.triggers[0].word.includes("<"));
   assert.ok(game.cleanSettings().triggers.length >= 5);
+  assert.equal(game.cleanSettings({ secs: 3 }).secs, 3);
+  assert.equal(game.cleanSettings({ maxPlayers: 1 }).maxPlayers, 100); assert.equal(game.cleanSettings({ maxPlayers: 12.4 }).maxPlayers, 12);
+  assert.equal(game.cleanSettings({ maxPlayers: 999 }).maxPlayers, 100);
+  assert.equal(game.cleanSettings({}).elim, "last"); assert.equal(game.cleanSettings({ elim: "manual" }).elim, "manual");
 });
 
 test("full flow: round, photos in order, judging, elimination, winner, gallery prize", async () => {
@@ -95,7 +99,7 @@ test("round with everyone marked out eliminates nobody; finish gives finalists; 
   const s = await setup();
   try {
     const host = client(s.port, true); await host.opened;
-    host.send({ t: "host", settings: {} });
+    host.send({ t: "host", settings: { elim: "manual" } });
     const { id } = await host.wait((m) => m.t === "room");
     const a = await guest(s, id, "А"), b = await guest(s, id, "Б");
     const st = (pred) => host.wait((m) => m.t === "state" && pred(m));
@@ -133,5 +137,29 @@ test("late joiner becomes spectator", async () => {
     const late = await guest(s, id, "Пізній");
     const me = await late.wait((m) => m.t === "me");
     assert.equal(me.alive, false);
+  } finally { s.close(); }
+});
+
+test("player limit is configurable and can be changed; last submitter is marked out automatically", async () => {
+  const s = await setup();
+  try {
+    const host = client(s.port, true); await host.opened;
+    host.send({ t: "host", settings: { maxPlayers: 2, secs: 3 } });
+    const { id } = await host.wait((m) => m.t === "room");
+    const st = (pred) => host.wait((m) => m.t === "state" && pred(m));
+    const a = await guest(s, id, "А"), b = await guest(s, id, "Б");
+    const c = client(s.port); await c.opened; c.send({ t: "join", room: id, name: "В" });
+    const err = await c.wait((m) => m.t === "err"); assert.match(err.msg, /забагато/);
+    host.send({ t: "settings", settings: { maxPlayers: 3 } });
+    await st((m) => m.settings.maxPlayers === 3 && m.settings.secs === 3);
+    const c2 = await guest(s, id, "В");
+    host.send({ t: "newround" }); host.send({ t: "go" });
+    await st((m) => m.phase === "shoot" && m.secs === 3);
+    a.send({ t: "shot", photo: jpeg() }); await new Promise((r) => setTimeout(r, 30));
+    b.send({ t: "shot", photo: jpeg() }); await new Promise((r) => setTimeout(r, 30));
+    c2.send({ t: "shot", photo: jpeg() });
+    const j = await st((m) => m.phase === "judge");               // всі встигли → час закінчився раніше
+    assert.deepEqual(j.judge.filter((x) => x.out).map((x) => x.name), ["В"]);   // останній
+    host.send({ t: "newround" });
   } finally { s.close(); }
 });

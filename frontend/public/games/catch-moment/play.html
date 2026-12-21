@@ -26,6 +26,7 @@ button.sec{background:#232a52;color:var(--ink);font-size:15px;padding:11px;borde
 .pill{display:inline-block;background:#161b45;border:1px solid var(--line);padding:.4em 1em;border-radius:99px;font-weight:700}
 #cam{position:fixed;inset:0;background:#000;display:flex;flex-direction:column;z-index:5}
 #cam[hidden]{display:none}
+#cam.warm{visibility:hidden;pointer-events:none}
 #cam video{flex:1;min-height:0;width:100%;object-fit:cover;transform:scaleX(-1);background:#111}
 #cam .top{position:absolute;top:max(14px,env(safe-area-inset-top));left:0;right:0;display:flex;justify-content:center;gap:12px;align-items:center;pointer-events:none}
 #cam .t{font-family:var(--display);font-size:40px;color:var(--flash);text-shadow:0 2px 12px #000}
@@ -56,7 +57,7 @@ function stopCam() { if (stream) { stream.getTracks().forEach((t) => t.stop()); 
 // ---- вхід ----
 function loginView(err) {
   box('<div class="ico">📸</div><h1>ЛОВИ МИТЬ</h1><p class="lead">Слухай пісню. Щойно прозвучить слово-підказка — знімай селфі на цю тему!</p>' +
-    '<input id="name" maxlength="14" placeholder="Твоє ім’я" autocomplete="off"><button id="go">Приєднатись</button><p class="err" id="err"></p><p class="lead" style="font-size:13px">Фото бачить лише великий екран і видаляється за добу. Камера вмикається тільки на час зйомки.</p>');
+    '<input id="name" maxlength="14" placeholder="Твоє ім’я" autocomplete="off"><button id="go">Приєднатись</button><p class="err" id="err"></p><p class="lead" style="font-size:13px">Фото бачить лише великий екран і видаляється за добу. Камера вмикається лише під час гри.</p>');
   if (err) $('err').textContent = err;
   try { $('name').value = localStorage.getItem('gp_name') || ''; } catch (e) {}
   if (!roomId) { $('err').textContent = 'Немає коду кімнати. Скануй QR-код з екрана.'; $('go').disabled = true; }
@@ -112,8 +113,10 @@ function render() {
   if (m.round !== lastRound) { lastRound = m.round; sentLocal = null; }
   if (sentLocal && !m.sent && m.note) sentLocal = null;
   const shooting = m.phase === 'shoot' && m.alive && !m.sent && !sentLocal;
-  $('cam').hidden = !shooting; $('tm').textContent = shooting ? m.left : '';
-  if (shooting) { openCam(); $('shutter').disabled = false; } else stopCam();
+  // Коротка зйомка (до 10 с): камеру вмикаємо заздалегідь, поки йде пісня, щоб не втратити секунди на запуск.
+  const warm = m.phase === 'listen' && m.alive && m.secs <= 10;
+  $('cam').hidden = !(shooting || warm); $('cam').classList.toggle('warm', warm); $('tm').textContent = shooting ? m.left : '';
+  if (shooting || warm) { openCam(); $('shutter').disabled = false; } else stopCam();
   if (k === sig) return; sig = k; if (shooting) return;
   if (!m.alive && m.phase !== 'lobby') {
     if (m.phase === 'final') return box('<div class="ico">' + (m.fav ? '💖' : '👏') + '</div><h1>' + (m.fav ? 'ПРИЗ СИМПАТІЙ' : 'ГРУ ЗАВЕРШЕНО') + '</h1><p class="lead">' + (m.fav ? 'Твоє фото обрали найкращим!' : 'Дякуємо, що грав(ла)! Дивись на великий екран.') + '</p>');

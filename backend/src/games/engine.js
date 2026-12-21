@@ -130,7 +130,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
       if (!r) return send(ws, { t: "err", msg: "Кімнату не знайдено. Скануй QR-код ще раз." });
       let p = m.pid && r.players.get(m.pid);
       if (!p) {
-        if (r.players.size >= game.maxPlayers) return send(ws, { t: "err", msg: "У кімнаті вже забагато гравців." });
+        if (r.players.size >= (r.cap || game.maxPlayers)) return send(ws, { t: "err", msg: "У кімнаті вже забагато гравців." });
         const id = crypto.randomBytes(4).toString("hex");
         p = { id, name: "", hue: Math.floor(Math.random() * 360), ws: null, last: 0, bot: false, ...game.createPlayer(r, m) };
         r.players.set(id, p);
