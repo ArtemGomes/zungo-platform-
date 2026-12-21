@@ -82,7 +82,7 @@ function ChangeEmailForm({ onDone }) {
   )
 }
 
-function TelegramLinkForm({ onDone }) {
+function TelegramLinkForm({ onDone, onLinkChange }) {
   const [status, setStatus] = useState(null)
   const [codeInfo, setCodeInfo] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -90,8 +90,9 @@ function TelegramLinkForm({ onDone }) {
 
   useEffect(() => {
     let alive = true
-    api('/api/telegram/status').then((r) => { if (alive && r.ok) setStatus(r.data) })
+    api('/api/telegram/status').then((r) => { if (alive && r.ok) { setStatus(r.data); onLinkChange?.(r.data.linked) } })
     return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   async function getCode() {
@@ -106,7 +107,7 @@ function TelegramLinkForm({ onDone }) {
     setBusy(true); setMsg(null)
     const r = await api('/api/telegram/unlink', { method: 'POST' })
     setBusy(false)
-    if (r.ok) { setStatus({ ...status, linked: false }); setMsg({ type: 'success', text: r.data.message }) }
+    if (r.ok) { setStatus({ ...status, linked: false }); onLinkChange?.(false); setMsg({ type: 'success', text: r.data.message }) }
     else setMsg({ type: 'error', text: r.data.error || 'Не вдалося відвʼязати' })
   }
 
@@ -153,6 +154,7 @@ function Cabinet({ name, email, access, onNameChange }) {
   const [editing, setEditing] = useState(false)
   const [section, setSection] = useState('subscriptions')
   const [form, setForm] = useState(null)
+  const [tgLinked, setTgLinked] = useState(null)
   const sections = [
     ['subscriptions', 'Підписки'],
     ['purchases', 'Покупки'],
@@ -161,6 +163,12 @@ function Cabinet({ name, email, access, onNameChange }) {
   ]
   const purchases = useList('/api/auth/purchases', 'purchases', section === 'purchases')
   const sessions = useList('/api/auth/sessions', 'sessions', section === 'history')
+
+  useEffect(() => {
+    let alive = true
+    api('/api/telegram/status').then((r) => { if (alive && r.ok) setTgLinked(r.data.linked) })
+    return () => { alive = false }
+  }, [])
 
   async function saveName(event) {
     event.preventDefault()
@@ -175,6 +183,10 @@ function Cabinet({ name, email, access, onNameChange }) {
         <h1>Особистий кабінет</h1>
         <p>Доступ, покупки, історія ваших ігор і профіль.</p>
       </div>
+      {tgLinked === false && <div className="telegram-reminder" role="alert">
+        <span>📲 Привʼяжіть Telegram, щоб керувати іграми («Стіна вітань», «Ялинка гостей») прямо з Telegram-бота — пульт модератора прийде туди автоматично.</span>
+        <button className="small-button" type="button" onClick={() => { setSection('profile'); setForm('telegram') }}>Привʼязати</button>
+      </div>}
       <div className="cabinet-tabs" aria-label="Розділи кабінету">
         {sections.map(([id, label]) => (
           <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}>{label}</button>
@@ -200,7 +212,7 @@ function Cabinet({ name, email, access, onNameChange }) {
           </div>
           {form === 'password' && <ChangePasswordForm onDone={() => setForm(null)} />}
           {form === 'email' && <ChangeEmailForm onDone={() => setForm(null)} />}
-          {form === 'telegram' && <TelegramLinkForm onDone={() => setForm(null)} />}
+          {form === 'telegram' && <TelegramLinkForm onDone={() => setForm(null)} onLinkChange={setTgLinked} />}
         </div>
       </section>}
       {section === 'subscriptions' && <section className="cabinet-section" aria-labelledby="subscriptions-title">
