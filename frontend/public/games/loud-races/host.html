@@ -101,7 +101,7 @@ body[data-theme=newyear]::before{content:"";position:fixed;left:0;top:-400px;wid
 <div class="tools">
   <button class="go" id="bStart" disabled>▶ Старт</button>
   <a class="btn" href="/">← На головну</a>
-  <button id="bFull">⛶ На весь екран</button>
+  <button id="bFull" title="На весь екран (F)">⛶ На весь екран</button>
   <button id="bBot">+ Тестовий гонщик</button>
   <button id="bReset">↺ Скинути гонку</button>
   <button id="bClear">✕ Прибрати всіх</button>
@@ -217,6 +217,16 @@ $('bReset').onclick = () => send({ t: 'reset' });
 $('bClear').onclick = () => { if (confirm('Прибрати всіх гравців з кімнати?')) send({ t: 'clear' }); };
 $('names').onclick = e => { const b = e.target.closest('[data-kick]'); if (b) send({ t: 'kick', pid: b.dataset.kick }); };
 $('bFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+
+addEventListener('keydown', (e) => {
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k === 'f' || k === 'а') $('bFull').click();
+  else if (e.key === ' ' || e.key === 'Enter') {
+    const btn = [$('bStart'), $('bAgain')].find((b) => b && b.offsetParent !== null && !b.disabled);
+    if (btn) { e.preventDefault(); btn.click(); }
+  }
+});
 </script>
 </body>
 </html>

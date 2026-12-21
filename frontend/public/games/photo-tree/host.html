@@ -423,7 +423,8 @@ addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (e.key === 'Escape') drawer(false);
   else if (k === 'b' || k === 'и') $('barTog').click();
-  else if (k === 'm' || k === 'ь' || k === 'h' || k === 'р') $('bMod').click();
+  else if (k === 'm' || k === 'ь') $('bMod').click();
+  else if (k === 'h' || k === 'р') $('bSet').click();
   else if (k === 'f' || k === 'а') $('bFs').click();
   else if (k === 's' || k === 'і') $('bSound').click();
   else if (k === 'p' || k === 'з') $('bSave').click();
