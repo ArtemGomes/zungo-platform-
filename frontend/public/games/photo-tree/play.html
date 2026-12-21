@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Ялинка гостей</title>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&family=Playfair+Display:wght@800&family=Rubik:wght@700&family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1a0d0d;--bg2:#3a1414;--ink:#fff4e4;--muted:#e7c9a8;--accent:#ffcf7a;--on:#2a1210;--card:rgba(255,255,255,.08);--line:rgba(255,255,255,.2);--display:"Playfair Display",Georgia,serif;--body:"Onest",system-ui,Arial,sans-serif}
+body[data-theme=forest]{--bg:#0a1633;--bg2:#17407a;--ink:#eef6ff;--muted:#b9d3ee;--accent:#bfe3ff;--on:#0a1633;--display:"Rubik","Arial Black",sans-serif}
+body[data-theme=hall]{--bg:#06161a;--bg2:#0d4a45;--ink:#fff6e2;--muted:#e0cc9d;--accent:#ffc866;--on:#06161a;--display:"Unbounded","Arial Black",sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:radial-gradient(90% 60% at 50% 0%,var(--bg2) 0,transparent 70%),var(--bg);color:var(--ink);font-family:var(--body);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:max(18px,env(safe-area-inset-top)) 20px max(18px,env(safe-area-inset-bottom));text-align:center;-webkit-tap-highlight-color:transparent}
+h1{font-family:var(--display);font-weight:800;font-size:28px;color:var(--accent);line-height:1.1}
+.lead{color:var(--muted);font-size:16px;line-height:1.4;max-width:22em}
+.ico{font-size:80px;line-height:1}
+input{width:100%;max-width:340px;font:600 20px var(--body);padding:14px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);text-align:center}
+input:focus{outline:3px solid var(--accent)}
+button{font:800 19px var(--body);padding:15px;border-radius:14px;border:0;background:var(--accent);color:var(--on);width:100%;max-width:340px;cursor:pointer}
+button:active{transform:scale(.98)}
+button.sec{background:transparent;color:var(--ink);font-size:15px;padding:11px;border:1px solid var(--line)}
+button:disabled{opacity:.5}
+.err{color:#ff9aa6;font-weight:600;min-height:1.3em}
+.pill{display:inline-block;background:var(--card);border:1px solid var(--line);padding:.4em 1em;border-radius:99px;font-weight:700}
+.orn{width:min(62vw,240px);aspect-ratio:1;border-radius:50%;object-fit:cover;border:6px solid var(--accent);box-shadow:0 14px 34px rgba(0,0,0,.55);background:#222}
+.orn.dim{opacity:.55}
+.finder{position:relative;width:min(80vw,340px);aspect-ratio:1;border-radius:24px;overflow:hidden;background:#000}
+.finder video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.finder .mask{position:absolute;inset:0;border-radius:24px;box-shadow:inset 0 0 0 999px rgba(0,0,0,.55);-webkit-mask:radial-gradient(circle at 50% 50%,transparent 0,transparent 41%,#000 41.5%);mask:radial-gradient(circle at 50% 50%,transparent 0,transparent 41%,#000 41.5%)}
+.finder .ring{position:absolute;left:8%;top:8%;right:8%;bottom:8%;border-radius:50%;border:4px solid var(--accent)}
+#shutter{width:84px;height:84px;border-radius:50%;border:6px solid #fff;background:var(--accent);padding:0}
+</style>
+</head>
+<body data-theme="room">
+<div id="v"></div>
+<input type="file" id="file" accept="image/*" capture="user" hidden>
+<script src="../_shared/funhost-game.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const roomId = (new URLSearchParams(location.search).get('r') || '').toUpperCase();
+let me = null, joined = false, stream = null, shot = null, sending = false, retake = false, lastSent = 0;
+const v = $('v');
+const photoUrl = (id) => '/api/tree-photo/' + roomId + '/' + id;
+function box(html) { v.innerHTML = html; }
+function stopCam() { if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; } }
+
+const client = FunHost.player({
+  game: 'photo-tree', room: roomId,
+  onError: (msg) => { joined = false; me = null; stopCam(); loginView(msg); },
+  onJoined: (m) => { joined = true; if (m.theme) document.body.dataset.theme = m.theme; render(); },
+  onMe: (m) => { me = m; if (m.theme) document.body.dataset.theme = m.theme; render(); },
+});
+
+function loginView(err) {
+  box('<div class="ico">🎄</div><h1>ЯЛИНКА ГОСТЕЙ</h1><p class="lead">Зроби селфі, і воно зависне прикрасою на великій ялинці!</p>' +
+    '<input id="name" maxlength="14" placeholder="Твоє ім’я" autocomplete="off"><button id="go">Приєднатись</button><p class="err" id="err"></p><p class="lead" style="font-size:13px">Фото бачить лише великий екран, і воно видаляється за добу. Камера вмикається лише для знімка.</p>');
+  if (err) $('err').textContent = err;
+  try { $('name').value = localStorage.getItem('gp_name') || ''; } catch (e) {}
+  if (!roomId) { $('err').textContent = 'Немає коду кімнати. Скануй QR-код з екрана.'; $('go').disabled = true; }
+  $('go').onclick = async () => {
+    const n = $('name').value.trim(); if (!n) return $('err').textContent = 'Впиши своє ім’я.';
+    try { localStorage.setItem('gp_name', n); } catch (e) {}
+    try { const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } }); s.getTracks().forEach((t) => t.stop()); } catch (e) {}
+    client.join(n);
+  };
+}
+
+// ---- камера і стискання ----
+function cropToJpeg(src, w, h, mirror) {
+  const c = document.createElement('canvas'); c.width = 200; c.height = 200; const x = c.getContext('2d');
+  const s = Math.min(w, h);
+  if (mirror) { x.translate(200, 0); x.scale(-1, 1); }
+  x.drawImage(src, (w - s) / 2, (h - s) / 2, s, s, 0, 0, 200, 200);
+  let q = 0.82, d = c.toDataURL('image/jpeg', q); while (d.length > 19000 && q > 0.3) { q -= 0.08; d = c.toDataURL('image/jpeg', q); }
+  return d;
+}
+async function openCam() {
+  if (stream) return;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 960 } }, audio: false });
+    const vid = $('vid'); if (vid) { vid.srcObject = stream; vid.play().catch(() => {}); }
+  } catch (e) { stream = null; const b = $('noCam'); if (b) b.textContent = 'Камера недоступна. Відкрити системну камеру'; }
+}
+$('file').onchange = async () => {
+  const f = $('file').files[0]; $('file').value = ''; if (!f) return;
+  try {
+    let src, w, h;
+    if (window.createImageBitmap) { src = await createImageBitmap(f); w = src.width; h = src.height; }
+    else { src = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(f); }); w = src.naturalWidth; h = src.naturalHeight; }
+    shot = cropToJpeg(src, w, h, false); stopCam(); sig = ''; render();
+  } catch (e) { /* можна спробувати ще раз */ }
+};
+
+// ---- екрани ----
+let sig = '';
+function render() {
+  if (!joined || !me) { if (!joined && !v.innerHTML) loginView(); return; }
+  const m = me;
+  if (m.mod) return box('<h1>Це не пульт</h1><p class="lead">Для пульта модератора скануй окремий QR-код з екрана ведучого.</p>');
+  const k = [m.status, m.photo, m.hungPhoto, m.full, m.note, m.wait > 0, shot ? 1 : 0, retake ? 1 : 0, sending ? 1 : 0, m.total].join('|');
+  if (k === sig) return; sig = k;
+  if (sending && (m.status === 'pending' || m.status === 'hung')) { sending = false; shot = null; retake = false; }
+  const err = m.note ? '<p class="err">' + esc(m.note) + '</p>' : '';
+  const own = m.status !== 'none';
+  // 1) знімаємо: немає прикраси або гість захотів змінити фото
+  if (!shot && (!own || retake)) {
+    if (!own && m.full) { stopCam(); return box('<div class="ico">🎄</div><h1>ЯЛИНКА ЗАПОВНЕНА</h1><p class="lead">Усі місця на ялинці зайняті. Дякуємо, що були з нами! Дивись на великий екран.</p>'); }
+    box('<h1>' + (retake ? 'НОВЕ ФОТО' : 'СЕЛФІ НА ЯЛИНКУ') + '</h1><div class="finder"><video id="vid" playsinline muted autoplay></video><div class="mask"></div><div class="ring"></div></div>' +
+      '<p class="lead">Постав обличчя в коло, і знімай.</p>' + err + '<button id="shutter" aria-label="Зробити фото"></button><button class="sec" id="noCam">Не працює камера? Відкрити системну</button>' + (retake ? '<button class="sec" id="back">Скасувати</button>' : ''));
+    openCam();
+    $('shutter').onclick = () => { const vid = $('vid'); if (!stream || !vid.videoWidth) return $('file').click(); shot = cropToJpeg(vid, vid.videoWidth, vid.videoHeight, true); stopCam(); sig = ''; render(); };
+    $('noCam').onclick = () => $('file').click();
+    if ($('back')) $('back').onclick = () => { retake = false; stopCam(); sig = ''; render(); };
+    return;
+  }
+  stopCam();
+  // 2) переглянули знімок: надсилаємо або знімаємо ще раз
+  if (shot) {
+    box('<h1>ТАК ВИГЛЯДАТИМЕШ</h1><img class="orn" alt="" src="' + shot + '"><p class="lead">Круглою прикрасою на ялинці.</p>' + err +
+      '<button id="send"' + (sending ? ' disabled' : '') + '>' + (sending ? 'Надсилаю…' : 'Повісити на ялинку') + '</button><button class="sec" id="again">Зняти ще раз</button>');
+    $('send').onclick = () => {
+      if (sending || Date.now() - lastSent < 800) return; sending = true; lastSent = Date.now();
+      client.send({ t: 'photo', photo: shot }); sig = ''; render();
+      setTimeout(() => { if (sending) { sending = false; sig = ''; render(); } }, 5000);   // якщо відповіді немає (помилка), даємо спробувати ще раз
+    };
+    $('again').onclick = () => { shot = null; sending = false; retake = true; sig = ''; render(); };
+    return;
+  }
+  // 3) фото надіслано
+  if (m.status === 'pending') {
+    return box('<div class="ico">🧐</div><h1>ВЕДУЧИЙ ПЕРЕВІРЯЄ</h1>' + (m.photo ? '<img class="orn dim" alt="" src="' + photoUrl(m.photo) + '">' : '') +
+      '<p class="lead">Щойно фото схвалять, воно зависне на ялинці. Дивись на великий екран.</p>' + err + '<button class="sec" id="chg">Змінити фото</button>');
+  }
+  box('<div class="ico">🎉</div><h1>ТИ НА ЯЛИНЦІ!</h1><img class="orn" alt="" src="' + photoUrl(m.photo) + '"><p class="lead">Знайди себе на великому екрані. Прикрас на ялинці: ' + m.total + '.</p>' + err +
+    '<button class="sec" id="chg">Змінити фото</button><button class="sec" id="off">Зняти мене з ялинки</button>');
+  if ($('off')) $('off').onclick = () => { if (confirm('Зняти твою прикрасу з ялинки? Фото буде видалено.')) client.send({ t: 'unhang' }); };
+  if ($('chg')) $('chg').onclick = () => { retake = true; sig = ''; render(); };
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+loginView();
+</script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Пульт · Ялинка гостей</title>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<style>
+:root{--body:"Onest",system-ui,Arial,sans-serif;--display:"Unbounded","Arial Black",Impact,sans-serif;--accent:#ffcf7a}
+*{box-sizing:border-box;margin:0}
+body{background:#0e1016;color:#f2f0ea;font-family:var(--body);padding:max(14px,env(safe-area-inset-top)) 14px max(24px,env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+h1{font-family:var(--display);font-size:18px;color:var(--accent);margin-bottom:4px}
+.st{font-size:13px;color:#8e93a6;margin-bottom:14px}
+.bad{color:#ff8a9a;font-weight:600;line-height:1.4}
+button{font:800 16px var(--body);border-radius:12px;border:1px solid #3d4460;background:#232838;color:#f2f0ea;padding:12px;cursor:pointer}
+button.ok{background:var(--accent);color:#2a1210;border-color:var(--accent)}
+button:disabled{opacity:.4}
+.themes{display:flex;gap:8px;margin-bottom:14px}
+.themes button{flex:1;padding:10px 4px;font-size:14px}
+.themes button.on{border-color:var(--accent);color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:12px 0}
+.pc{background:#1b1f2c;border:1px solid #2f3547;border-radius:14px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.pc img{width:100%;max-width:150px;aspect-ratio:1;border-radius:50%;object-fit:cover;background:#333}
+.pc b{font-size:15px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc .row{display:flex;gap:8px;width:100%}.pc .row button{flex:1}
+.empty{color:#7c849e;text-align:center;padding:30px 0}
+</style>
+</head>
+<body>
+<h1>ПУЛЬТ ВЕДУЧОГО</h1>
+<p class="st" id="st">Підключення…</p>
+<div id="app" hidden>
+  <div class="themes"><button data-th="room">🛋 Вітальня</button><button data-th="forest">❄ Ніч</button><button data-th="hall">✨ Золото</button></div>
+  <button class="ok" id="all" style="width:100%">Схвалити всі</button>
+  <div id="list"></div>
+</div>
+<script src="../_shared/funhost-game.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+const roomId = (q.get('r') || '').toUpperCase(), key = q.get('k') || '';
+let sig = '';
+if (!roomId || !key) { $('st').textContent = 'Посилання пульта неповне. Скануй QR з екрана ведучого ще раз.'; $('st').className = 'st bad'; }
+const client = FunHost.player({
+  game: 'photo-tree', room: roomId,
+  onError: (msg) => { $('st').textContent = msg; $('st').className = 'st bad'; },
+  onJoined: () => {},
+  onMe: (m) => {
+    if (!m.mod) { $('st').textContent = 'Це посилання не підходить для пульта. Скануй QR пульта з екрана ведучого.'; $('st').className = 'st bad'; return; }
+    $('st').className = 'st'; $('st').textContent = 'Підключено · гостей: ' + m.guests + ' · на ялинці: ' + m.orns + ' з ' + m.settings.maxOrn;
+    $('app').hidden = false;
+    for (const b of document.querySelectorAll('[data-th]')) b.classList.toggle('on', b.dataset.th === m.settings.theme);
+    $('all').disabled = !m.pending.length || m.free === 0;
+    const s = m.pending.map((o) => o.id).join(',') + '|' + m.free;
+    if (s === sig) return; sig = s;
+    const root = $('list'); root.textContent = '';
+    if (!m.pending.length) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = m.settings.moderation ? 'Нових фото немає.' : 'Перевірку вимкнено: фото висять одразу.'; root.append(d); return; }
+    const g = document.createElement('div'); g.className = 'grid';
+    for (const o of m.pending) {
+      const c = document.createElement('div'); c.className = 'pc';
+      const im = document.createElement('img'); im.alt = ''; im.src = '/api/tree-photo/' + roomId + '/' + o.photo;
+      const b = document.createElement('b'); b.textContent = o.name;
+      const row = document.createElement('div'); row.className = 'row';
+      const ok = document.createElement('button'); ok.className = 'ok'; ok.textContent = '✓'; ok.disabled = m.free === 0; ok.onclick = () => client.send({ t: 'approve', id: o.id });
+      const no = document.createElement('button'); no.textContent = '✕'; no.onclick = () => client.send({ t: 'reject', id: o.id });
+      row.append(ok, no); c.append(im, b, row); g.append(c);
+    }
+    root.append(g);
+  },
+});
+for (const b of document.querySelectorAll('[data-th]')) b.onclick = () => client.send({ t: 'theme', theme: b.dataset.th });
+$('all').onclick = () => client.send({ t: 'approveall' });
+if (roomId && key) client.join('Пульт', { rk: key });
+</script>
+</body>
+</html>
