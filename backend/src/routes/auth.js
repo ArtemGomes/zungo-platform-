@@ -4,7 +4,7 @@ const jwt = require("jsonwebtoken");
 const { rateLimit } = require("express-rate-limit");
 const { z } = require("zod");
 const { generateToken, hashToken } = require("../lib/tokens");
-const { getAccess, getDemo, isAdmin } = require("../lib/access");
+const { getAccess, getDemo, isAdmin, PLANS } = require("../lib/access");
 const { createRequireAuth, COOKIE_NAME } = require("../middleware/requireAuth");
 
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
@@ -24,6 +24,9 @@ const schemas = {
   tokenOnly: z.object({ token }),
   reset: z.object({ token, password }),
   profile: z.object({ name }),
+  longToken: z.object({ token: z.string().min(10).max(2000) }),
+  changePassword: z.object({ currentPassword: z.string().min(1).max(72), newPassword: password }),
+  changeEmail: z.object({ newEmail: email, password: z.string().min(1).max(72) }),
 };
 
 function publicUser(user) {
@@ -140,6 +143,66 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
     if (!data) return;
     const user = await prisma.user.update({ where: { id: req.user.id }, data: { name: data.name } });
     res.json({ user: await fullUser(user) });
+  });
+
+  // Покупки: кожна видача доступу адміністратором (дата, час, тариф).
+  router.get("/purchases", requireAuth, async (req, res) => {
+    const rows = await prisma.auditLog.findMany({ where: { userId: req.user.id, action: "admin.grant" }, orderBy: { createdAt: "desc" }, take: 100 });
+    res.json({ purchases: rows.map((r) => {
+      const kind = r.metadata && r.metadata.kind;
+      const def = PLANS[kind] || {};
+      return { id: r.id, kind, name: { DAY: "День", MONTH: "Місяць", YEAR: "Рік" }[kind] || def.name || kind, priceUah: def.priceUah || null, at: r.createdAt };
+    }) });
+  });
+
+  // Історія сесій: кожен запуск гри ведучим.
+  const GAME_NAMES = { "loud-races": "Гучні перегони", "evening-quiz": "Вікторина вечора" };
+  router.get("/sessions", requireAuth, async (req, res) => {
+    const rows = await prisma.auditLog.findMany({ where: { userId: req.user.id, action: "game.room_created" }, orderBy: { createdAt: "desc" }, take: 100 });
+    res.json({ sessions: rows.map((r) => {
+      const m = r.metadata || {};
+      return { id: r.id, game: GAME_NAMES[m.game] || m.game || "Гра", demo: Boolean(m.demo), at: r.createdAt };
+    }) });
+  });
+
+  router.post("/change-password", requireAuth, async (req, res) => {
+    const data = parse(schemas.changePassword, req, res);
+    if (!data) return;
+    if (!(await bcrypt.compare(data.currentPassword, req.user.passwordHash))) return res.status(400).json({ error: "Поточний пароль невірний" });
+    if (data.currentPassword === data.newPassword) return res.status(400).json({ error: "Новий пароль має відрізнятися від поточного" });
+    await prisma.user.update({ where: { id: req.user.id }, data: { passwordHash: await bcrypt.hash(data.newPassword, BCRYPT_COST) } });
+    try { await mailer.sendPasswordChanged(req.user.email, req.user.name || "друже"); } catch { /* лист-сповіщення не блокує зміну */ }
+    res.json({ message: "Пароль змінено." });
+  });
+
+  // Зміна пошти: посилання на НОВУ адресу (підписаний токен на 1 год) + сповіщення на СТАРУ.
+  router.post("/change-email", requireAuth, async (req, res) => {
+    const data = parse(schemas.changeEmail, req, res);
+    if (!data) return;
+    if (!(await bcrypt.compare(data.password, req.user.passwordHash))) return res.status(400).json({ error: "Пароль невірний" });
+    if (data.newEmail === req.user.email) return res.status(400).json({ error: "Це вже ваша поточна пошта" });
+    const taken = await prisma.user.findUnique({ where: { email: data.newEmail } });
+    if (!taken) {
+      const tokenValue = jwt.sign({ sub: req.user.id, old: req.user.email, next: data.newEmail, purpose: "change-email" }, jwtSecret, { expiresIn: 3600 });
+      await mailer.sendEmailChangeConfirm(data.newEmail, req.user.name || "друже", tokenValue);
+      try { await mailer.sendEmailChangeNotice(req.user.email, req.user.name || "друже", data.newEmail, false); } catch { /* ignore */ }
+    }
+    // Однакова відповідь, чи зайнята адреса (щоб не розкривати, хто зареєстрований).
+    res.json({ message: "Ми надіслали лист на нову адресу. Перейдіть за посиланням у ньому, щоб завершити зміну." });
+  });
+
+  router.post("/confirm-email-change", async (req, res) => {
+    const data = parse(schemas.longToken, req, res);
+    if (!data) return;
+    let p;
+    try { p = jwt.verify(data.token, jwtSecret); } catch { p = null; }
+    if (!p || p.purpose !== "change-email") return res.status(400).json({ error: "Посилання недійсне або застаріло" });
+    const user = await prisma.user.findUnique({ where: { id: p.sub } });
+    if (!user || user.email !== p.old) return res.status(400).json({ error: "Посилання недійсне або вже використане" });
+    if (await prisma.user.findUnique({ where: { email: p.next } })) return res.status(400).json({ error: "Ця адреса вже використовується" });
+    await prisma.user.update({ where: { id: user.id }, data: { email: p.next, emailVerifiedAt: new Date() } });
+    try { await mailer.sendEmailChangeNotice(p.old, user.name || "друже", p.next, true); } catch { /* ignore */ }
+    res.json({ message: "Пошту змінено. Тепер входьте з новою адресою." });
   });
 
   router.post("/forgot-password", async (req, res) => {

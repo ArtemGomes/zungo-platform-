@@ -88,7 +88,7 @@ function Faq({ t }) {
   )
 }
 
-export function Home({ lang, user, authReady, games, catalogStatus, onRetry, query, onQuery, favorites, onToggleFavorite }) {
+export function Home({ lang, user, authReady, games, catalogStatus, onRetry, query, onQuery }) {
   const t = T[lang]
   const [how, setHow] = useState(null)
   const list = games.map((g) => localize(g, lang))
@@ -166,11 +166,6 @@ export function Home({ lang, user, authReady, games, catalogStatus, onRetry, que
               <p>{how.description}</p>
               <h3 className="sub-title">{t.games.how}</h3>
               <ol className="howto">{steps.map((s) => <li key={s}>{s}</li>)}</ol>
-              <div className="modal-actions">
-                <button className="small-button" type="button" onClick={() => onToggleFavorite(how.id)}>
-                  {favorites.includes(how.id) ? t.games.favDel : t.games.favAdd}
-                </button>
-              </div>
             </div>
           </section>
         </div>

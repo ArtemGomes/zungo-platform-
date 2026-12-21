@@ -456,3 +456,12 @@ html[data-site-theme="newyear"] body::before { content: ""; position: fixed; lef
 @media (max-width: 720px) { html[data-site-theme="newyear"] body::before { opacity: .45; } }
 .site-theme-default { background: linear-gradient(135deg, #1b1a2a, #342651); }
 .site-theme-newyear { background: radial-gradient(circle at 20% 30%, #fff 0 1.5px, transparent 2px), radial-gradient(circle at 75% 60%, #fff 0 1.5px, transparent 2px), linear-gradient(135deg, #0a1b3a, #7a1c28); }
+
+/* кабінет: профіль і списки */
+.profile-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.profile-buttons .small-button[aria-pressed="true"] { border-color: #b696ff; }
+.profile-form { margin-top: 16px; max-width: 420px; }
+.profile-form-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.history-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.history-list li { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 14px 16px; border: 1px solid #38314e; border-radius: 14px; background: #1b1a2a; }
+.history-list li span { color: #b6b2ca; }
