@@ -6,6 +6,8 @@ const helmet = require("helmet");
 const cookieParser = require("cookie-parser");
 const { createAuthRouter } = require("./routes/auth");
 const { createAdminRouter } = require("./routes/admin");
+const { createTelegramRouter } = require("./routes/telegram");
+const { createBot } = require("./lib/telegram");
 const { createMonitor } = require("./lib/monitor");
 const { createQuizzesRouter } = require("./routes/quizzes");
 const { createCeremoniesRouter } = require("./routes/ceremonies");
@@ -27,8 +29,12 @@ const gameHelmet = helmet({
 });
 const siteHelmet = helmet();
 
-function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false, staticDir, admins = [] }) {
+function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false, staticDir, admins = [], telegramToken, telegramWebhookSecret }) {
   const app = express();
+  const bot = createBot({ token: telegramToken });
+  // Ігри підключає server.js ПІСЛЯ createApp (потрібен http.Server) — тому пульт у боті
+  // звертається до app.locals.gameHub лише в момент виклику, а не одразу при створенні.
+  const gameHubProxy = { get: (id) => (app.locals.gameHub ? app.locals.gameHub.get(id) : undefined) };
 
   if (isProduction) app.set("trust proxy", 1);
   // Моніторинг: лічильники запитів; ігрову статистику підставляє server.js (app.locals.gameStats).
@@ -85,6 +91,9 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use("/api/games", catalogRouter);
   app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction, admins }));
   app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins, monitor }));
+  const tg = createTelegramRouter({ prisma, jwtSecret, bot, gameHub: gameHubProxy, frontendUrl, webhookSecret: telegramWebhookSecret });
+  app.use("/api/telegram", tg.router);
+  app.locals.notifyRoomCreated = tg.notifyRoomCreated;
 
   app.use("/api", (req, res) => res.status(404).json({ error: "Не знайдено" }));
 

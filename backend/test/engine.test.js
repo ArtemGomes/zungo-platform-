@@ -69,6 +69,17 @@ test("engine runs any game module: host, guests, limits, state, events", async (
     assert.equal((await host.wait((m) => m.t === "state" && m.taps === 3)).taps, 3);
     host.send({ t: "zero" });
     assert.equal((await host.wait((m) => m.t === "state" && m.taps === 0)).taps, 0);
+
+    // Пульт модератора з Telegram-бота (engine.js modState/modAction/findByHost):
+    // авторизація — той самий акаунт, що запустив кімнату, а не ключ пульта.
+    assert.equal(handle.findByHost("u1"), room.id);
+    assert.equal(handle.findByHost("u2"), null);
+    assert.equal(handle.modState(room.id, "u2"), null, "чужий акаунт не бачить кімнату");
+    assert.equal(handle.modAction(room.id, "u2", { t: "tap" }), false, "чужий акаунт не керує кімнатою");
+    assert.deepEqual(handle.modState(room.id, "u1"), { mine: 0 });
+    assert.equal(handle.modAction(room.id, "u1", { t: "tap" }), true);
+    assert.deepEqual(handle.modState(room.id, "u1"), { mine: 1 });
+    assert.equal((await host.wait((m) => m.t === "state" && m.taps === 1)).taps, 1); // дія бота теж зараховується в загальний лічильник
   } finally { conns.forEach((c) => c.terminate()); handle.close(); server.close(); }
 });
 
