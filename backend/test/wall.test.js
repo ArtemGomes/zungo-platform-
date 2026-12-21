@@ -47,7 +47,7 @@ async function guest(s, id, name, extra) {
 
 test("settings are cleaned and moderation is on by default", () => {
   const s = game.cleanSettings({ theme: "evil", ttl: 7, custom: { bg: "red", accent: "#112233" } });
-  assert.equal(s.theme, "classic"); assert.equal(s.moderation, true); assert.equal(s.ttl, 20);
+  assert.equal(s.theme, "classic"); assert.equal(s.moderation, true); assert.equal(s.ttl, 0);
   assert.equal(s.custom.bg, "#16161d"); assert.equal(s.custom.accent, "#112233");
 });
 

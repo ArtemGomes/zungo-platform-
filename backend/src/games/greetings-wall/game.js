@@ -8,9 +8,9 @@ const NAME_MAX = 20;        // символів в імені під приві�
 const COOLDOWN_MS = 15000;  // пауза між привітаннями одного гостя
 const PENDING_MAX = 60;     // скільки привітань може чекати на перевірку
 const HISTORY_MAX = 300;    // скільки привітань пам'ятаємо в кімнаті
-const SCREEN_MAX = 5;       // скільки привітань одночасно на екрані
+const SCREEN_MAX = 30;      // скільки привітань тримаємо «на екрані» (старі йдуть угору за межі екрана)
 const THEMES = ["classic", "newyear", "custom"];
-const TTL_CHOICES = [10, 20, 40, 90];
+const TTL_CHOICES = [0, 10, 20, 40, 90]; // 0 = без таймера: привітання йдуть угору, поки не зникнуть за краєм
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const clean = (s, max) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
@@ -21,7 +21,7 @@ function cleanSettings(raw) {
   return {
     theme: THEMES.includes(s.theme) ? s.theme : "classic",
     moderation: s.moderation !== false,                        // за замовчуванням спершу перевірка
-    ttl: TTL_CHOICES.includes(Number(s.ttl)) ? Number(s.ttl) : 20,
+    ttl: TTL_CHOICES.includes(Number(s.ttl)) ? Number(s.ttl) : 0,
     custom: {
       bg: HEX.test(c.bg) ? c.bg : "#16161d",
       accent: HEX.test(c.accent) ? c.accent : "#ff6fb5",
@@ -35,7 +35,7 @@ function onScreen(r) { return r.msgs.filter((x) => x.status === "shown"); }
 
 // Показує привітання на екрані; найстаріші, що не влізли, зникають.
 function show(r, msg, now) {
-  msg.status = "shown"; msg.shownAt = now; msg.exp = now + r.settings.ttl * 1000;
+  msg.status = "shown"; msg.shownAt = now; msg.exp = r.settings.ttl ? now + r.settings.ttl * 1000 : Infinity;
   const live = onScreen(r);
   while (live.length > SCREEN_MAX) { const old = live.shift(); old.status = "done"; }
 }
@@ -71,7 +71,7 @@ function moderate(r, m, now) {
 }
 
 const view = (x, now) => ({ id: x.id, name: x.name, text: x.text, hue: x.hue, status: x.status, at: x.at,
-  left: x.status === "shown" ? Math.max(0, Math.round((x.exp - now) / 1000)) : 0 });
+  left: x.status === "shown" && isFinite(x.exp) ? Math.max(0, Math.round((x.exp - now) / 1000)) : 0 });
 
 module.exports = {
   id: "greetings-wall",
