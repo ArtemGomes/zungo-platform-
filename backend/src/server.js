@@ -5,6 +5,8 @@ const { createMailer } = require("./lib/mailer");
 const prisma = require("./config/prisma");
 const { attachGames } = require("./games/registry");
 const { adminEmails, isAdmin, ensureHostAccess, claimDemo } = require("./lib/access");
+const { createBot } = require("./lib/telegram");
+const { MODERATED_GAMES } = require("./lib/gameNames");
 
 const isProduction = process.env.NODE_ENV === "production";
 // Публічна адреса сайту: потрібна для посилань у листах. Railway підставляє свій домен автоматично.
@@ -25,7 +27,9 @@ const mailer = createMailer({
 });
 
 const admins = adminEmails();
-const app = createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction, admins });
+const telegramToken = process.env.TELEGRAM_BOT_TOKEN;
+const telegramWebhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+const app = createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction, admins, telegramToken, telegramWebhookSecret });
 
 const PORT = process.env.PORT || 3000;
 
@@ -38,9 +42,18 @@ const server = app.listen(PORT, () => {
 const gameHub = attachGames(server, {
   jwtSecret,
   services: { prisma },
-  onEvent: (e) => prisma.auditLog.create({
-    data: { userId: e.userId || null, action: `game.${e.type}`, metadata: { game: e.game, demo: Boolean(e.demo), players: e.players } },
-  }),
+  onEvent: (e) => {
+    prisma.auditLog.create({
+      data: { userId: e.userId || null, action: `game.${e.type}`, metadata: { game: e.game, demo: Boolean(e.demo), players: e.players } },
+    }).catch(() => {});
+    // Пульт у Telegram: якщо гру запустив користувач із привʼязаним Telegram, і це одна
+    // з двох ігор із пультом модератора — надсилаємо йому сповіщення з кнопкою «Відкрити пульт».
+    if (e.type === "room_created" && e.userId && e.room && MODERATED_GAMES.includes(e.game)) {
+      prisma.user.findUnique({ where: { id: e.userId }, select: { telegramChatId: true } })
+        .then((u) => { if (u && u.telegramChatId && app.locals.notifyRoomCreated) app.locals.notifyRoomCreated(e.game, e.room, e.userId, u.telegramChatId); })
+        .catch(() => {});
+    }
+  },
   frontendUrl,
   canHost: async (userId) => {
     const user = await prisma.user.findUnique({ where: { id: userId } });
@@ -54,4 +67,12 @@ const gameHub = attachGames(server, {
 });
 app.locals.findRoom = gameHub.findRoom;
 app.locals.gameStats = gameHub.stats;
+app.locals.gameHub = gameHub;
 app.locals.monitor.start();
+
+// Вебхук реєструємо автоматично лише в проді (потрібна публічна https-адреса).
+if (isProduction && telegramToken) {
+  const bot = createBot({ token: telegramToken });
+  bot.setWebhook(`${frontendUrl}/api/telegram/webhook`, telegramWebhookSecret)
+    .then((ok) => console.log(ok !== null ? "Telegram webhook встановлено" : "Telegram webhook: не вдалося встановити"));
+}

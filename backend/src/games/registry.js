@@ -19,6 +19,8 @@ function attachGames(server, opts) {
     },
     // Повертає id гри, у якої зараз відкрита кімната з таким кодом (або null).
     findRoom(code) { const h = handles.find((x) => x.hasRoom(code)); return h ? h.gameId : null; },
+    // Пульт модератора з Telegram: handle конкретної гри за її id (undefined, якщо такої немає).
+    get(gameId) { return handles.find((h) => h.gameId === gameId); },
   };
 }
 

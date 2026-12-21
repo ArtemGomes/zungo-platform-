@@ -82,6 +82,72 @@ function ChangeEmailForm({ onDone }) {
   )
 }
 
+function TelegramLinkForm({ onDone }) {
+  const [status, setStatus] = useState(null)
+  const [codeInfo, setCodeInfo] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(null)
+
+  useEffect(() => {
+    let alive = true
+    api('/api/telegram/status').then((r) => { if (alive && r.ok) setStatus(r.data) })
+    return () => { alive = false }
+  }, [])
+
+  async function getCode() {
+    setBusy(true); setMsg(null)
+    const r = await api('/api/telegram/code', { method: 'POST' })
+    setBusy(false)
+    if (r.ok) setCodeInfo(r.data)
+    else setMsg({ type: 'error', text: r.data.error || 'Не вдалося отримати код' })
+  }
+
+  async function unlink() {
+    setBusy(true); setMsg(null)
+    const r = await api('/api/telegram/unlink', { method: 'POST' })
+    setBusy(false)
+    if (r.ok) { setStatus({ ...status, linked: false }); setMsg({ type: 'success', text: r.data.message }) }
+    else setMsg({ type: 'error', text: r.data.error || 'Не вдалося відвʼязати' })
+  }
+
+  if (status === null) return <p className="empty" role="status">Завантаження…</p>
+
+  return (
+    <div className="profile-form">
+      {status.linked ? (
+        <>
+          <p className="page-intro">Telegram привʼязано до вашого акаунта. Коли ви запускаєте «Стіну вітань» або «Ялинку гостей», у бот прийде сповіщення з кнопкою «Відкрити пульт».</p>
+          <div className="profile-form-actions">
+            <button className="primary-button" type="button" onClick={unlink} disabled={busy}>{busy ? 'Зачекайте…' : 'Відвʼязати Telegram'}</button>
+            <button className="small-button" type="button" onClick={onDone}>Закрити</button>
+          </div>
+        </>
+      ) : codeInfo ? (
+        <>
+          <p className="page-intro">Натисніть кнопку нижче — відкриється Telegram, і акаунт привʼяжеться автоматично. Посилання діє {Math.round(codeInfo.expiresInSec / 60)} хв.</p>
+          {codeInfo.botUsername ? (
+            <a className="primary-button panel-link" href={`https://t.me/${codeInfo.botUsername}?start=${codeInfo.code}`} target="_blank" rel="noreferrer">Відкрити бота в Telegram →</a>
+          ) : (
+            <p className="form-message error">Бот ще не налаштовано на сервері.</p>
+          )}
+          <div className="profile-form-actions">
+            <button className="small-button" type="button" onClick={onDone}>Закрити</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="page-intro">Привʼяжіть Telegram, щоб отримувати пульт модератора («Стіна вітань», «Ялинка гостей») прямо в боті — додатково до пульта за QR-кодом.</p>
+          <div className="profile-form-actions">
+            <button className="primary-button" type="button" onClick={getCode} disabled={busy}>{busy ? 'Зачекайте…' : 'Привʼязати Telegram'}</button>
+            <button className="small-button" type="button" onClick={onDone}>Закрити</button>
+          </div>
+        </>
+      )}
+      {msg && <p className={`form-message ${msg.type}`} role={msg.type === 'error' ? 'alert' : 'status'}>{msg.text}</p>}
+    </div>
+  )
+}
+
 function Cabinet({ name, email, access, onNameChange }) {
   const [draft, setDraft] = useState(name)
   const [editing, setEditing] = useState(false)
@@ -130,9 +196,11 @@ function Cabinet({ name, email, access, onNameChange }) {
             {!editing && <button className="small-button" type="button" onClick={() => setEditing(true)}>Змінити ім’я</button>}
             <button className="small-button" type="button" aria-pressed={form === 'password'} onClick={() => setForm(form === 'password' ? null : 'password')}>Змінити пароль</button>
             <button className="small-button" type="button" aria-pressed={form === 'email'} onClick={() => setForm(form === 'email' ? null : 'email')}>Змінити пошту</button>
+            <button className="small-button" type="button" aria-pressed={form === 'telegram'} onClick={() => setForm(form === 'telegram' ? null : 'telegram')}>Telegram</button>
           </div>
           {form === 'password' && <ChangePasswordForm onDone={() => setForm(null)} />}
           {form === 'email' && <ChangeEmailForm onDone={() => setForm(null)} />}
+          {form === 'telegram' && <TelegramLinkForm onDone={() => setForm(null)} />}
         </div>
       </section>}
       {section === 'subscriptions' && <section className="cabinet-section" aria-labelledby="subscriptions-title">

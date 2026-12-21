@@ -117,7 +117,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
         r = { id, key: crypto.randomBytes(8).toString("hex"), host: null, players: new Map(), touched: Date.now(),
           hostUserId: ws.userId, demoUntil: 0, ...game.createState(extra) };
         rooms.set(id, r);
-        emit({ type: "room_created", userId: ws.userId, demo: Boolean(allowed && allowed.demoUntil) });
+        emit({ type: "room_created", userId: ws.userId, room: id, demo: Boolean(allowed && allowed.demoUntil) });
       }
       r.demoUntil = allowed && allowed.demoUntil ? allowed.demoUntil : 0;
       r.host = ws; r.touched = Date.now();
@@ -187,15 +187,49 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
     if (tick % 600 === 0) for (const [id, r] of rooms) if (now - r.touched > IDLE_ROOM_MS) rooms.delete(id);
   }, TICK_MS);
 
+  // Пульт модератора з Telegram-бота: «віртуальний» гравець без справжнього сокета (ws: null),
+  // тому рушій його ніколи нікуди не шле й не рахує серед гостей (фільтр !p.mod лишається коректним).
+  function modOf(r) {
+    let p = r.players.get("tgbot");
+    if (!p) { p = { id: "tgbot", name: "Пульт Telegram", hue: 0, ws: null, last: Date.now(), bot: true, ...game.createPlayer(r, {}) }; p.mod = true; r.players.set("tgbot", p); }
+    return p;
+  }
+  // Авторизація для бота — та сама людина, що запустила гру (hostUserId кімнати),
+  // а не ключ пульта: так Telegram-акаунт керує лише своїми власними кімнатами.
+  function roomOf(code, userId) {
+    const r = rooms.get(String(code));
+    if (!r || r.hostUserId !== userId) return null;
+    return r;
+  }
+
   return {
     wsPath,
     gameId: game.id,
     hasRoom: (code) => rooms.has(String(code)),
+    // Код активної кімнати цього користувача в цій грі (або null) — для /pult у Telegram-боті.
+    findByHost(userId) {
+      for (const r of rooms.values()) if (r.hostUserId === userId) return r.id;
+      return null;
+    },
     // Лічильники для моніторингу: скільки кімнат, ведучих і гравців онлайн (без імен).
     stats() {
       let players = 0, hosts = 0, total = 0;
       for (const r of rooms.values()) { if (r.host) hosts++; for (const p of r.players.values()) { total++; if (p.ws) players++; } }
       return { rooms: rooms.size, hosts, players, registered: total };
+    },
+    // Стан і дії для пульта модератора з Telegram-бота. userId має збігатися з hostUserId
+    // кімнати (тобто це саме той акаунт, що запустив гру); інакше — null/false.
+    modState(code, userId) {
+      const r = roomOf(code, userId);
+      if (!r) return null;
+      return game.playerState(r, modOf(r), Date.now());
+    },
+    modAction(code, userId, message) {
+      const r = roomOf(code, userId);
+      if (!r) return false;
+      r.touched = Date.now();
+      game.onPlayerMessage(r, modOf(r), message, roomApi(r));
+      return true;
     },
     close() {
       clearInterval(timer);
