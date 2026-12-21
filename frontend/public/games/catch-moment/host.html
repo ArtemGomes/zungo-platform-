@@ -100,7 +100,7 @@ h1{font-family:var(--display);font-size:clamp(26px,4vw,72px);line-height:1.05;te
 <body>
 <div id="view"></div>
 <div id="toast"></div>
-<div id="bar"><div class="info" id="info"></div><div id="acts"></div><div class="right"><button id="bSound" title="Звук (S)">🔊</button><button id="bFs" title="На весь екран (F)">⛶</button><button id="bSet" title="Налаштування та слова (H)">⚙ Слова</button></div></div>
+<div id="bar"><div class="info" id="info"></div><div id="acts"></div><div class="right"><button id="bSound" title="Звук (S)">🔊</button><button id="bFs" title="На весь екран (F)">⛶</button><button id="bHome" title="Вийти на головну сторінку">← На головну</button><button id="bSet" title="Налаштування та слова (H)">⚙ Слова</button></div></div>
 <div id="drawer">
   <h3>Налаштування</h3>
   <label for="secs">Скільки секунд на селфі</label>
@@ -263,6 +263,7 @@ $('tReset').onclick = () => { settings.triggers = DEF.map((t) => Object.assign({
 const drawer = (on) => { $('drawer').classList.toggle('open', on); if (on) renderDrawer(); };
 $('bSet').onclick = () => drawer(!$('drawer').classList.contains('open'));
 $('dClose').onclick = () => drawer(false);
+$('bHome').onclick = () => { if (confirm('Вийти на головну? Кімната лишиться відкритою, і ви зможете повернутись на цю сторінку.')) location.href = '/'; };
 $('bFs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
 $('bSound').onclick = () => { sound = !sound; $('bSound').textContent = sound ? '🔊' : '🔇'; audio(); };
 addEventListener('keydown', (e) => {

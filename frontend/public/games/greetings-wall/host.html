@@ -132,6 +132,7 @@ select{font:600 15px var(--body);padding:8px 10px;border-radius:10px;background:
   <button id="bMod">Перевірка <span class="n" id="nPend">0</span></button>
   <button id="bSet">Налаштування</button>
   <button id="bFull">На весь екран</button>
+  <button id="bHome">← На головну</button>
 </div>
 
 <aside id="drawer" aria-label="Модерація привітань">
@@ -283,6 +284,7 @@ window.addEventListener('resize', fit);
 
 /* ---- кнопки ---- */
 const drawer = (on) => { $('drawer').classList.toggle('open', on); document.body.classList.toggle('dr', on); setTimeout(fit, 300); };
+$('bHome').onclick = () => { if (confirm('Вийти на головну? Кімната лишиться відкритою, і ви зможете повернутись на цю сторінку.')) location.href = '/'; };
 $('bMod').onclick = () => drawer(!$('drawer').classList.contains('open'));
 $('bClose').onclick = () => drawer(false);
 $('bSet').onclick = () => openSetup(false);
