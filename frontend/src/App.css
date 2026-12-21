@@ -227,7 +227,7 @@ footer a:hover, nav a[aria-current="page"] { color: #b696ff; }
 .faq-item summary::-webkit-details-marker { display: none; }
 .faq-item summary::after { content: '+'; color: #bda4ff; font-size: 22px; line-height: 1; }
 .faq-item[open] summary::after { content: '−'; }
-.faq-item p { margin: 0 0 16px; color: #bebbd0; line-height: 1.65; }
+.faq-item p { margin: 0 0 16px; color: #bebbd0; line-height: 1.65; white-space: pre-line; }
 .howto { color: #bebbd0; line-height: 1.65; padding-left: 22px; margin: 0 0 8px; }
 .lang-button { border: 1px solid #49415f; background: #29233c; color: #e5dcff; border-radius: 8px; padding: 5px 9px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .lang-button:hover { background: #382b50; }
