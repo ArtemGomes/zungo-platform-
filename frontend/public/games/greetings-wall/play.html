@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Стіна вітань</title>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<style>
+:root{--asphalt:#0e1016;--lane:#171a23;--line:#2b3040;--yellow:#ffc933;--flame:#ff5a36;--text:#f2f0ea;--muted:#8e93a6;
+  --display:"Unbounded","Arial Black",Impact,sans-serif;--body:"Onest",system-ui,Arial,sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{min-height:100%}
+body{background:var(--asphalt);color:var(--text);font-family:var(--body);display:flex;flex-direction:column;gap:16px;
+  padding:max(18px,env(safe-area-inset-top)) 20px max(18px,env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+h1{font-family:var(--display);font-size:24px;color:var(--yellow);text-align:center;text-shadow:0 2px 0 var(--flame)}
+.lead{text-align:center;color:var(--muted);font-size:16px;line-height:1.4}
+label{font-weight:600;color:var(--muted);display:block;margin-bottom:6px}
+input,textarea{width:100%;font:600 20px var(--body);padding:14px;border-radius:14px;border:2px solid var(--line);background:var(--lane);color:var(--text)}
+textarea{resize:none;min-height:130px;line-height:1.35}
+input:focus,textarea:focus{outline:3px solid var(--yellow);border-color:var(--yellow)}
+.cnt{text-align:right;color:var(--muted);font-size:14px;margin-top:4px}
+button{font:800 20px var(--body);padding:16px;border-radius:14px;border:0;background:var(--yellow);color:#17140a;cursor:pointer;width:100%}
+button:active{transform:scale(.98)}
+button:disabled{background:#2a2e3c;color:#8890a6;cursor:not-allowed}
+.err{color:var(--flame);font-weight:600;min-height:1.3em}
+.ok{background:#10281c;border:1px solid #1f6a43;color:#9ff0c4;border-radius:14px;padding:12px 14px;font-weight:600}
+.list{display:flex;flex-direction:column;gap:8px}
+.it{background:var(--lane);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;display:flex;flex-direction:column;gap:3px}
+.it span{overflow-wrap:anywhere}
+.it small{font-weight:700}
+.s-pending{color:var(--yellow)}.s-shown{color:#5ee08a}.s-rejected{color:var(--flame)}.s-done,.s-removed{color:var(--muted)}
+</style>
+</head>
+<body>
+<h1>СТІНА ВІТАНЬ</h1>
+<p class="lead">Напиши привітання — його побачить увесь зал</p>
+<form id="f" autocomplete="off">
+  <div style="margin-bottom:14px"><label for="name">Твоє ім’я</label><input id="name" maxlength="20" placeholder="Наприклад, Олена"></div>
+  <div style="margin-bottom:14px"><label for="text">Привітання</label><textarea id="text" maxlength="100" placeholder="Щастя, здоров’я, гарного вечора!"></textarea><div class="cnt"><span id="n">0</span>/100</div></div>
+  <button id="go" type="submit">Надіслати</button>
+</form>
+<p class="err" id="err" role="alert"></p>
+<div class="ok" id="sent" hidden></div>
+<div class="list" id="mine"></div>
+
+<script src="../_shared/funhost-game.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const roomId = (new URLSearchParams(location.search).get('r') || '').toUpperCase();
+let wait = 0, pendingText = null, mod = true, shownNote = false;
+try { $('name').value = localStorage.getItem('gp_name') || ''; } catch (e) {}
+if (!roomId) { $('err').textContent = 'Немає коду кімнати. Скануй QR-код з екрана.'; $('go').disabled = true; }
+
+const client = FunHost.player({
+  game: 'greetings-wall', room: roomId,
+  onError: (msg) => { $('err').textContent = msg; },
+  onJoined: (m) => { mod = m.moderation; if (pendingText != null) { const t = pendingText; pendingText = null; send(t); } },
+  onMe: onMe,
+});
+$('text').oninput = () => { $('n').textContent = $('text').value.length; };
+$('f').onsubmit = (e) => {
+  e.preventDefault(); $('err').textContent = '';
+  const name = $('name').value.trim(), text = $('text').value.trim();
+  if (!name) return $('err').textContent = 'Впиши своє ім’я.';
+  if (!text) return $('err').textContent = 'Напиши кілька слів привітання.';
+  try { localStorage.setItem('gp_name', name); } catch (e2) {}
+  if (!client.joined) { pendingText = text; client.join(name); } else send(text);
+};
+function send(text) {
+  client.send({ t: 'greet', name: $('name').value.trim(), text });
+  $('text').value = ''; $('n').textContent = '0';
+  $('sent').hidden = false;
+  $('sent').textContent = mod ? 'Привітання надіслано на перевірку. Воно з’явиться на екрані після схвалення.' : 'Привітання надіслано! Дивись на екран.';
+}
+const LABEL = { pending: ['⏳ Чекає на перевірку', 'pending'], shown: ['✓ Зараз на екрані', 'shown'], done: ['✓ Було на екрані', 'done'], removed: ['Прибрано з екрана', 'removed'], rejected: ['Не пройшло перевірку', 'rejected'] };
+function onMe(m) {
+  wait = m.wait || 0;
+  $('go').disabled = !roomId || wait > 0;
+  $('go').textContent = wait > 0 ? 'Наступне привітання через ' + wait + ' с' : 'Надіслати';
+  if (m.note) { $('err').textContent = m.note; shownNote = true; } else if (shownNote) { $('err').textContent = ''; shownNote = false; }
+  const box = $('mine'); box.textContent = '';
+  (m.mine || []).forEach((x) => {
+    const d = document.createElement('div'); d.className = 'it';
+    const t = document.createElement('span'); t.textContent = x.text;
+    const l = LABEL[x.status] || ['', '']; const s = document.createElement('small'); s.className = 's-' + l[1]; s.textContent = l[0];
+    d.append(t, s); box.append(d);
+  });
+}
+</script>
+</body>
+</html>

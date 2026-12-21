@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Пульт · Стіна вітань</title>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="modpanel.css">
+<style>
+:root{--body:"Onest",system-ui,Arial,sans-serif;--display:"Unbounded","Arial Black",Impact,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{background:#0e1016;color:#f2f0ea;font-family:var(--body);padding:max(14px,env(safe-area-inset-top)) 14px max(24px,env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+h1{font-family:var(--display);font-size:18px;color:#ffc933;margin-bottom:4px}
+.st{font-size:13px;color:#8e93a6;margin-bottom:14px}
+.bad{color:#ff8a9a;font-weight:600;line-height:1.4}
+</style>
+</head>
+<body>
+<h1>ПУЛЬТ ВЕДУЧОГО</h1>
+<p class="st" id="st">Підключення…</p>
+<div id="panel"></div>
+<script src="../_shared/funhost-game.js"></script>
+<script src="modpanel.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+const roomId = (q.get('r') || '').toUpperCase(), key = q.get('k') || '';
+const panel = ModPanel.mount($('panel'), (m) => client.send(m));
+if (!roomId || !key) { $('st').textContent = 'Посилання пульта неповне. Скануй QR з екрана ведучого ще раз.'; $('st').className = 'st bad'; }
+const client = FunHost.player({
+  game: 'greetings-wall', room: roomId,
+  onError: (msg) => { $('st').textContent = msg; $('st').className = 'st bad'; },
+  onJoined: () => {},
+  onMe: (m) => {
+    if (!m.mod) { $('st').textContent = 'Це посилання не підходить для пульта. Скануй QR пульта з екрана ведучого.'; $('st').className = 'st bad'; return; }
+    $('st').className = 'st'; $('st').textContent = 'Підключено · гостей: ' + m.guests;
+    panel.update(m);
+  },
+});
+if (roomId && key) client.join('Пульт', { rk: key });
+</script>
+</body>
+</html>
