@@ -83,6 +83,59 @@ test("engine runs any game module: host, guests, limits, state, events", async (
   } finally { conns.forEach((c) => c.terminate()); handle.close(); server.close(); }
 });
 
+test("host_left: подія лише якщо ведучий не повернувся за hostGoneMs, і не раніше", async () => {
+  const server = http.createServer((q, r) => r.end("ok"));
+  const events = [];
+  // Короткий hostGoneMs для тесту (у проді — 20с); сама логіка перевіряється раз на ~30 тіків (≈1с).
+  const handle = attachGame(server, { game: tapGame, jwtSecret: SECRET, frontendUrl: "http://x", canHost: async () => true, onEvent: (e) => events.push(e), hostGoneMs: 50 });
+  await new Promise((r) => server.listen(0, r));
+  const port = server.address().port;
+  const conns = [];
+  try {
+    const host1 = open(port, "/ws/tap-test", cookie("u1")); conns.push(host1.ws); await host1.ready;
+    host1.send({ t: "host" });
+    const room = await host1.wait((m) => m.t === "room");
+
+    // Ведучий перезавантажив сторінку (закрив і одразу перепідключився тим самим room+key) — «завершено» не шлеться.
+    host1.ws.terminate();
+    await new Promise((r) => setTimeout(r, 200));
+    const host2 = open(port, "/ws/tap-test", cookie("u1")); conns.push(host2.ws); await host2.ready;
+    host2.send({ t: "host", room: room.id, key: room.key });
+    await host2.wait((m) => m.t === "room");
+    await new Promise((r) => setTimeout(r, 1300));
+    assert.ok(!events.some((e) => e.type === "host_left"), "перепідключення скасовує «завершено»");
+
+    // Тепер ведучий остаточно пішов і не повернувся.
+    host2.ws.terminate();
+    await new Promise((r) => setTimeout(r, 1300));
+    const left = events.find((e) => e.type === "host_left");
+    assert.ok(left, "подія host_left має зʼявитись після того, як ведучий не повернувся");
+    assert.equal(left.userId, "u1");
+    assert.equal(left.room, room.id);
+  } finally { conns.forEach((c) => c.terminate()); handle.close(); server.close(); }
+});
+
+test("findAllByHost: повертає всі активні кімнати одного акаунта (кілька вкладок)", async () => {
+  const server = http.createServer((q, r) => r.end("ok"));
+  const handle = attachGame(server, { game: tapGame, jwtSecret: SECRET, frontendUrl: "http://x", canHost: async () => true });
+  await new Promise((r) => server.listen(0, r));
+  const port = server.address().port;
+  const conns = [];
+  try {
+    const h1 = open(port, "/ws/tap-test", cookie("u1")); conns.push(h1.ws); await h1.ready;
+    h1.send({ t: "host" }); const r1 = await h1.wait((m) => m.t === "room");
+    const h2 = open(port, "/ws/tap-test", cookie("u1")); conns.push(h2.ws); await h2.ready;
+    h2.send({ t: "host" }); const r2 = await h2.wait((m) => m.t === "room");
+    const h3 = open(port, "/ws/tap-test", cookie("u2")); conns.push(h3.ws); await h3.ready;
+    h3.send({ t: "host" }); await h3.wait((m) => m.t === "room");
+
+    const mine = handle.findAllByHost("u1");
+    assert.equal(mine.length, 2);
+    assert.ok(mine.includes(r1.id) && mine.includes(r2.id));
+    assert.equal(handle.findAllByHost("u3").length, 0);
+  } finally { conns.forEach((c) => c.terminate()); handle.close(); server.close(); }
+});
+
 test("every registered game implements the module contract", () => {
   const required = ["id", "maxPlayers", "createState", "createPlayer", "joinedInfo", "onPlayerMessage", "onHostMessage", "tick", "hostState", "playerState"];
   const catalog = require("../src/modules/catalog/games.json").map((g) => g.id);

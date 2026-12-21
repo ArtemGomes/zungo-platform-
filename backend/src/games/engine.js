@@ -12,6 +12,7 @@ const TICK_MS = 33;
 const HOST_EVERY = 2;     // стан ведучому: кожен 2-й тік
 const PLAYER_EVERY = 5;   // стан гравцям: кожен 5-й тік
 const IDLE_ROOM_MS = 6 * 3600 * 1000;
+const HOST_GONE_MS = 20 * 1000; // скільки чекати після закриття сторінки ведучого, перш ніж вважати гру завершеною
 
 // Код кімнати: 6 цифр (як PIN), легко вписати з телефона на сторінці «Приєднатися».
 const rid = () => String(Math.floor(100000 + Math.random() * 900000));
@@ -42,7 +43,7 @@ function readCookie(header, name) {
  *   playerState(room, player, now) — об'єкт для гравця (поле t: "me" додає рушій)
  * api: { send, kick(pid, msg), clearPlayers(msg), emit(event) }
  */
-function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, services, codeTaken }) {
+function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, services, codeTaken, hostGoneMs = HOST_GONE_MS }) {
   const wsPath = `/ws/${game.id}`;
   const wss = new WebSocketServer({ noServer: true, maxPayload: game.maxPayload || 2048 });
   const rooms = new Map();
@@ -120,7 +121,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
         emit({ type: "room_created", userId: ws.userId, room: id, demo: Boolean(allowed && allowed.demoUntil) });
       }
       r.demoUntil = allowed && allowed.demoUntil ? allowed.demoUntil : 0;
-      r.host = ws; r.touched = Date.now();
+      r.host = ws; r.touched = Date.now(); r.hostLeftAt = null; // повернувся (перезавантажив сторінку) — «завершено» більше не спрацює
       ws.ctx = { role: "host", room: r.id };
       return send(ws, { t: "room", id: r.id, key: r.key });
     }
@@ -159,7 +160,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
     ws.on("close", () => {
       const c = ws.ctx; if (!c) return;
       const r = rooms.get(c.room); if (!r) return;
-      if (c.role === "host" && r.host === ws) r.host = null;
+      if (c.role === "host" && r.host === ws) { r.host = null; r.hostLeftAt = Date.now(); }
       if (c.role === "player") { const p = r.players.get(c.pid); if (p && p.ws === ws) { p.ws = null; p.off = Date.now(); } }
     });
     ws.on("error", () => {});
@@ -168,6 +169,14 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
   let tick = 0, last = Date.now();
   const timer = setInterval(() => {
     const now = Date.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; tick++;
+    if (tick % 30 === 0) for (const r of rooms.values()) {
+      // Ведучий закрив сторінку й не повернувся протягом HOST_GONE_MS — вважаємо гру завершеною
+      // (повідомлення в Telegram-бот), саму кімнату при цьому не видаляємо.
+      if (r.hostLeftAt && !r.host && now - r.hostLeftAt >= hostGoneMs) {
+        emit({ type: "host_left", userId: r.hostUserId, room: r.id });
+        r.hostLeftAt = null;
+      }
+    }
     for (const r of rooms.values()) {
       if (r.demoUntil && now >= r.demoUntil) {
         if (r.host) send(r.host, { t: "err", code: "demo_end", msg: "Демо на 5 хвилин завершено. Щоб продовжити, відкрийте доступ — тарифи на головній сторінці." });
@@ -210,6 +219,13 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
     findByHost(userId) {
       for (const r of rooms.values()) if (r.hostUserId === userId) return r.id;
       return null;
+    },
+    // Усі активні кімнати цього акаунта в межах цієї гри (один акаунт може запустити кілька
+    // кімнат одночасно, наприклад з різних вкладок) — для перемикача кімнат у Telegram-пульті.
+    findAllByHost(userId) {
+      const out = [];
+      for (const r of rooms.values()) if (r.hostUserId === userId) out.push({ id: r.id, touched: r.touched });
+      return out.sort((a, b) => b.touched - a.touched).map((x) => x.id);
     },
     // Лічильники для моніторингу: скільки кімнат, ведучих і гравців онлайн (без імен).
     stats() {

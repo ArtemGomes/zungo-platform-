@@ -94,6 +94,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   const tg = createTelegramRouter({ prisma, jwtSecret, bot, gameHub: gameHubProxy, frontendUrl, webhookSecret: telegramWebhookSecret });
   app.use("/api/telegram", tg.router);
   app.locals.notifyRoomCreated = tg.notifyRoomCreated;
+  app.locals.notifyRoomFinished = tg.notifyRoomFinished;
 
   app.use("/api", (req, res) => res.status(404).json({ error: "Не знайдено" }));
 

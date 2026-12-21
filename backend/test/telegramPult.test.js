@@ -55,6 +55,18 @@ async function setup(game) {
   return { port, handle, gameHub, close() { handle.close(); server.close(); } };
 }
 
+// Обидві гри з пультом модератора на одному сервері — для перевірки перемикача кімнат у боті.
+async function setupBoth() {
+  const server = http.createServer((q, r) => r.end("ok"));
+  const wall = attachGame(server, { game: wallGame, jwtSecret: SECRET, frontendUrl: "http://localhost:5173", canHost: async () => true });
+  const tree = attachGame(server, { game: treeGame, jwtSecret: SECRET, frontendUrl: "http://localhost:5173", canHost: async () => true });
+  await new Promise((r) => server.listen(0, r));
+  const port = server.address().port;
+  const handles = { "greetings-wall": wall, "photo-tree": tree };
+  const gameHub = { get: (id) => handles[id] };
+  return { port, gameHub, close() { wall.close(); tree.close(); server.close(); } };
+}
+
 test("Telegram-пульт: Стіна вітань — відкриття, схвалення й відхилення вітання", async () => {
   const s = await setup(wallGame);
   const { bot, calls } = fakeBot();
@@ -142,5 +154,80 @@ test("Telegram-пульт: Ялинка гостей — схвалити всі
     calls.length = 0;
     await pult.handleCallback({ id: "t1", data: `T:t:${room}:forest`, message: { chat: { id: 42 }, message_id: 1 } });
     await host.wait((m) => m.t === "state" && m.settings.theme === "forest");
+  } finally { conns.forEach((c) => c.close()); pult.close(); s.close(); }
+});
+
+test("Telegram-пульт: гру завершено (ведучий пішов) закриває пульт у боті", async () => {
+  const s = await setup(wallGame);
+  const { bot, calls } = fakeBot();
+  const pult = createPultManager({ bot, gameHub: s.gameHub, frontendUrl: "http://localhost:5173", findUserIdByChat: async () => HOST_USER });
+  const conns = [];
+  try {
+    const host = client(s.port, "/ws/greetings-wall", true); conns.push(host); await host.opened;
+    host.send({ t: "host" });
+    const room = (await host.wait((m) => m.t === "room")).id;
+
+    await pult.handleCallback({ id: "o1", data: `o:g:${room}`, message: { chat: { id: 777 }, message_id: 1 } });
+    const control = calls.find((c) => c[0] === "sendMessage" && /модерації/.test(c[1].text));
+    assert.ok(control, "пульт відкрито й панель керування надіслана");
+
+    calls.length = 0;
+    await pult.notifyRoomFinished("greetings-wall", room, HOST_USER, 777);
+    const closed = calls.find((c) => c[0] === "editMessageText" && /закрито/.test(c[1].text));
+    assert.ok(closed, "панель керування позначена як закрита");
+    const finished = calls.find((c) => c[0] === "sendMessage" && /завершено/.test(c[1].text));
+    assert.ok(finished, "надіслано повідомлення про завершення гри");
+    assert.match(finished[1].text, /Стіна вітань/);
+  } finally { conns.forEach((c) => c.close()); pult.close(); s.close(); }
+});
+
+test("Telegram-пульт: перемикач кімнат, коли активно кілька ігор одночасно", async () => {
+  const s = await setupBoth();
+  const { bot, calls } = fakeBot();
+  const pult = createPultManager({ bot, gameHub: s.gameHub, frontendUrl: "http://localhost:5173", findUserIdByChat: async () => HOST_USER });
+  const conns = [];
+  try {
+    const wallHost = client(s.port, "/ws/greetings-wall", true); conns.push(wallHost); await wallHost.opened;
+    wallHost.send({ t: "host" });
+    const wallRoom = (await wallHost.wait((m) => m.t === "room")).id;
+
+    const treeHost = client(s.port, "/ws/photo-tree", true); conns.push(treeHost); await treeHost.opened;
+    treeHost.send({ t: "host" });
+    const treeRoom = (await treeHost.wait((m) => m.t === "room")).id;
+
+    // Відкриваємо пульт «Стіни вітань» — у панелі має зʼявитись рядок перемикання на «Ялинку».
+    await pult.handleCallback({ id: "o1", data: `o:g:${wallRoom}`, message: { chat: { id: 55 }, message_id: 1 } });
+    let control = calls.find((c) => c[0] === "sendMessage" && /Стіна вітань/.test(c[1].text));
+    let kb = control[1].extra.reply_markup.inline_keyboard;
+    let switchRow = kb.find((row) => row.some((b) => b.callback_data === `o:t:${treeRoom}`));
+    assert.ok(switchRow, "є кнопка перемикання на другу активну кімнату (ялинку)");
+    assert.match(switchRow[0].text, new RegExp(treeRoom));
+
+    // Тиснемо на неї — має відкритись пульт «Ялинки», і вже в ньому — перемикач назад на «Стіну».
+    calls.length = 0;
+    await pult.handleCallback({ id: "o2", data: `o:t:${treeRoom}`, message: { chat: { id: 55 }, message_id: 1 } });
+    control = calls.find((c) => c[0] === "sendMessage" && /Ялинка гостей/.test(c[1].text));
+    assert.ok(control, "перемикач справді відкрив пульт другої кімнати");
+    kb = control[1].extra.reply_markup.inline_keyboard;
+    switchRow = kb.find((row) => row.some((b) => b.callback_data === `o:g:${wallRoom}`));
+    assert.ok(switchRow, "і назад є кнопка перемикання на першу кімнату");
+  } finally { conns.forEach((c) => c.close()); pult.close(); s.close(); }
+});
+
+test("Telegram-пульт: якщо активна лише одна кімната — рядка перемикання немає", async () => {
+  const s = await setup(wallGame);
+  const { bot, calls } = fakeBot();
+  const pult = createPultManager({ bot, gameHub: s.gameHub, frontendUrl: "http://localhost:5173", findUserIdByChat: async () => HOST_USER });
+  const conns = [];
+  try {
+    const host = client(s.port, "/ws/greetings-wall", true); conns.push(host); await host.opened;
+    host.send({ t: "host" });
+    const room = (await host.wait((m) => m.t === "room")).id;
+
+    await pult.handleCallback({ id: "o1", data: `o:g:${room}`, message: { chat: { id: 55 }, message_id: 1 } });
+    const control = calls.find((c) => c[0] === "sendMessage" && /Стіна вітань/.test(c[1].text));
+    const kb = control[1].extra.reply_markup.inline_keyboard;
+    const hasOtherRoomButton = kb.some((row) => row.some((b) => b.callback_data.startsWith("o:") && b.callback_data !== `o:g:${room}`));
+    assert.equal(hasOtherRoomButton, false, "немає кнопок на інші кімнати, бо активна лише одна");
   } finally { conns.forEach((c) => c.close()); pult.close(); s.close(); }
 });
