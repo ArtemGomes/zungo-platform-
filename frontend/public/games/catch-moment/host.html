@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Лови мить</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0e1f;--ink:#f4f1e8;--muted:#98a0bd;--flash:#ffe14d;--pink:#ff4f8b;--teal:#35d0c0;--line:#2a3157;
+  --display:"Unbounded","Arial Black",Impact,sans-serif;--body:"Onest",system-ui,Arial,sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:radial-gradient(90% 70% at 15% 0%,#26206b 0,transparent 60%),radial-gradient(80% 70% at 100% 100%,#0b5d69 0,transparent 60%),var(--bg);color:var(--ink);font-family:var(--body);overflow:hidden}
+button{font:700 clamp(13px,1.15vw,18px) var(--body);color:var(--ink);background:#232a52;border:1px solid #3a4378;border-radius:12px;padding:.65em 1.1em;cursor:pointer}
+button:hover{border-color:var(--flash)}
+button.go{background:var(--flash);color:#201a02;border-color:var(--flash);font-weight:800}
+button:disabled{opacity:.4;cursor:default}
+#view{position:absolute;inset:0 0 8.5vh 0;padding:3.5vh 3vw 0;display:flex;flex-direction:column;align-items:center;overflow:hidden}
+h1{font-family:var(--display);font-size:clamp(26px,4vw,72px);line-height:1.05;text-align:center;color:var(--flash);text-shadow:0 .25vw 0 #b8334d}
+.sub{font-size:clamp(16px,2vw,34px);text-align:center;margin-top:1.2vh;color:#dfe3f6}
+.sub b{color:var(--flash)}
+.chips{display:flex;flex-wrap:wrap;gap:.6vw;justify-content:center;max-width:70vw}
+.chip{background:#1b2150;border:1px solid var(--line);border-radius:99px;padding:.35em 1em;font-weight:600;font-size:clamp(12px,1.2vw,20px);display:flex;align-items:center;gap:.5em}
+.chip i{width:.8em;height:.8em;border-radius:50%;display:inline-block}
+.chip.off{opacity:.45}
+/* ---- лобі ---- */
+#lobby{display:flex;gap:5vw;align-items:center;justify-content:center;flex:1;width:100%}
+#lobby .l{width:25vw;min-width:230px;text-align:center}
+.qrbox{background:#fff;border-radius:2vh;padding:1.6vh;line-height:0;width:100%;max-width:38vh;margin:0 auto}
+#qr svg{width:100%;height:auto;display:block}
+.code{font-family:var(--display);font-size:clamp(22px,3vw,52px);letter-spacing:.08em;margin-top:1.4vh}
+#lobby .r{max-width:44vw}
+.steps{list-style:none;margin:2.6vh 0;display:flex;flex-direction:column;gap:1.6vh}
+.steps li{font-size:clamp(15px,1.7vw,28px);display:flex;gap:.8em;align-items:center}
+.steps b{flex:none;width:1.9em;height:1.9em;border-radius:50%;background:var(--flash);color:#201a02;display:grid;place-items:center}
+/* ---- полароїди ---- */
+.board{display:flex;flex-wrap:wrap;gap:1.4vw;justify-content:center;align-content:center;flex:1;width:100%;padding:1vh 1vw 2vh;overflow:hidden}
+.pol{width:var(--w);background:#fff;padding:calc(var(--w)*.055) calc(var(--w)*.055) 0;border-radius:.4vw;box-shadow:0 1.4vh 3vh rgba(0,0,0,.5);transform:rotate(var(--r,0deg));position:relative;color:#1a1a24;flex:none}
+.pol .ph{width:100%;aspect-ratio:4/5;background:#1a1d3a center/cover no-repeat;position:relative;overflow:hidden}
+.pol .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.pol .cap{font-weight:800;font-size:calc(var(--w)*.1);padding:calc(var(--w)*.05) 0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pol.empty .ph{display:grid;place-items:center;font-family:var(--display);font-size:calc(var(--w)*.3);color:#3a4378;background:#14183a}
+.pol.empty{background:#1b2150;box-shadow:none;border:2px dashed #3a4378}
+.pol.empty .cap{color:var(--muted)}
+.pol.pop{animation:pop .55s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:translateY(-60vh) rotate(25deg) scale(.4);opacity:0}to{transform:rotate(var(--r,0deg));opacity:1}}
+.pol .flash{position:absolute;inset:0;background:#fff;animation:fl .5s ease-out forwards;pointer-events:none}
+@keyframes fl{from{opacity:.9}to{opacity:0}}
+.pol.out .ph{filter:grayscale(1) brightness(.45)}
+.pol.out::after{content:"✕";position:absolute;left:0;right:0;top:calc(var(--w)*.18);text-align:center;font:800 calc(var(--w)*.5)/1 var(--body);color:#ff4f5e;text-shadow:0 0 .6vw #000}
+.pol.judge{cursor:pointer;transition:transform .15s}
+.pol.judge:hover{transform:rotate(var(--r,0deg)) scale(1.04)}
+.pol.fav{outline:.35vw solid var(--pink);outline-offset:.2vw}
+.pol.fav::before{content:"💖";position:absolute;right:-.8vw;top:-1.4vw;font-size:calc(var(--w)*.28);z-index:2}
+/* ---- таймер ---- */
+.timer{font-family:var(--display);font-size:clamp(50px,9vw,170px);line-height:1;color:var(--flash);text-shadow:0 .4vw 0 #b8334d;min-width:2ch;text-align:center}
+.timer.low{color:#ff5a6a;animation:pulse .5s infinite alternate}
+@keyframes pulse{to{transform:scale(1.12)}}
+.target{margin-top:1vh;font-size:clamp(16px,2vw,34px);background:#0c3a44;border:2px solid var(--teal);border-radius:99px;padding:.3em 1.2em}
+.hint{font-size:clamp(12px,1.2vw,19px);color:var(--muted);margin-top:1vh;text-align:center}
+.big{font-size:clamp(70px,11vw,200px);line-height:1;margin:2vh 0}
+.eq{display:flex;gap:.5vw;height:12vh;align-items:flex-end;margin-top:2vh}
+.eq i{width:1vw;background:linear-gradient(var(--pink),var(--teal));border-radius:.3vw;animation:eq 1s infinite ease-in-out alternate}
+@keyframes eq{from{height:12%}to{height:100%}}
+/* ---- фінал ---- */
+#final{width:100%;flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;padding-bottom:3vh}
+.winrow{display:flex;gap:3vw;justify-content:center;margin:2vh 0 5vh;flex-wrap:wrap}
+#final>*{flex:none}
+.gal h2{font-family:var(--display);font-size:clamp(18px,2vw,34px);text-align:center;margin:2vh 0 .4vh;color:var(--pink)}
+.confetti{position:fixed;top:-5vh;width:.9vw;height:1.4vw;z-index:5;animation:fall linear forwards;pointer-events:none}
+@keyframes fall{to{transform:translateY(115vh) rotate(720deg)}}
+/* ---- панель управління ---- */
+#bar{position:fixed;left:0;right:0;bottom:0;height:8.5vh;display:flex;gap:1vw;align-items:center;justify-content:center;background:rgba(8,10,28,.78);border-top:1px solid var(--line);z-index:10;padding:0 2vw}
+#bar .info{position:absolute;left:1.4vw;font-size:clamp(11px,1vw,16px);color:var(--muted)}
+#bar .go{font-size:clamp(15px,1.5vw,24px);padding:.6em 1.6em}
+#bar .right{position:absolute;right:1.4vw;display:flex;gap:.6vw}
+#drawer{position:fixed;top:0;right:0;bottom:8.5vh;width:min(560px,92vw);background:#10143a;border-left:1px solid var(--line);z-index:20;padding:20px;overflow:auto;transform:translateX(105%);transition:transform .25s}
+#drawer.open{transform:none}
+#drawer h3{font-family:var(--display);font-size:18px;color:var(--flash);margin:6px 0 10px}
+#drawer label{display:block;color:var(--muted);font-size:14px;margin:12px 0 4px}
+#drawer input,#drawer select{font:600 16px var(--body);background:#1b2150;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%}
+.trow{display:grid;grid-template-columns:48px 1fr 1.5fr 36px;gap:6px;margin-bottom:6px;align-items:center}
+.trow .sel{background:none;border:2px solid var(--line);border-radius:10px;padding:6px;font-size:20px}
+.trow.cur .sel{border-color:var(--flash);background:#2a2a10}
+.trow button{padding:8px}
+#drawer p{font-size:13px;color:var(--muted);line-height:1.4;margin:6px 0}
+#toast{position:fixed;left:50%;top:3vh;transform:translateX(-50%);background:#1b2150;border:1px solid var(--flash);padding:.5em 1.2em;border-radius:99px;z-index:30;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="toast"></div>
+<div id="bar"><div class="info" id="info"></div><div id="acts"></div><div class="right"><button id="bSound" title="Звук (S)">🔊</button><button id="bFs" title="На весь екран (F)">⛶</button><button id="bSet" title="Налаштування та слова (H)">⚙ Слова</button></div></div>
+<div id="drawer">
+  <h3>Налаштування</h3>
+  <label for="secs">Скільки секунд на селфі</label>
+  <select id="secs"></select>
+  <h3 style="margin-top:22px">Слова-підказки</h3>
+  <p>Оберіть слово, яке зараз прозвучить у пісні (кнопка зліва; також клавіші 1–9). Його не видно залу, а в кінці раунду воно покаже, що треба було зняти. Зачиняйте це вікно (Esc), поки гості дивляться на екран.</p>
+  <div id="trigs"></div>
+  <div style="display:flex;gap:8px;margin-top:10px"><button id="tAdd">+ Додати слово</button><button id="tReset">Стандартні</button></div>
+  <button id="dClose" style="margin-top:18px;width:100%" class="go">Готово</button>
+</div>
+<script src="../_shared/qrcode.js"></script>
+<script src="../_shared/funhost-game.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const DEF = [
+  { emoji: "🍷", word: "вино", task: "селфі з келихом" },
+  { emoji: "🙌", word: "руки вгору", task: "селфі з піднятими руками" },
+  { emoji: "🎧", word: "діджей", task: "селфі в образі діджея" },
+  { emoji: "💍", word: "наречений / наречена", task: "селфі з молодятами або з обручкою" },
+  { emoji: "🍾", word: "шампанське", task: "селфі з пляшкою чи келихом шампанського" },
+  { emoji: "💃", word: "танці", task: "селфі в танцювальній позі" },
+  { emoji: "😘", word: "кохання", task: "селфі з повітряним поцілунком" },
+  { emoji: "🎂", word: "торт", task: "селфі з тортом або зі свічкою" },
+];
+let settings = { secs: 30, triggers: DEF.map((t) => Object.assign({}, t)) };
+try { const s = JSON.parse(localStorage.getItem('fh_moment_settings') || 'null'); if (s && Array.isArray(s.triggers)) settings = s; } catch (e) {}
+let trig = null, S = null, sound = true;
+const save = () => { try { localStorage.setItem('fh_moment_settings', JSON.stringify(settings)); } catch (e) {} };
+
+const host = FunHost.host({ game: 'catch-moment', title: 'Лови мить', hello: () => ({ settings }), onState, onRoom: (m, url) => { window.__url = url; paintQr(); } });
+
+// ---------- звук ----------
+let ac = null;
+function audio() { if (!sound) return null; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} return ac; }
+function tone(f, d, type, vol, at) { const a = audio(); if (!a) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + (at || 0); o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(vol || .15, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + .02); }
+function shutter() { const a = audio(); if (!a) return; const n = a.sampleRate * .09, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); const s = a.createBufferSource(), g = a.createGain(); g.gain.value = .3; s.buffer = b; s.connect(g); g.connect(a.destination); s.start(); tone(1800, .05, 'square', .05); }
+function fanfare() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .35, 'triangle', .18, i * .14)); tone(1047, .9, 'triangle', .2, .6); }
+function confetti() { const c = ['#ffe14d', '#ff4f8b', '#35d0c0', '#fff', '#8c7bff']; for (let i = 0; i < 90; i++) { const d = document.createElement('div'); d.className = 'confetti'; d.style.left = Math.random() * 100 + 'vw'; d.style.background = c[i % 5]; d.style.animationDuration = (2.5 + Math.random() * 3) + 's'; d.style.animationDelay = Math.random() * 1.2 + 's'; document.body.append(d); setTimeout(() => d.remove(), 7500); } }
+
+// ---------- допоміжне ----------
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const hue = (h) => 'hsl(' + h + ' 80% 62%)';
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1400); }
+function sizeFor(n, judge) { const t = judge ? [[4, 19], [8, 14.5], [15, 10.5], [30, 7.6], [60, 5.4]] : [[6, 12], [12, 9], [24, 6.6], [48, 4.8]]; for (const [m, w] of t) if (n <= m) return w; return judge ? 4 : 3.6; }
+const rot = (i) => ((i * 37) % 9 - 4) + 'deg';
+function pol(shot, label, w, i, opt) {
+  opt = opt || {};
+  const p = el('div', 'pol' + (opt.cls ? ' ' + opt.cls : '')); p.style.setProperty('--w', w + 'vw'); p.style.setProperty('--r', rot(i));
+  const ph = el('div', 'ph');
+  if (shot) { const im = new Image(); im.alt = ''; im.src = '/api/moment-photo/' + S.room + '/' + shot.id; ph.append(im); } else ph.textContent = opt.num || '?';
+  p.append(ph, el('div', 'cap', label)); return p;
+}
+function chips(list) { const d = el('div', 'chips'); list.forEach((x) => { const c = el('div', 'chip' + (x.on === false ? ' off' : '')); const i = el('i'); i.style.background = hue(x.hue || 200); c.append(i, document.createTextNode(x.name)); d.append(c); }); return d; }
+
+// ---------- відмальовування ----------
+let sig = '', seen = new Set(), lastPhase = '';
+function onState(m) {
+  S = m; if (m.trig != null && trig == null) trig = m.trig;
+  const key = JSON.stringify([m.phase, m.round, m.lobby, m.alive, m.slots, m.waiting, m.judge, m.lastOut, m.winners, m.gallery && m.gallery.length, m.fav, m.trigInfo, m.count]);
+  if (key !== sig) { const prev = sig; sig = key; draw(m, prev); }
+  const tm = document.getElementById('tm'); if (tm) { tm.textContent = m.left; tm.classList.toggle('low', m.left <= 5); }
+  if (m.phase === 'shoot' && m.left <= 5 && m.left > 0 && state.beep !== m.left) { state.beep = m.left; tone(880, .12, 'square', .08); }
+  if (m.phase !== lastPhase) { if (m.phase === 'shoot') { tone(660, .15, 'triangle', .2); tone(990, .25, 'triangle', .2, .15); } if (m.phase === 'final') { fanfare(); confetti(); } lastPhase = m.phase; }
+  bar(m);
+}
+const state = { beep: -1 };
+function draw(m) {
+  const v = $('view'); v.textContent = '';
+  const w = (n, j) => sizeFor(n, j);
+  if (m.phase === 'lobby') {
+    const box = el('div'); box.id = 'lobby';
+    const l = el('div', 'l'); const q = el('div', 'qrbox'); q.innerHTML = '<div id="qr"></div>'; l.append(q, el('div', 'code', m.room || ''), el('div', 'hint')); l.lastChild.id = 'link';
+    const r = el('div', 'r'); r.append(el('h1', '', 'Лови мить'));
+    const ul = el('ul', 'steps');
+    [['Наведи камеру на QR-код і впиши своє ім’я'], ['Дозволь камеру в телефоні'], ['Слухай пісню: щойно прозвучить слово — знімай селфі!']].forEach((t, i) => { const li = el('li'); li.append(el('b', '', String(i + 1)), document.createTextNode(t[0])); ul.append(li); });
+    r.append(ul, el('div', 'sub', 'Гравців: ' + (m.lobby || []).filter((p) => p.on).length));
+    r.append(chips(m.lobby || [])); box.append(l, r); v.append(box);
+    if (window.__url) paintQr();
+  } else if (m.phase === 'listen') {
+    v.append(el('h1', '', 'Раунд ' + m.round), el('div', 'big', '🎧'), el('div', 'sub', 'Слухайте пісню!'), el('div', 'hint', 'Щойно прозвучить слово-підказка — ведучий натисне «Знімаємо!»'));
+    const eq = el('div', 'eq'); for (let i = 0; i < 28; i++) { const b = el('i'); b.style.animationDelay = (i * -0.13) + 's'; b.style.animationDuration = (0.6 + (i % 5) * 0.17) + 's'; eq.append(b); } v.append(eq);
+    const c = chips(m.alive); c.style.marginTop = '3vh'; v.append(c);
+  } else if (m.phase === 'shoot') {
+    const top = el('div'); top.style.cssText = 'display:flex;align-items:center;gap:3vw'; const t = el('div', 'timer', String(m.left)); t.id = 'tm';
+    const tt = el('div'); tt.append(el('h1', '', 'Знімай!'), el('div', 'sub', 'Селфі на тему слова з пісні')); top.append(t, tt); v.append(top);
+    const b = el('div', 'board'); const ww = w(m.slots.length);
+    m.slots.forEach((s, i) => { const id = s && s.id; const isNew = id && !seen.has(id); if (id) seen.add(id); b.append(pol(s, s ? (s.n && (i + 1) + ' · ' + s.name) : 'чекаємо…', ww, i, { cls: (s ? '' : 'empty') + (isNew ? ' pop' : ''), num: String(i + 1) })); if (isNew) shutter(); });
+    v.append(b); if (m.waiting.length) v.append(el('div', 'hint', 'Ще ловлять: ' + m.waiting.join(', ')));
+  } else if (m.phase === 'judge') {
+    v.append(el('h1', '', 'Раунд ' + m.round + ': хто пройшов?'));
+    if (m.trigInfo) v.append(el('div', 'target', 'Потрібно було: ' + m.trigInfo.emoji + ' ' + (m.trigInfo.task || m.trigInfo.word)));
+    v.append(el('div', 'hint', 'Натисніть на фото, яке не підходить: ця людина вибуває. Хто не встиг, уже відмічений.'));
+    const b = el('div', 'board'); const ww = w(m.judge.length, true);
+    m.judge.forEach((j, i) => { const p = pol(j.shot, (j.shot ? (i + 1) + ' · ' : 'не встиг · ') + j.name, ww, i, { cls: 'judge' + (j.out ? ' out' : ''), num: '⌛' }); p.onclick = () => host.send({ t: 'toggle', pid: j.pid }); b.append(p); });
+    v.append(b);
+  } else if (m.phase === 'wait') {
+    v.append(el('h1', '', 'Раунд ' + m.round + ' завершено'));
+    v.append(el('div', 'sub', m.lastOut.length ? 'Вибувають: ' + m.lastOut.join(', ') : 'Цього разу ніхто не вибув'));
+    v.append(el('div', 'sub', 'Лишилось у грі: ' + m.alive.length)); const c = chips(m.alive); c.style.marginTop = '3vh'; v.append(c);
+  } else if (m.phase === 'final') {
+    const f = el('div'); f.id = 'final';
+    const wins = m.winners || [];
+    f.append(el('h1', '', wins.length === 1 ? 'Переможець!' : 'Фіналісти!'));
+    const row = el('div', 'winrow'); const ww = wins.length <= 1 ? 17 : wins.length <= 3 ? 13 : 9;
+    wins.forEach((x, i) => row.append(pol(x.shot, '🏆 ' + x.name, ww, i, {}))); f.append(row);
+    if (m.gallery && m.gallery.length) {
+      const g = el('div', 'gal'); g.append(el('h2', '', 'Фото вечора')); g.append(el('div', 'hint', 'Натисніть на найкраще фото — воно отримає приз глядацьких симпатій 💖'));
+      const b = el('div', 'board'); b.style.flex = 'none'; const gw = sizeFor(m.gallery.length) * .9;
+      m.gallery.forEach((s, i) => { const p = pol(s, s.name, gw, i, { cls: 'judge' + (m.fav === s.id ? ' fav' : '') }); p.onclick = () => host.send({ t: 'fav', id: m.fav === s.id ? null : s.id }); b.append(p); });
+      g.append(b); f.append(g);
+    }
+    v.append(f);
+  }
+}
+function bar(m) {
+  const acts = $('acts'), key = m.phase + m.alive.length + (m.count > 0);
+  $('info').textContent = m.phase === 'lobby' ? '' : 'Раунд ' + m.round + ' · у грі: ' + m.alive.length;
+  if (acts.dataset.k === key) return; acts.dataset.k = key; acts.textContent = '';
+  const add = (t, cls, msg, dis) => { const b = el('button', cls, t); b.disabled = Boolean(dis); b.onclick = () => host.send(msg); acts.append(b); acts.append(document.createTextNode(' ')); };
+  if (m.phase === 'lobby') add('▶ Почати гру', 'go', { t: 'newround', i: trig }, (m.lobby || []).filter((p) => p.on).length < 2);
+  else if (m.phase === 'listen') { add('📸 Прозвучало слово — знімаємо!', 'go', { t: 'go' }); add('Завершити гру', '', { t: 'finish' }); }
+  else if (m.phase === 'shoot') add('Завершити зйомку', 'go', { t: 'endshoot' });
+  else if (m.phase === 'judge') add('✓ Підтвердити', 'go', { t: 'confirm' });
+  else if (m.phase === 'wait') { add('▶ Наступний раунд', 'go', { t: 'newround', i: trig }); add('Завершити гру', '', { t: 'finish' }); }
+  else if (m.phase === 'final') { add('↻ Грати ще раз', 'go', { t: 'restart' }); const a = el('a'); a.href = '/'; a.append(el('button', '', '← На головну')); acts.append(a); }
+}
+function primary() { const b = $('acts').querySelector('button.go'); if (b && !b.disabled) b.click(); }
+
+// ---------- QR ----------
+function paintQr() { if (!window.qrcode || !window.__url || !$('qr')) return; if ($('link')) $('link').textContent = window.__url.replace(/^https?:\/\//, ''); const q = window.qrcode(0, 'M'); q.addData(window.__url); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); }
+
+// ---------- панель слів ----------
+function renderDrawer() {
+  const sel = $('secs'); sel.textContent = ''; [15, 20, 30, 45, 60].forEach((s) => { const o = el('option', '', s + ' с'); o.value = s; if (s === settings.secs) o.selected = true; sel.append(o); });
+  const box = $('trigs'); box.textContent = '';
+  settings.triggers.forEach((t, i) => {
+    const row = el('div', 'trow' + (trig === i ? ' cur' : ''));
+    const s = el('button', 'sel', t.emoji || '📸'); s.title = 'Це слово зараз у пісні'; s.onclick = () => { trig = trig === i ? null : i; host.send({ t: 'trig', i: trig }); renderDrawer(); };
+    const e = el('input'); e.value = t.emoji; e.maxLength = 4; e.style.display = 'none';
+    const w = el('input'); w.value = t.word; w.placeholder = 'Слово в пісні'; w.maxLength = 30; w.oninput = () => { t.word = w.value; push(); };
+    const k = el('input'); k.value = t.task; k.placeholder = 'Що зняти'; k.maxLength = 60; k.oninput = () => { t.task = k.value; push(); };
+    const d = el('button', '', '✕'); d.onclick = () => { settings.triggers.splice(i, 1); if (trig === i) trig = null; else if (trig > i) trig--; push(); renderDrawer(); };
+    row.append(s, w, k, d); box.append(row);
+  });
+}
+function push() { save(); host.send({ t: 'settings', settings }); }
+$('secs').onchange = () => { settings.secs = Number($('secs').value); push(); };
+$('tAdd').onclick = () => { if (settings.triggers.length < 20) { settings.triggers.push({ emoji: '📸', word: '', task: '' }); renderDrawer(); } };
+$('tReset').onclick = () => { settings.triggers = DEF.map((t) => Object.assign({}, t)); trig = null; push(); renderDrawer(); };
+const drawer = (on) => { $('drawer').classList.toggle('open', on); if (on) renderDrawer(); };
+$('bSet').onclick = () => drawer(!$('drawer').classList.contains('open'));
+$('dClose').onclick = () => drawer(false);
+$('bFs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
+$('bSound').onclick = () => { sound = !sound; $('bSound').textContent = sound ? '🔊' : '🔇'; audio(); };
+addEventListener('keydown', (e) => {
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { if (e.key === 'Escape') drawer(false); return; }
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); audio(); primary(); }
+  else if (e.key === 'Escape') drawer(false);
+  else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') $('bSet').click();
+  else if (e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А') $('bFs').click();
+  else if (e.key === 's' || e.key === 'S' || e.key === 'і' || e.key === 'І') $('bSound').click();
+  else if (/^[1-9]$/.test(e.key) && settings.triggers[+e.key - 1]) { trig = +e.key - 1; host.send({ t: 'trig', i: trig }); toast('Слово обрано ✓'); }
+});
+// Після першого кліку дозволяємо звук.
+addEventListener('pointerdown', () => audio(), { once: true });
+</script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const crypto = require("node:crypto");
+const jwt = require("jsonwebtoken");
+const WebSocket = require("ws");
+const { attachGame } = require("../src/games/engine");
+const game = require("../src/games/catch-moment/game");
+
+const SECRET = "x".repeat(40);
+const cookie = `funhost_token=${jwt.sign({ sub: "u1" }, SECRET)}`;
+const jpeg = () => "data:image/jpeg;base64," + Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), crypto.randomBytes(300)]).toString("base64");
+
+async function setup() {
+  const server = http.createServer((req, res) => res.end("ok"));
+  const hub = attachGame(server, { game, jwtSecret: SECRET, frontendUrl: "http://localhost:5173", canHost: async () => true });
+  await new Promise((r) => server.listen(0, r));
+  return { port: server.address().port, close() { hub.close(); server.close(); } };
+}
+function client(port, withCookie) {
+  const ws = new WebSocket(`ws://localhost:${port}/ws/catch-moment`, { headers: withCookie ? { cookie } : {} });
+  const queue = [], waiting = [];
+  ws.on("message", (d) => {
+    const m = JSON.parse(d); const i = waiting.findIndex((w) => w.pred(m));
+    if (i >= 0) waiting.splice(i, 1)[0].resolve(m); else queue.push(m);
+  });
+  return {
+    opened: new Promise((r) => ws.on("open", r)),
+    send: (o) => ws.send(JSON.stringify(o)),
+    wait(pred, ms = 3000) {
+      // найсвіжіший стан: викидаємо застарілі повідомлення, що не підходять
+      const i = queue.findIndex(pred); if (i >= 0) return Promise.resolve(queue.splice(i, 1)[0]);
+      return new Promise((resolve, reject) => { waiting.push({ pred, resolve }); setTimeout(() => reject(new Error("timeout")), ms).unref(); });
+    },
+    close: () => ws.terminate(),
+  };
+}
+async function guest(s, id, name) {
+  const g = client(s.port); await g.opened;
+  g.send({ t: "join", room: id, name });
+  await g.wait((m) => m.t === "joined");
+  return g;
+}
+
+test("settings are cleaned", () => {
+  const s = game.cleanSettings({ secs: 7, triggers: [{ emoji: "🍷", word: "<b>вино</b>", task: "x" }, { word: "", task: "" }, null] });
+  assert.equal(s.secs, 30); assert.equal(s.triggers.length, 1); assert.ok(!s.triggers[0].word.includes("<"));
+  assert.ok(game.cleanSettings().triggers.length >= 5);
+});
+
+test("full flow: round, photos in order, judging, elimination, winner, gallery prize", async () => {
+  const s = await setup();
+  try {
+    const host = client(s.port, true); await host.opened;
+    host.send({ t: "host", settings: { secs: 15 } });
+    const room = await host.wait((m) => m.t === "room"); const id = room.id;
+    const a = await guest(s, id, "Оля"), b = await guest(s, id, "Богдан"), c = await guest(s, id, "Ірина");
+    const st = (pred) => host.wait((m) => m.t === "state" && pred(m));
+
+    // photo before the round is ignored
+    a.send({ t: "shot", photo: jpeg() });
+    host.send({ t: "newround", i: 1 });
+    await st((m) => m.phase === "listen" && m.alive.length === 3 && m.trigInfo && m.trigInfo.word === "руки вгору");
+    a.send({ t: "shot", photo: jpeg() });                 // ще не «знімаємо»
+    host.send({ t: "go" });
+    await st((m) => m.phase === "shoot" && m.left > 0);
+    b.send({ t: "shot", photo: "data:image/jpeg;base64,AAAA" });   // не справжній JPEG
+    c.send({ t: "shot", photo: jpeg() });
+    a.send({ t: "shot", photo: jpeg() });
+    a.send({ t: "shot", photo: jpeg() });                 // другий раз ігнорується
+    const sh = await st((m) => m.phase === "shoot" && m.slots.filter(Boolean).length === 2);
+    assert.equal(sh.slots[0].name, "Ірина"); assert.equal(sh.slots[1].name, "Оля"); assert.deepEqual(sh.waiting, ["Богдан"]);
+    const me = await a.wait((m) => m.t === "me" && m.phase === "shoot" && m.sent);
+    assert.equal(me.sent, true);
+    const photoId = sh.slots[0].id;
+    assert.ok(game.getPhoto(id, photoId) && game.getPhoto(id, photoId)[0] === 0xff);
+
+    host.send({ t: "endshoot" });
+    const j = await st((m) => m.phase === "judge");
+    assert.equal(j.judge.length, 3);
+    assert.equal(j.judge.find((x) => x.name === "Богдан").out, true);      // не встиг
+    host.send({ t: "toggle", pid: j.judge.find((x) => x.name === "Оля").pid });
+    host.send({ t: "toggle", pid: j.judge.find((x) => x.name === "Богдан").pid });   // помилував
+    await st((m) => m.phase === "judge" && m.judge.filter((x) => x.out).length === 1 && m.judge.find((x) => x.name === "Оля").out);
+    host.send({ t: "confirm" });
+    const w = await st((m) => m.phase === "wait");         // Оля вибула, Богдана помилували
+    assert.deepEqual(w.lastOut, ["Оля"]); assert.equal(w.alive.length, 2);
+    const mine = await a.wait((m) => m.t === "me" && m.result === "out"); assert.equal(mine.alive, false);
+    host.send({ t: "newround" });
+    await st((m) => m.phase === "listen" && m.round === 2);
+  } finally { s.close(); }
+});
+
+test("round with everyone marked out eliminates nobody; finish gives finalists; prize and restart", async () => {
+  const s = await setup();
+  try {
+    const host = client(s.port, true); await host.opened;
+    host.send({ t: "host", settings: {} });
+    const { id } = await host.wait((m) => m.t === "room");
+    const a = await guest(s, id, "А"), b = await guest(s, id, "Б");
+    const st = (pred) => host.wait((m) => m.t === "state" && pred(m));
+    host.send({ t: "newround" }); host.send({ t: "go" });
+    await st((m) => m.phase === "shoot");
+    a.send({ t: "shot", photo: jpeg() }); b.send({ t: "shot", photo: jpeg() });
+    const j = await st((m) => m.phase === "judge");        // всі встигли → автоматично до перевірки
+    for (const x of j.judge) host.send({ t: "toggle", pid: x.pid });
+    await st((m) => m.phase === "judge" && m.judge.every((x) => x.out));
+    host.send({ t: "confirm" });
+    const w = await st((m) => m.phase === "wait");
+    assert.equal(w.alive.length, 2); assert.deepEqual(w.lastOut, []);
+    host.send({ t: "finish" });
+    const f = await st((m) => m.phase === "final" && m.gallery.length === 2);
+    assert.equal(f.winners.length, 2);
+    host.send({ t: "fav", id: f.gallery[0].id });
+    await st((m) => m.phase === "final" && m.fav === f.gallery[0].id);
+    const mine = await (f.gallery[0].name === "А" ? a : b).wait((m) => m.t === "me" && m.fav);
+    assert.equal(mine.fav, true);
+    host.send({ t: "restart" });
+    await st((m) => m.phase === "lobby" && m.lobby.length === 2);
+    assert.equal(game.getPhoto(id, f.gallery[0].id), null);
+  } finally { s.close(); }
+});
+
+test("late joiner becomes spectator", async () => {
+  const s = await setup();
+  try {
+    const host = client(s.port, true); await host.opened;
+    host.send({ t: "host", settings: {} });
+    const { id } = await host.wait((m) => m.t === "room");
+    await guest(s, id, "А"); await guest(s, id, "Б");
+    host.send({ t: "newround" });
+    await host.wait((m) => m.t === "state" && m.phase === "listen");
+    const late = await guest(s, id, "Пізній");
+    const me = await late.wait((m) => m.t === "me");
+    assert.equal(me.alive, false);
+  } finally { s.close(); }
+});
