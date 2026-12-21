@@ -24,7 +24,10 @@ button:disabled{opacity:.4;cursor:default}
 button.go{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:800}
 button.on{border-color:var(--accent);background:#2e3550;color:var(--accent)}
 #stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;background:#111}
-#scene{position:absolute;inset:0;width:1280px;height:720px;object-fit:cover}
+#scenes{position:absolute;inset:0}
+.scn{position:absolute;inset:0;width:1280px;height:720px;object-fit:cover;opacity:0;transition:opacity .8s ease}
+.scn.on{opacity:1}
+#fx{position:absolute;inset:0;width:1280px;height:720px;pointer-events:none}
 #orns{position:absolute;inset:0}
 .orn{position:absolute;transition:opacity .4s}
 .orn.out{opacity:0}
@@ -102,7 +105,8 @@ button.on{border-color:var(--accent);background:#2e3550;color:var(--accent)}
 </head>
 <body data-theme="room">
 <div id="stage">
-  <img id="scene" src="scene-room.jpg" alt="">
+  <div id="scenes"><img class="scn on" data-s="room" src="scene-room.jpg" alt=""><img class="scn" data-s="forest" src="scene-forest.jpg" alt=""><img class="scn" data-s="hall" src="scene-hall.jpg" alt=""></div>
+  <canvas id="fx" width="1280" height="720"></canvas>
   <div id="orns"></div>
   <div id="panel">
     <div class="tag">FunHost · Ялинка гостей</div>
@@ -157,6 +161,7 @@ let settings = { theme: 'room', moderation: true, maxOrn: 100, names: false };
 try { const s = JSON.parse(localStorage.getItem('fh_tree_settings') || 'null'); if (s && typeof s === 'object') settings = Object.assign(settings, s); } catch (e) {}
 let S = null, sound = true, firstState = true, room = '', rk = '', remoteUrl = '';
 const known = new Set(), els = new Map();
+let themeLock = null, fxTheme = 'room';
 let lay = { n: 0, s: 40, slots: [] }, pendSig = '', hungSig = '', lastPend = 0, chipT = 0;
 const save = () => { try { localStorage.setItem('fh_tree_settings', JSON.stringify(settings)); } catch (e) {} };
 const photoUrl = (id) => '/api/tree-photo/' + room + '/' + id;
@@ -173,6 +178,42 @@ function setBar(hide) { document.body.classList.toggle('nobar', hide); $('barTog
 $('barTog').onclick = () => setBar(!document.body.classList.contains('nobar'));
 try { if (localStorage.getItem('fh_tree_nobar')) setBar(true); } catch (e) {}
 fit();
+
+// ---------- живі ефекти: сніг, відблиски, золотий пил ----------
+(function () {
+  const cv = $('fx'), x = cv.getContext('2d'), W = 1280, H = 720, R = Math.random;
+  const spr = (rgb, soft) => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(' + rgb + ',1)'); gr.addColorStop(soft, 'rgba(' + rgb + ',.55)'); gr.addColorStop(1, 'rgba(' + rgb + ',0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; };
+  const S = { white: spr('255,255,255', .35), warm: spr('255,170,80', .5), red: spr('255,90,70', .5), gold: spr('255,214,120', .4), teal: spr('120,230,220', .5), dot: spr('255,236,180', .2) };
+  const mk = (n, f) => Array.from({ length: n }, f);
+  const L = {
+    forest: { a: 0, snow: mk(150, () => ({ x: R() * W, y: R() * H, r: 1.5 + R() * R() * 5, ph: R() * 6.28, sw: 8 + R() * 22 })) },
+    room: { a: 0, bok: mk(16, () => ({ x: R() * W, y: R() * H, r: 22 + R() * 60, c: R() < .6 ? 'warm' : 'red', ph: R() * 6.28, sp: .25 + R() * .5, vx: (R() - .5) * 6, vy: -2 - R() * 5, k: .06 + R() * .1 })), gl: mk(14, () => ({ x: 560 + R() * 560, y: 80 + R() * 540, s: 8 + R() * 14, ph: R() * 6.28, sp: .8 + R() * 1.6 })) },
+    hall: { a: 0, bok: mk(14, () => ({ x: R() * W, y: R() * H, r: 24 + R() * 66, c: R() < .55 ? 'gold' : 'teal', ph: R() * 6.28, sp: .25 + R() * .5, vx: (R() - .5) * 6, vy: -2 - R() * 5, k: .05 + R() * .09 })), dust: mk(70, () => ({ x: R() * W, y: R() * H, r: 1 + R() * 2.4, vy: -(6 + R() * 16), ph: R() * 6.28, sp: .6 + R() * 2 })), gl: mk(16, () => ({ x: 560 + R() * 560, y: 80 + R() * 540, s: 8 + R() * 16, ph: R() * 6.28, sp: .7 + R() * 1.6 })) }
+  };
+  const star = (px, py, sz, al, col) => { x.globalAlpha = al; x.strokeStyle = col; x.lineWidth = 1.6; x.beginPath(); x.moveTo(px - sz, py); x.lineTo(px + sz, py); x.moveTo(px, py - sz); x.lineTo(px, py + sz); x.stroke(); x.lineWidth = 1; x.beginPath(); const d = sz * .45; x.moveTo(px - d, py - d); x.lineTo(px + d, py + d); x.moveTo(px - d, py + d); x.lineTo(px + d, py - d); x.stroke(); x.globalAlpha = al * .8; x.drawImage(S.white, px - sz * .5, py - sz * .5, sz, sz); };
+  const bokeh = (b, t, dt, a) => { b.x += b.vx * dt; b.y += b.vy * dt; if (b.y < -b.r) { b.y = H + b.r; b.x = R() * W; } if (b.x < -b.r) b.x = W + b.r; if (b.x > W + b.r) b.x = -b.r; const pul = .55 + .45 * Math.sin(t * b.sp + b.ph); x.globalAlpha = b.k * pul * a * 2.2; x.drawImage(S[b.c], b.x - b.r, b.y - b.r, b.r * 2, b.r * 2); };
+  const glints = (arr, t, a, col) => { for (const g of arr) { const v = Math.max(0, Math.sin(t * g.sp + g.ph)); const w = v * v * v; if (w > .02) star(g.x, g.y, g.s * (.5 + w * .7), w * .9 * a, col); } };
+  let last = 0, acc = 0;
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    const t = ts / 1000, dt = Math.min(.1, t - last); last = t; acc += dt; if (acc < 1 / 30) return; const d = acc; acc = 0;
+    for (const k in L) { const th = L[k], tg = fxTheme === k ? 1 : 0; th.a += Math.sign(tg - th.a) * Math.min(Math.abs(tg - th.a), d / .8); }
+    x.clearRect(0, 0, W, H); x.globalCompositeOperation = 'lighter';
+    let a = L.forest.a;
+    if (a > .01) for (const f of L.forest.snow) {
+      f.y += (18 + f.r * 12) * d; f.x += Math.sin(t * .7 + f.ph) * f.sw * d; if (f.y > H + 8) { f.y = -8; f.x = R() * W; } if (f.x < -8) f.x = W + 8; if (f.x > W + 8) f.x = -8;
+      const sz = f.r * 3.4; x.globalAlpha = (.35 + f.r / 9) * a; x.drawImage(S.white, f.x - sz / 2, f.y - sz / 2, sz, sz);
+    }
+    a = L.room.a; if (a > .01) { for (const b of L.room.bok) bokeh(b, t, d, a); glints(L.room.gl, t, a, '#fff1c8'); }
+    a = L.hall.a; if (a > .01) {
+      for (const b of L.hall.bok) bokeh(b, t, d, a);
+      for (const p of L.hall.dust) { p.y += p.vy * d; p.x += Math.sin(t * .5 + p.ph) * 6 * d; if (p.y < -6) { p.y = H + 6; p.x = R() * W; } const tw = .4 + .6 * Math.abs(Math.sin(t * p.sp + p.ph)); const sz = p.r * 5; x.globalAlpha = tw * .8 * a; x.drawImage(S.dot, p.x - sz / 2, p.y - sz / 2, sz, sz); }
+      glints(L.hall.gl, t, a, '#ffe2a0');
+    }
+    x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+  }
+  requestAnimationFrame(frame);
+})();
 
 // ---------- звук ----------
 let ac = null;
@@ -206,8 +247,9 @@ function layout(N) {
 
 // ---------- малювання ----------
 function setTheme(t) {
-  if (!THEMES[t] || document.body.dataset.theme === t && $('scene').getAttribute('src') === THEMES[t]) return;
-  document.body.dataset.theme = t; $('scene').src = THEMES[t];
+  if (!THEMES[t]) return;
+  document.body.dataset.theme = t; fxTheme = t;
+  for (const i of document.querySelectorAll('.scn')) i.classList.toggle('on', i.dataset.s === t);
   for (const b of document.querySelectorAll('[data-th]')) b.classList.toggle('on', b.dataset.th === t);
 }
 function makeOrn(o) {
@@ -309,6 +351,7 @@ function drawRemote() {
 function paintQr() { if (!window.qrcode || !window.__url) return; $('link').textContent = window.__url.replace(/^https?:\/\//, ''); }
 
 function onState(m) {
+  if (themeLock) { if (m.settings.theme === themeLock.t || Date.now() - themeLock.at > 2500) themeLock = null; else m.settings.theme = themeLock.t; }
   S = m; room = m.room; rk = m.rk;
   if (m.settings.theme !== settings.theme || m.settings.maxOrn !== settings.maxOrn || m.settings.moderation !== settings.moderation || m.settings.names !== settings.names) { Object.assign(settings, m.settings); save(); }
   setTheme(m.settings.theme);
@@ -329,7 +372,7 @@ function onState(m) {
 
 // ---------- керування ----------
 const push = (patch) => { Object.assign(settings, patch); save(); host.send({ t: 'settings', settings: patch }); };
-for (const b of document.querySelectorAll('[data-th]')) b.onclick = () => { host.send({ t: 'theme', theme: b.dataset.th }); settings.theme = b.dataset.th; save(); setTheme(b.dataset.th); };
+for (const b of document.querySelectorAll('[data-th]')) b.onclick = () => { themeLock = { t: b.dataset.th, at: Date.now() }; host.send({ t: 'theme', theme: b.dataset.th }); settings.theme = b.dataset.th; save(); setTheme(b.dataset.th); };
 $('sMod').onchange = () => push({ moderation: $('sMod').checked });
 $('sNames').onchange = () => push({ names: $('sNames').checked });
 $('sMax').onchange = () => { const v = Math.round(Number($('sMax').value)); if (v >= 6 && v <= 100) push({ maxOrn: v }); else $('sMax').value = settings.maxOrn; };
