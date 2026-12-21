@@ -117,6 +117,8 @@ h1{font-family:var(--display);font-size:clamp(26px,4vw,72px);line-height:1.05;te
 </div>
 <script src="../_shared/qrcode.js"></script>
 <script src="../_shared/funhost-game.js"></script>
+<script src="../_shared/bar-toggle.js"></script>
+<script>FunHostBar({ el: '#bar', game: "moment", css: "body.fh-nobar #drawer{bottom:0}#drawer{transition:transform .25s,bottom .25s}" });</script>
 <script>
 const $ = (id) => document.getElementById(id);
 const DEF = [

@@ -57,11 +57,15 @@ button.on{border-color:var(--accent);background:#2e3550;color:var(--accent)}
 #chip.on{transform:translate(-50%,0)}
 #chip img{width:46px;height:46px;border-radius:50%;object-fit:cover;background:#333}
 #bar{position:fixed;left:0;right:0;bottom:0;height:8.5vh;min-height:56px;display:flex;gap:.7vw;align-items:center;justify-content:center;background:rgba(8,10,20,.86);border-top:1px solid #2b3040;z-index:10;padding:0 1.5vw;flex-wrap:nowrap}
+#bar{transition:transform .25s}body.nobar #bar{transform:translateY(100%)}
+#barTog{position:fixed;left:50%;bottom:8.5vh;margin-bottom:0;transform:translateX(-50%);z-index:11;width:64px;height:22px;border-radius:12px 12px 0 0;border:1px solid #2b3040;border-bottom:0;background:rgba(8,10,20,.86);color:#cfd5ea;font-size:13px;line-height:1;cursor:pointer;padding:0;transition:bottom .25s,opacity .2s;opacity:.85}
+#barTog:hover{opacity:1}body.nobar #barTog{bottom:0;opacity:.45}body.nobar #drawer{bottom:0}
+#drawer{transition:transform .25s,bottom .25s}
 #bar .sep{width:1px;height:60%;background:#3a4054;margin:0 .4vw}
 #badge{display:inline-block;min-width:1.5em;padding:0 .4em;margin-left:.4em;border-radius:99px;background:var(--accent);color:var(--on);font-weight:800}
 #badge.pulse{animation:pb .6s 3}
 @keyframes pb{50%{transform:scale(1.35)}}
-#drawer{position:fixed;top:0;right:0;bottom:8.5vh;width:min(560px,94vw);background:#12151f;border-left:1px solid #2b3040;z-index:20;padding:20px;overflow:auto;transform:translateX(105%);transition:transform .25s}
+#drawer{position:fixed;top:0;right:0;bottom:8.5vh;width:min(560px,94vw);background:#12151f;border-left:1px solid #2b3040;z-index:20;padding:20px;overflow:auto;transform:translateX(105%);transition:transform .25s,bottom .25s}
 #drawer.open{transform:none}
 #drawer h3{font:800 18px var(--body);color:var(--accent);margin:18px 0 10px}
 #drawer h3:first-child{margin-top:4px}
@@ -117,6 +121,7 @@ button.on{border-color:var(--accent);background:#2e3550;color:var(--accent)}
   <button id="bHome" title="Вийти на головну сторінку">← На головну</button>
   <button id="bSet" title="Налаштування (H)">⚙</button>
 </div>
+<button id="barTog" title="Сховати / показати меню (B)">▼</button>
 <div id="drawer">
   <h3>Фото на перевірці</h3>
   <p>Ці фото бачите лише ви. На ялинці вони з’являться після схвалення. Не відкривайте це вікно, поки гості дивляться на екран.</p>
@@ -152,10 +157,14 @@ const host = FunHost.host({ game: 'photo-tree', title: 'Ялинка госте�
 
 // ---------- масштаб сцени 1280×720 під екран ----------
 function fit() {
-  const bar = $('bar').offsetHeight, w = innerWidth, h = innerHeight - bar, k = Math.min(w / 1280, h / 720);
+  const bar = document.body.classList.contains('nobar') ? 0 : $('bar').offsetHeight, w = innerWidth, h = innerHeight - bar, k = Math.min(w / 1280, h / 720);
   $('stage').style.transform = 'translate(' + (w - 1280 * k) / 2 + 'px,' + (h - 720 * k) / 2 + 'px) scale(' + k + ')';
 }
-addEventListener('resize', fit); fit();
+addEventListener('resize', fit);
+function setBar(hide) { document.body.classList.toggle('nobar', hide); $('barTog').textContent = hide ? '▲' : '▼'; try { localStorage.setItem('fh_tree_nobar', hide ? '1' : ''); } catch (e) {} fit(); }
+$('barTog').onclick = () => setBar(!document.body.classList.contains('nobar'));
+try { if (localStorage.getItem('fh_tree_nobar')) setBar(true); } catch (e) {}
+fit();
 
 // ---------- звук ----------
 let ac = null;
@@ -338,6 +347,7 @@ addEventListener('keydown', (e) => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { if (e.key === 'Escape') e.target.blur(); return; }
   const k = e.key.toLowerCase();
   if (e.key === 'Escape') drawer(false);
+  else if (k === 'b' || k === 'и') $('barTog').click();
   else if (k === 'm' || k === 'ь' || k === 'h' || k === 'р') $('bMod').click();
   else if (k === 'f' || k === 'а') $('bFs').click();
   else if (k === 's' || k === 'і') $('bSound').click();
