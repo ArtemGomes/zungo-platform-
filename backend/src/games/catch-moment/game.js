@@ -41,6 +41,8 @@ function cleanSettings(raw) {
     secs: SECS_CHOICES.includes(Number(s.secs)) ? Number(s.secs) : 30,
     maxPlayers: cap >= CAP_MIN && cap <= CAP_MAX ? cap : 100,      // скільки гостей можуть зайти в кімнату
     elim: s.elim === "manual" ? "manual" : "last",                   // last: останнє фото вибуває саме (ведучий може змінити); manual: лише хто не встиг
+    // song: слово ховаємо, гості вгадують його з пісні; emoji/text: завдання показуємо відкрито на екрані й у телефоні.
+    mode: s.mode === "emoji" || s.mode === "text" ? s.mode : "song",
     triggers,
   };
 }
@@ -196,6 +198,8 @@ module.exports = {
       fav: Boolean(fav && fav.pid === p.id),
       left_players: alive(r).length,
       note: now < p.noteUntil ? p.note : "",
+      // У режимі «пісня» слово — секрет (гості вгадують його самі); в «смайлик»/«текст» показуємо завдання відкрито.
+      trigInfo: r.settings.mode !== "song" ? trigView(r) : null,
     };
   },
 };

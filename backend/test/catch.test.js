@@ -50,6 +50,29 @@ test("settings are cleaned", () => {
   assert.equal(game.cleanSettings({ maxPlayers: 1 }).maxPlayers, 100); assert.equal(game.cleanSettings({ maxPlayers: 12.4 }).maxPlayers, 12);
   assert.equal(game.cleanSettings({ maxPlayers: 999 }).maxPlayers, 100);
   assert.equal(game.cleanSettings({}).elim, "last"); assert.equal(game.cleanSettings({ elim: "manual" }).elim, "manual");
+  assert.equal(game.cleanSettings({}).mode, "song");
+  assert.equal(game.cleanSettings({ mode: "emoji" }).mode, "emoji");
+  assert.equal(game.cleanSettings({ mode: "text" }).mode, "text");
+  assert.equal(game.cleanSettings({ mode: "nonsense" }).mode, "song");
+});
+
+test("song mode keeps the trigger secret from players; emoji/text modes reveal it", async () => {
+  const s = await setup();
+  try {
+    const host = client(s.port, true); await host.opened;
+    host.send({ t: "host", settings: { mode: "song" } });
+    const { id } = await host.wait((m) => m.t === "room");
+    const a = await guest(s, id, "А"); await guest(s, id, "Б");
+    host.send({ t: "newround", i: 0 });
+    await host.wait((m) => m.t === "state" && m.phase === "listen");
+    const meSong = await a.wait((m) => m.t === "me" && m.phase === "listen");
+    assert.equal(meSong.trigInfo, null);
+
+    host.send({ t: "settings", settings: { mode: "emoji" } });
+    await host.wait((m) => m.t === "state" && m.settings.mode === "emoji");
+    const meEmoji = await a.wait((m) => m.t === "me" && m.trigInfo);
+    assert.equal(meEmoji.trigInfo.emoji, "🍷"); assert.equal(meEmoji.trigInfo.task, "селфі з келихом");
+  } finally { s.close(); }
 });
 
 test("full flow: round, photos in order, judging, elimination, winner, gallery prize", async () => {

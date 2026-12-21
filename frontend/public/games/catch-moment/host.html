@@ -63,6 +63,7 @@ h1{font-family:var(--display);font-size:clamp(26px,4vw,72px);line-height:1.05;te
 @keyframes pulse{to{transform:scale(1.12)}}
 .target{margin-top:1vh;font-size:clamp(16px,2vw,34px);background:#0c3a44;border:2px solid var(--teal);border-radius:99px;padding:.3em 1.2em}
 .hint{font-size:clamp(12px,1.2vw,19px);color:var(--muted);margin-top:1vh;text-align:center}
+.task{font-family:var(--display);font-size:clamp(22px,3.6vw,64px);line-height:1.2;text-align:center;color:var(--flash);text-shadow:0 .25vw 0 #b8334d;max-width:85vw;margin-top:1vh}
 .big{font-size:clamp(70px,11vw,200px);line-height:1;margin:2vh 0}
 .eq{display:flex;gap:.5vw;height:12vh;align-items:flex-end;margin-top:2vh}
 .eq i{width:1vw;background:linear-gradient(var(--pink),var(--teal));border-radius:.3vw;animation:eq 1s infinite ease-in-out alternate}
@@ -109,8 +110,14 @@ h1{font-family:var(--display);font-size:clamp(26px,4vw,72px);line-height:1.05;te
   <input id="maxp" type="number" min="2" max="200" step="1">
   <label for="elim">Хто вибуває після раунду</label>
   <select id="elim"><option value="last">Останній, хто надіслав фото (я можу змінити)</option><option value="manual">Лише ті, кого я відмічу сам (і хто не встиг)</option></select>
-  <h3 style="margin-top:22px">Слова-підказки</h3>
-  <p>Оберіть слово, яке зараз прозвучить у пісні (кружечок зліва; також клавіші 1–9). Смайлик біля слова можна змінити. Його не видно залу, а в кінці раунду воно покаже, що треба було зняти. Зачиняйте це вікно (Esc), поки гості дивляться на екран.</p>
+  <label for="mode">Як гості дізнаються завдання</label>
+  <select id="mode">
+    <option value="song">Пісня — слово ховаю, гості вгадують самі</option>
+    <option value="emoji">Смайлик — показую емодзі предмета на екрані й у телефоні</option>
+    <option value="text">Текст — пишу завдання, воно показується на екрані й у телефоні</option>
+  </select>
+  <h3 id="trigsHead" style="margin-top:22px">Слова-підказки</h3>
+  <p id="modeHelp"></p>
   <div id="trigs"></div>
   <div style="display:flex;gap:8px;margin-top:10px"><button id="tAdd">+ Додати слово</button><button id="tReset">Стандартні</button></div>
   <button id="dClose" style="margin-top:18px;width:100%" class="go">Готово</button>
@@ -131,7 +138,7 @@ const DEF = [
   { emoji: "😘", word: "кохання", task: "селфі з повітряним поцілунком" },
   { emoji: "🎂", word: "торт", task: "селфі з тортом або зі свічкою" },
 ];
-let settings = { secs: 30, maxPlayers: 100, elim: 'last', triggers: DEF.map((t) => Object.assign({}, t)) };
+let settings = { secs: 30, maxPlayers: 100, elim: 'last', mode: 'song', triggers: DEF.map((t) => Object.assign({}, t)) };
 try { const s = JSON.parse(localStorage.getItem('fh_moment_settings') || 'null'); if (s && Array.isArray(s.triggers)) settings = Object.assign(settings, s); } catch (e) {}
 let trig = null, S = null, sound = true;
 const save = () => { try { localStorage.setItem('fh_moment_settings', JSON.stringify(settings)); } catch (e) {} };
@@ -186,12 +193,23 @@ function draw(m) {
     r.append(chips(m.lobby || [])); box.append(l, r); v.append(box);
     if (window.__url) paintQr();
   } else if (m.phase === 'listen') {
-    v.append(el('h1', '', 'Раунд ' + m.round), el('div', 'big', '🎧'), el('div', 'sub', 'Слухайте пісню!'), el('div', 'hint', 'Щойно прозвучить слово-підказка — ведучий натисне «Знімаємо!»'));
-    const eq = el('div', 'eq'); for (let i = 0; i < 28; i++) { const b = el('i'); b.style.animationDelay = (i * -0.13) + 's'; b.style.animationDuration = (0.6 + (i % 5) * 0.17) + 's'; eq.append(b); } v.append(eq);
+    const reveal = m.settings.mode !== 'song' && m.trigInfo;
+    v.append(el('h1', '', 'Раунд ' + m.round));
+    if (reveal) {
+      if (m.settings.mode === 'text') v.append(el('div', 'task', reveal.task || reveal.word || ''));
+      else { v.append(el('div', 'big', reveal.emoji || '🎯')); if (reveal.task || reveal.word) v.append(el('div', 'task', reveal.task || reveal.word)); }
+      v.append(el('div', 'hint', 'Готуйтесь! Ведучий скоро натисне «Знімаємо!»'));
+    } else {
+      v.append(el('div', 'big', '🎧'), el('div', 'sub', 'Слухайте пісню!'), el('div', 'hint', 'Щойно прозвучить слово-підказка — ведучий натисне «Знімаємо!»'));
+      const eq = el('div', 'eq'); for (let i = 0; i < 28; i++) { const b = el('i'); b.style.animationDelay = (i * -0.13) + 's'; b.style.animationDuration = (0.6 + (i % 5) * 0.17) + 's'; eq.append(b); } v.append(eq);
+    }
     const c = chips(m.alive); c.style.marginTop = '3vh'; v.append(c);
   } else if (m.phase === 'shoot') {
     const top = el('div'); top.style.cssText = 'display:flex;align-items:center;gap:3vw'; const t = el('div', 'timer', String(m.left)); t.id = 'tm';
-    const tt = el('div'); tt.append(el('h1', '', 'Знімай!'), el('div', 'sub', 'Селфі на тему слова з пісні')); top.append(t, tt); v.append(top);
+    const tt = el('div'); tt.append(el('h1', '', 'Знімай!'));
+    const reveal = m.settings.mode !== 'song' && m.trigInfo;
+    tt.append(el('div', 'sub', reveal ? (reveal.emoji ? reveal.emoji + ' ' : '') + (reveal.task || reveal.word || '') : 'Селфі на тему слова з пісні'));
+    top.append(t, tt); v.append(top);
     const b = el('div', 'board'); const ww = w(m.slots.length);
     m.slots.forEach((s, i) => { const id = s && s.id; const isNew = id && !seen.has(id); if (id) seen.add(id); b.append(pol(s, s ? (s.n && (i + 1) + ' · ' + s.name) : 'чекаємо…', ww, i, { cls: (s ? '' : 'empty') + (isNew ? ' pop' : ''), num: String(i + 1) })); if (isNew) shutter(); });
     v.append(b); if (m.waiting.length) v.append(el('div', 'hint', 'Ще ловлять: ' + m.waiting.join(', ')));
@@ -241,16 +259,24 @@ function paintQr() { if (!window.qrcode || !window.__url || !$('qr')) return; if
 // ---------- панель слів ----------
 const EMOJI_SET = ['🍷','🥂','🍾','🍺','🎂','🍕','🎉','🎈','🎁','🎧','🎤','🎸','🎵','💃','🕺','🙌','💍','😘','❤️','😎','🤳','📸','🔥','🥳'];
 let emojiFor = -1;
+const MODE_HELP = {
+  song: 'Оберіть слово, яке зараз прозвучить у пісні (кружечок зліва; також клавіші 1–9). Смайлик біля слова можна змінити. Його не видно залу, а в кінці раунду воно покаже, що треба було зняти. Зачиняйте це вікно (Esc), поки гості дивляться на екран.',
+  emoji: 'Оберіть активне завдання (кружечок зліва; також клавіші 1–9). Смайлик і підпис одразу з’являться на великому екрані й у телефонах гостей — ховати це вікно не обов’язково.',
+  text: 'Оберіть активне завдання (кружечок зліва; також клавіші 1–9). Текст одразу з’явиться на великому екрані й у телефонах гостей — ховати це вікно не обов’язково.',
+};
+const MODE_HEAD = { song: 'Слова-підказки', emoji: 'Завдання (смайлик)', text: 'Завдання (текст)' };
 function renderDrawer() {
   const sel = $('secs'); sel.textContent = ''; [3, 5, 10, 15, 20, 30, 45, 60].forEach((n) => { const o = el('option', '', n + ' с'); o.value = n; if (n === settings.secs) o.selected = true; sel.append(o); });
-  $('maxp').value = settings.maxPlayers; $('elim').value = settings.elim;
+  $('maxp').value = settings.maxPlayers; $('elim').value = settings.elim; $('mode').value = settings.mode;
+  $('trigsHead').textContent = MODE_HEAD[settings.mode]; $('modeHelp').textContent = MODE_HELP[settings.mode];
+  const isSong = settings.mode === 'song';
   const box = $('trigs'); box.textContent = '';
   settings.triggers.forEach((t, i) => {
     const row = el('div', 'trow' + (trig === i ? ' cur' : ''));
-    const s = el('button', 'sel', trig === i ? '●' : '○'); s.title = 'Це слово зараз у пісні'; s.onclick = () => { trig = trig === i ? null : i; host.send({ t: 'trig', i: trig }); renderDrawer(); };
+    const s = el('button', 'sel', trig === i ? '●' : '○'); s.title = isSong ? 'Це слово зараз у пісні' : 'Це завдання зараз активне'; s.onclick = () => { trig = trig === i ? null : i; host.send({ t: 'trig', i: trig }); renderDrawer(); };
     const e = el('button', 'emo', t.emoji || '📸'); e.title = 'Обрати смайлик'; e.onclick = () => { emojiFor = emojiFor === i ? -1 : i; renderDrawer(); };
-    const w = el('input'); w.value = t.word; w.placeholder = 'Слово в пісні'; w.maxLength = 30; w.oninput = () => { t.word = w.value; push(); };
-    const k = el('input'); k.value = t.task; k.placeholder = 'Що зняти'; k.maxLength = 60; k.oninput = () => { t.task = k.value; push(); };
+    const w = el('input'); w.value = t.word; w.placeholder = isSong ? 'Слово в пісні' : 'Назва (для себе)'; w.maxLength = 30; w.oninput = () => { t.word = w.value; push(); };
+    const k = el('input'); k.value = t.task; k.placeholder = isSong ? 'Що зняти' : 'Завдання, яке побачать гості'; k.maxLength = 60; k.oninput = () => { t.task = k.value; push(); };
     const d = el('button', '', '✕'); d.onclick = () => { settings.triggers.splice(i, 1); if (trig === i) trig = null; else if (trig > i) trig--; emojiFor = -1; push(); renderDrawer(); };
     row.append(s, e, w, k, d); box.append(row);
     if (emojiFor === i) { const g = el('div', 'epick'); EMOJI_SET.forEach((x) => { const b = el('button', '', x); b.onclick = () => { t.emoji = x; emojiFor = -1; push(); renderDrawer(); }; g.append(b); }); box.append(g); }
@@ -260,6 +286,7 @@ function push() { save(); host.send({ t: 'settings', settings }); }
 $('secs').onchange = () => { settings.secs = Number($('secs').value); push(); };
 $('maxp').onchange = () => { const n = Math.round(Number($('maxp').value)); settings.maxPlayers = Math.min(200, Math.max(2, n || 100)); $('maxp').value = settings.maxPlayers; push(); };
 $('elim').onchange = () => { settings.elim = $('elim').value; push(); };
+$('mode').onchange = () => { settings.mode = $('mode').value; push(); renderDrawer(); };
 $('tAdd').onclick = () => { if (settings.triggers.length < 20) { settings.triggers.push({ emoji: '📸', word: '', task: '' }); renderDrawer(); } };
 $('tReset').onclick = () => { settings.triggers = DEF.map((t) => Object.assign({}, t)); trig = null; push(); renderDrawer(); };
 const drawer = (on) => { $('drawer').classList.toggle('open', on); if (on) renderDrawer(); };
