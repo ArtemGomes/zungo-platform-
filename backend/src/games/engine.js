@@ -191,6 +191,12 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
     wsPath,
     gameId: game.id,
     hasRoom: (code) => rooms.has(String(code)),
+    // Лічильники для моніторингу: скільки кімнат, ведучих і гравців онлайн (без імен).
+    stats() {
+      let players = 0, hosts = 0, total = 0;
+      for (const r of rooms.values()) { if (r.host) hosts++; for (const p of r.players.values()) { total++; if (p.ws) players++; } }
+      return { rooms: rooms.size, hosts, players, registered: total };
+    },
     close() {
       clearInterval(timer);
       for (const client of wss.clients) client.terminate();

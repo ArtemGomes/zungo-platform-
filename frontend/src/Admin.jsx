@@ -69,6 +69,86 @@ function StatsPanel() {
   )
 }
 
+
+const GAME_TITLES = { 'loud-races': 'Гучні перегони', 'evening-quiz': 'Вікторина вечора', 'greetings-wall': 'Стіна вітань', ceremony: 'Церемонія нагородження', 'catch-moment': 'Лови мить' }
+const mb = (b) => `${Math.round(b / 1048576)} МБ`
+const upText = (sec) => { const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60); return d ? `${d} д ${h} год` : h ? `${h} год ${m} хв` : `${m} хв` }
+const level = (v, warn, bad) => (v == null ? '' : v >= bad ? 'bad' : v >= warn ? 'warn' : 'ok')
+
+function Spark({ data, field, title, color = '#a67aff', fixedMax }) {
+  const pts = data.map((d) => d[field]).filter((v) => v != null)
+  if (pts.length < 2) return <div className="mon-spark"><h4>{title}</h4><p className="empty">Збираємо дані…</p></div>
+  const max = fixedMax || Math.max(1, ...pts), W = 300, H = 60
+  const line = data.map((d, i) => (d[field] == null ? null : `${(i / (data.length - 1)) * W},${H - Math.min(1, d[field] / max) * (H - 4) - 2}`)).filter(Boolean).join(' ')
+  const last = pts[pts.length - 1]
+  return (
+    <div className="mon-spark">
+      <h4>{title} <small>зараз {Math.round(last * 10) / 10} · пік {Math.round(Math.max(...pts) * 10) / 10}</small></h4>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={title}><polyline points={line} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>
+    </div>
+  )
+}
+
+function MonitorPanel() {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let alive = true, timer = null
+    async function load() {
+      if (document.hidden) return
+      const r = await api('/api/admin/monitor')
+      if (!alive) return
+      if (r.ok) { setData(r.data); setError('') } else setError(r.data.error || 'Не вдалося завантажити')
+    }
+    load(); timer = setInterval(load, 5000)
+    return () => { alive = false; clearInterval(timer) }
+  }, [])
+  if (error && !data) return <p className="form-message" role="status">{error}</p>
+  if (!data) return <p className="empty">Завантаження…</p>
+  const { current: c, limits: lim, games, alerts, history } = data
+  const memPct = Math.round((c.mem / lim.memBytes) * 100)
+  const tile = (label, value, hint, lv) => <div className={`stat mon-tile ${lv || ''}`}><strong>{value}</strong><span>{label}</span>{hint && <small>{hint}</small>}</div>
+  return (
+    <>
+      <p className="page-intro">Оновлюється кожні 5 секунд, поки відкрита ця вкладка. Історія лише за останню годину й обнуляється, коли сайт перезапускається (наприклад, після оновлення).</p>
+      {error && <p className="form-message" role="status">{error}. Показано останні отримані дані.</p>}
+      {alerts.length === 0
+        ? <p className="mon-alert ok">✓ Усе гаразд: запас є, затримок немає.</p>
+        : alerts.map((a) => <p key={a.text} className={`mon-alert ${a.level}`}>{a.level === 'bad' ? '⛔' : '⚠'} {a.text}</p>)}
+      <h2 className="admin-sub">Люди</h2>
+      <div className="stat-grid">
+        {tile('Гравців у іграх зараз', games.total.players, `ведучих: ${games.total.hosts}, кімнат: ${games.total.rooms}`)}
+        {tile('Відвідувачів сайту за 5 хв', c.visitors, 'приблизно, без cookie й трекерів')}
+        {tile('Запитів до сайту за секунду', c.rps, c.err ? `помилок 5xx: ${c.err}` : 'помилок немає')}
+        {tile('Працює без перезапуску', upText(data.uptimeSec), `Node ${data.node}`)}
+      </div>
+      <h2 className="admin-sub">Навантаження і запас</h2>
+      <div className="stat-grid">
+        {tile('Процесор', `${Math.round(c.cpu)}%`, `зайнято ${c.cores} з ${lim.cores} ядер`, level(c.cpu, 70, 90))}
+        {tile('Пам’ять', `${memPct}%`, `${mb(c.mem)} з ${mb(lim.memBytes)}${lim.memLimited ? '' : ' (ліміт тарифу не видно: показано пам’ять машини)'}`, level(memPct, 80, 92))}
+        {tile('Лаг сервера', `${Math.round(c.lagP99)} мс`, `у середньому ${c.lagMean} мс, найгірший ${Math.round(c.lagMax)} мс`, level(c.lagP99, 100, 250))}
+        {tile('Відповідь сайту', `${c.respAvg} мс`, `найповільніший запит ${c.respMax} мс`, level(c.respAvg, 500, 1500))}
+        {tile('База даних', data.dbOk === false ? 'немає зв’язку' : c.db == null ? '…' : `${Math.round(c.db)} мс`, 'час контрольного запиту', data.dbOk === false ? 'bad' : level(c.db, 300, 1000))}
+        {tile('Вебсокет-з’єднань', games.total.sockets, 'відкриті ігрові підключення')}
+      </div>
+      <h2 className="admin-sub">Ігри зараз</h2>
+      <table className="mon-table">
+        <thead><tr><th>Гра</th><th>Кімнат</th><th>Ведучих онлайн</th><th>Гравців онлайн</th></tr></thead>
+        <tbody>{Object.entries(GAME_TITLES).map(([id, name]) => { const g = games.byGame[id] || { rooms: 0, hosts: 0, players: 0 }; return <tr key={id}><td>{name}</td><td>{g.rooms}</td><td>{g.hosts}</td><td>{g.players}</td></tr> })}</tbody>
+      </table>
+      <h2 className="admin-sub">Остання година</h2>
+      <div className="mon-sparks">
+        <Spark data={history} field="players" title="Гравці" color="#58d9bc" />
+        <Spark data={history} field="cpu" title="Процесор, %" fixedMax={100} />
+        <Spark data={history.map((h) => ({ ...h, memMb: Math.round(h.mem / 1048576) }))} field="memMb" title="Пам’ять, МБ" color="#ffad66" fixedMax={Math.round(lim.memBytes / 1048576)} />
+        <Spark data={history} field="lagP99" title="Лаг, мс" color="#ff6b7f" />
+        <Spark data={history} field="rps" title="Запити за секунду" color="#73b7ff" />
+        <Spark data={history} field="db" title="База, мс" color="#d69cff" />
+      </div>
+    </>
+  )
+}
+
 function SiteThemePanel() {
   const [theme, setTheme] = useState(null)
   const [message, setMessage] = useState('')
@@ -140,9 +220,10 @@ export function AdminPage() {
       <div className="filters admin-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === 'access'} aria-pressed={tab === 'access'} onClick={() => setTab('access')}>Доступ</button>
         <button type="button" role="tab" aria-selected={tab === 'stats'} aria-pressed={tab === 'stats'} onClick={() => setTab('stats')}>Статистика</button>
+        <button type="button" role="tab" aria-selected={tab === 'server'} aria-pressed={tab === 'server'} onClick={() => setTab('server')}>Сервер</button>
         <button type="button" role="tab" aria-selected={tab === 'theme'} aria-pressed={tab === 'theme'} onClick={() => setTab('theme')}>Тема сайту</button>
       </div>
-      {tab === 'theme' ? <SiteThemePanel /> : tab === 'stats' ? <><h1>Статистика</h1><StatsPanel /></> : <>
+      {tab === 'server' ? <><h1>Сервер</h1><MonitorPanel /></> : tab === 'theme' ? <SiteThemePanel /> : tab === 'stats' ? <><h1>Статистика</h1><StatsPanel /></> : <>
       <h1>Доступ користувачів</h1>
       <p className="page-intro">Знайдіть акаунт за поштою й видайте доступ після оплати. «День» починається з першого запуску гри.</p>
       <form className="admin-search" onSubmit={(event) => { event.preventDefault(); load() }}>

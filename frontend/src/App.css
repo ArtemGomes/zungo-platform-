@@ -467,3 +467,22 @@ html[data-site-theme="newyear"] body::before { content: ""; position: fixed; lef
 .history-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
 .history-list li { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 14px 16px; border: 1px solid #38314e; border-radius: 14px; background: #1b1a2a; }
 .history-list li span { color: #b6b2ca; }
+
+/* ---- моніторинг сервера (адмінка) ---- */
+.mon-tile.ok { border-color: #1f6a43; }
+.mon-tile.warn { border-color: #b8891e; background: #2a2410; }
+.mon-tile.bad { border-color: #c2384c; background: #331820; }
+.mon-alert { margin: 14px 0 0; padding: 12px 16px; border-radius: 12px; border: 1px solid #302e42; font-weight: 600; }
+.mon-alert.ok { background: #10281c; border-color: #1f6a43; color: #9ff0c4; }
+.mon-alert.warn { background: #2a2410; border-color: #b8891e; color: #ffd98a; }
+.mon-alert.bad { background: #331820; border-color: #c2384c; color: #ffb0bb; }
+.mon-table { width: 100%; border-collapse: collapse; color: #d8d5e8; }
+.mon-table th, .mon-table td { text-align: left; padding: 9px 12px; border-bottom: 1px solid #302e42; }
+.mon-table th { color: #8f8aa6; font-size: 13px; font-weight: 600; }
+.mon-sparks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.mon-spark { padding: 12px 14px; border: 1px solid #302e42; background: #1b1a2a; border-radius: 14px; }
+.mon-spark h4 { margin: 0 0 8px; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.mon-spark h4 small { color: #8f8aa6; font-weight: 400; }
+.mon-spark svg { width: 100%; height: 60px; display: block; }
+@media (max-width: 900px) { .mon-sparks { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .mon-sparks { grid-template-columns: 1fr; } }

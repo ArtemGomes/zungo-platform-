@@ -11,6 +11,12 @@ function attachGames(server, opts) {
   for (const game of games) handles.push(attachGame(server, { game, codeTaken, ...opts }));
   return {
     close() { handles.forEach((h) => h.close()); },
+    // Лічильники по іграх і разом (для моніторингу в адмінці).
+    stats() {
+      const byGame = {}, total = { rooms: 0, hosts: 0, players: 0, sockets: 0 };
+      for (const h of handles) { const x = h.stats(); byGame[h.gameId] = x; total.rooms += x.rooms; total.hosts += x.hosts; total.players += x.players; total.sockets += x.hosts + x.players; }
+      return { total, byGame };
+    },
     // Повертає id гри, у якої зараз відкрита кімната з таким кодом (або null).
     findRoom(code) { const h = handles.find((x) => x.hasRoom(code)); return h ? h.gameId : null; },
   };
