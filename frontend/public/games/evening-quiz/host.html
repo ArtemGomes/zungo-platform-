@@ -86,6 +86,8 @@ body[data-phase=pick] .tools button{display:none}
 .setrow input:focus-visible+.sw{outline:3px solid #fff}
 .setgo{all:unset;cursor:pointer;margin-top:8px;text-align:center;padding:16px;border-radius:14px;background:#fff;color:#222;font:800 20px var(--body)}
 .setgo:hover{filter:brightness(.93)}
+.setrow.locked{opacity:.5;cursor:default}
+.setcancel{all:unset;cursor:pointer;text-align:center;padding:12px;border-radius:14px;background:#0000;border:2px solid var(--line);font:700 16px var(--body)}
 body.noav .av{display:none!important}
 /* питання */
 .qtop{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-weight:600;font-size:clamp(16px,2vw,32px)}
@@ -163,6 +165,7 @@ body[data-phase=reveal] .opt.yes .cnt{margin-right:2em}
 <div class="tools">
   <a href="/">← На головну</a>
   <button id="bFull" title="На весь екран (F)">⛶ На весь екран</button>
+  <button id="bSet" title="Налаштування (H)">⚙ Налаштування</button>
   <button id="bBot">+ Тестовий гравець</button>
   <button id="bMain" style="display:none">⏭ Показати відповідь</button>
   <button id="bReset">↺ Почати спочатку</button>
@@ -266,22 +269,37 @@ const SET_ROWS = [
   ['shuffleOptions', 'Перемішати відповіді', 'Варіанти відповідей кожного запитання йдуть у випадковому порядку (Так/Ні не чіпаємо).'],
   ['shuffleQuestions', 'Перемішати запитання', 'Запитання йдуть у випадковому порядку.'],
 ];
-// Картка швидких налаштувань перед створенням кімнати.
-function askSettings(id) {
+// Картка налаштувань: і перед створенням кімнати, і повторно під час лобі (кнопка/клавіша H).
+function settingsOverlay(opts) {
   const ov = el('div', 'setov'), card = el('div', 'setcard');
-  card.append(el('h2', '', 'Швидкі налаштування'));
+  card.append(el('h2', '', opts.title));
   SET_ROWS.forEach(([k, label, hint]) => {
-    const row = el('label', 'setrow'); row.title = hint;
-    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!settings[k];
+    const locked = opts.locked && opts.locked.includes(k);
+    const row = el('label', 'setrow' + (locked ? ' locked' : '')); row.title = locked ? 'Можна змінити лише перед створенням кімнати' : hint;
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!settings[k]; cb.disabled = Boolean(locked);
     cb.onchange = () => { settings[k] = cb.checked; };
     const sw = el('i', 'sw');
     row.append(el('span', '', label), cb, sw); card.append(row);
   });
-  const go = button('Продовжити', 'setgo', () => {
-    try { localStorage.setItem('fh_quiz_settings', JSON.stringify(settings)); } catch (e) {}
-    ov.remove(); launch(id);
+  const go = button(opts.goText, 'setgo', () => { ov.remove(); opts.onGo(); });
+  card.append(go);
+  if (opts.cancelable) card.append(button('Скасувати', 'setcancel', () => ov.remove()));
+  ov.append(card); document.body.append(ov); go.focus();
+}
+function askSettings(id) {
+  settingsOverlay({
+    title: 'Швидкі налаштування', goText: 'Продовжити',
+    onGo: () => { try { localStorage.setItem('fh_quiz_settings', JSON.stringify(settings)); } catch (e) {} launch(id); },
   });
-  card.append(go); ov.append(card); document.body.append(ov); go.focus();
+}
+function openSettingsPanel() {
+  settingsOverlay({
+    title: 'Налаштування', goText: 'Зберегти', cancelable: true, locked: ['shuffleOptions', 'shuffleQuestions'],
+    onGo: () => {
+      try { localStorage.setItem('fh_quiz_settings', JSON.stringify(settings)); } catch (e) {}
+      send({ t: 'settings', settings: { showQuestion: settings.showQuestion, avatars: settings.avatars } });
+    },
+  });
 }
 function launch(id) { chosen = id; $('picks').innerHTML = ''; host.connect(); }
 
@@ -449,11 +467,13 @@ $('bReset').onclick = () => send({ t: 'reset' });
 $('bAgain').onclick = () => send({ t: 'reset' });
 $('bClear').onclick = () => { if (confirm('Прибрати всіх гравців з кімнати?')) send({ t: 'clear' }); };
 $('bFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+$('bSet').onclick = () => openSettingsPanel();
 
 addEventListener('keydown', (e) => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   const k = e.key.toLowerCase();
   if (k === 'f' || k === 'а') $('bFull').click();
+  else if (k === 'h' || k === 'р') $('bSet').click();
   else if (e.key === ' ' || e.key === 'Enter') {
     const btn = [$('bMain'), $('bStart'), $('bAgain')].find((b) => b && b.offsetParent !== null && !b.disabled);
     if (btn) { e.preventDefault(); btn.click(); }
