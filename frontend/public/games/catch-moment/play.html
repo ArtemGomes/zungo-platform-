@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Лови мить</title>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0e1f;--ink:#f4f1e8;--muted:#98a0bd;--flash:#ffe14d;--pink:#ff4f8b;--line:#2a3157;--display:"Unbounded","Arial Black",Impact,sans-serif;--body:"Onest",system-ui,Arial,sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:radial-gradient(90% 60% at 20% 0%,#26206b 0,transparent 60%),var(--bg);color:var(--ink);font-family:var(--body);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:max(18px,env(safe-area-inset-top)) 20px max(18px,env(safe-area-inset-bottom));text-align:center;-webkit-tap-highlight-color:transparent}
+h1{font-family:var(--display);font-size:26px;color:var(--flash);text-shadow:0 2px 0 #b8334d;line-height:1.1}
+.lead{color:var(--muted);font-size:16px;line-height:1.4;max-width:22em}
+.ico{font-size:84px;line-height:1}
+input{width:100%;max-width:340px;font:600 20px var(--body);padding:14px;border-radius:14px;border:2px solid var(--line);background:#161b45;color:var(--ink);text-align:center}
+input:focus{outline:3px solid var(--flash)}
+button{font:800 20px var(--body);padding:16px;border-radius:14px;border:0;background:var(--flash);color:#201a02;width:100%;max-width:340px;cursor:pointer}
+button:active{transform:scale(.98)}
+button.sec{background:#232a52;color:var(--ink);font-size:15px;padding:11px;border:1px solid #3a4378}
+.err{color:#ff7a8a;font-weight:600;min-height:1.3em}
+.big{font-family:var(--display);font-size:64px;color:var(--flash)}
+.pill{display:inline-block;background:#161b45;border:1px solid var(--line);padding:.4em 1em;border-radius:99px;font-weight:700}
+#cam{position:fixed;inset:0;background:#000;display:flex;flex-direction:column;z-index:5}
+#cam[hidden]{display:none}
+#cam video{flex:1;min-height:0;width:100%;object-fit:cover;transform:scaleX(-1);background:#111}
+#cam .top{position:absolute;top:max(14px,env(safe-area-inset-top));left:0;right:0;display:flex;justify-content:center;gap:12px;align-items:center;pointer-events:none}
+#cam .t{font-family:var(--display);font-size:40px;color:var(--flash);text-shadow:0 2px 12px #000}
+#cam .snap{position:absolute;left:0;right:0;bottom:max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px}
+#shutter{width:92px;height:92px;border-radius:50%;border:6px solid #fff;background:var(--pink);padding:0}
+#shutter:disabled{opacity:.5}
+#cam .snap button.sec{max-width:260px;font-size:14px}
+.prev{width:180px;aspect-ratio:4/5;border-radius:10px;border:6px solid #fff;object-fit:cover;box-shadow:0 12px 30px rgba(0,0,0,.5);transform:rotate(-3deg)}
+</style>
+</head>
+<body>
+<div id="v"></div>
+<div id="cam" hidden>
+  <video id="vid" playsinline muted autoplay></video>
+  <div class="top"><div class="t" id="tm"></div></div>
+  <div class="snap"><button id="shutter" aria-label="Зробити фото"></button><button class="sec" id="alt">Не працює камера? Відкрити системну</button></div>
+</div>
+<input type="file" id="file" accept="image/*" capture="user" hidden>
+<script src="../_shared/funhost-game.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const roomId = (new URLSearchParams(location.search).get('r') || '').toUpperCase();
+let me = null, joined = false, stream = null, sentLocal = null, lastRound = -1, sending = false;
+const v = $('v');
+function box(html) { v.innerHTML = html; }
+function stopCam() { if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; } $('vid').srcObject = null; }
+
+// ---- вхід ----
+function loginView(err) {
+  box('<div class="ico">📸</div><h1>ЛОВИ МИТЬ</h1><p class="lead">Слухай пісню. Щойно прозвучить слово-підказка — знімай селфі на цю тему!</p>' +
+    '<input id="name" maxlength="14" placeholder="Твоє ім’я" autocomplete="off"><button id="go">Приєднатись</button><p class="err" id="err"></p><p class="lead" style="font-size:13px">Фото бачить лише великий екран і видаляється за добу. Камера вмикається тільки на час зйомки.</p>');
+  if (err) $('err').textContent = err;
+  try { $('name').value = localStorage.getItem('gp_name') || ''; } catch (e) {}
+  if (!roomId) { $('err').textContent = 'Немає коду кімнати. Скануй QR-код з екрана.'; $('go').disabled = true; }
+  $('go').onclick = async () => {
+    const n = $('name').value.trim(); if (!n) return $('err').textContent = 'Впиши своє ім’я.';
+    try { localStorage.setItem('gp_name', n); } catch (e) {}
+    // Просимо дозвіл на камеру одразу, щоб у момент зйомки не було запитів; потік зупиняємо.
+    try { const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } }); s.getTracks().forEach((t) => t.stop()); } catch (e) {}
+    client.join(n);
+  };
+}
+const client = FunHost.player({
+  game: 'catch-moment', room: roomId,
+  onError: (msg) => { joined = false; me = null; loginView(msg); },
+  onJoined: () => { joined = true; render(); },
+  onMe: (m) => { me = m; render(); },
+});
+
+// ---- камера ----
+async function openCam() {
+  if (stream) return;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 1200 } }, audio: false });
+    $('vid').srcObject = stream; await $('vid').play().catch(() => {});
+  } catch (e) { stream = null; }
+}
+function cropToJpeg(src, w, h, mirror) {
+  const c = document.createElement('canvas'); c.width = 240; c.height = 300; const x = c.getContext('2d');
+  const tw = 4 / 5; let sw = w, sh = h; if (w / h > tw) sw = h * tw; else sh = w / tw;
+  if (mirror) { x.translate(240, 0); x.scale(-1, 1); }
+  x.drawImage(src, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, 240, 300);
+  let q = 0.78, d = c.toDataURL('image/jpeg', q); while (d.length > 24000 && q > 0.3) { q -= 0.08; d = c.toDataURL('image/jpeg', q); }
+  return d;
+}
+function submit(d) { if (sending || (me && me.sent)) return; sending = true; sentLocal = d; client.send({ t: 'shot', photo: d }); stopCam(); $('cam').hidden = true; render(); setTimeout(() => { sending = false; }, 1500); }
+$('shutter').onclick = () => { const vid = $('vid'); if (!stream || !vid.videoWidth) return $('alt').click(); submit(cropToJpeg(vid, vid.videoWidth, vid.videoHeight, true)); };
+$('alt').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0]; $('file').value = ''; if (!f) return;
+  try {
+    let src, w, h;
+    if (window.createImageBitmap) { src = await createImageBitmap(f); w = src.width; h = src.height; }
+    else { src = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(f); }); w = src.naturalWidth; h = src.naturalHeight; }
+    submit(cropToJpeg(src, w, h, false));
+  } catch (e) { /* ігноруємо: можна спробувати ще раз */ }
+};
+
+// ---- екрани ----
+let sig = '';
+function render() {
+  if (!joined || !me) { if (!joined && !v.innerHTML) loginView(); return; }
+  const m = me, k = [m.phase, m.round, m.alive, m.sent, m.result, m.winner, m.fav, m.note].join('|');
+  if (m.round !== lastRound) { lastRound = m.round; sentLocal = null; }
+  if (sentLocal && !m.sent && m.note) sentLocal = null;
+  const shooting = m.phase === 'shoot' && m.alive && !m.sent && !sentLocal;
+  $('cam').hidden = !shooting; $('tm').textContent = shooting ? m.left : '';
+  if (shooting) { openCam(); $('shutter').disabled = false; } else stopCam();
+  if (k === sig) return; sig = k; if (shooting) return;
+  if (!m.alive && m.phase !== 'lobby') {
+    if (m.phase === 'final') return box('<div class="ico">' + (m.fav ? '💖' : '👏') + '</div><h1>' + (m.fav ? 'ПРИЗ СИМПАТІЙ' : 'ГРУ ЗАВЕРШЕНО') + '</h1><p class="lead">' + (m.fav ? 'Твоє фото обрали найкращим!' : 'Дякуємо, що грав(ла)! Дивись на великий екран.') + '</p>');
+    return box('<div class="ico">👀</div><h1>ТИ ВИБУВ(ЛА)</h1><p class="lead">' + (m.phase === 'lobby' ? '' : 'Дивись на екран і підтримуй тих, хто лишився.') + '</p><span class="pill">У грі: ' + m.left_players + '</span>');
+  }
+  if (m.phase === 'lobby') return box('<div class="ico">🎉</div><h1>ТИ В ГРІ!</h1><p class="lead">Чекай на старт від ведучого. Тримай телефон напоготові.</p>');
+  if (m.phase === 'listen') return box('<div class="ico">🎧</div><h1>СЛУХАЙ ПІСНЮ!</h1><p class="lead">Камера відкриється за командою ведучого, щойно прозвучить слово-підказка.</p><span class="pill">Раунд ' + m.round + '</span>');
+  if (m.phase === 'shoot') {
+    const img = sentLocal ? '<img class="prev" alt="" src="' + sentLocal + '">' : '<div class="ico">📸</div>';
+    return box(img + '<h1>НАДІСЛАНО!</h1><p class="lead">Дивись на великий екран, де з’явиться твоє фото.</p>');
+  }
+  if (m.phase === 'judge') return box('<div class="ico">🧐</div><h1>ВЕДУЧИЙ ДИВИТЬСЯ</h1><p class="lead">Перевіряємо, чиє фото пасує до слова.</p>');
+  if (m.phase === 'wait') return box(m.result === 'out' ? '<div class="ico">😅</div><h1>ВИБУВ(ЛА)</h1>' : '<div class="ico">🥳</div><h1>ТИ ПРОЙШОВ(ЛА)!</h1><p class="lead">Готуйся до наступного раунду.</p>');
+  if (m.phase === 'final') return box(m.fav ? '<div class="ico">💖</div><h1>ПРИЗ ГЛЯДАЦЬКИХ СИМПАТІЙ</h1><p class="lead">Твоє фото обрали найкращим!</p>' : m.winner ? '<div class="ico">🏆</div><h1>ТИ ПЕРЕМОЖЕЦЬ!</h1><p class="lead">Дивись на великий екран.</p>' : '<div class="ico">👏</div><h1>ГРУ ЗАВЕРШЕНО</h1>');
+}
+loginView();
+</script>
+</body>
+</html>

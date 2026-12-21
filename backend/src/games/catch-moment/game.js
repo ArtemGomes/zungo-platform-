@@ -1,0 +1,191 @@
+// «Лови мить»: ведучий вмикає пісню, у ній звучить слово-підказка (вино, руки вгору, діджей…),
+// і гості мають швидко зняти селфі на цю тему. Фото з'являються на великому екрані по порядку надходження,
+// ведучий вручну відмічає, чиє фото не підходить, — ці гравці вибувають. Наприкінці — галерея вечора й приз глядацьких симпатій.
+// Усе спільне (кімнати, доступ, демо, вебсокет) робить ../engine.js.
+// Фото живуть лише в пам'яті сервера (не в базі й не на диску) і видаляються через добу.
+const crypto = require("crypto");
+
+const SECS_CHOICES = [15, 20, 30, 45, 60];
+const TRIGGERS_MAX = 20;
+const GRACE_MS = 1500;           // скільки ще приймаємо фото після кінця таймера (затримка мережі)
+const SHOTS_MAX = 1500;          // фото в одній кімнаті
+const PHOTO_TTL_MS = 24 * 3600 * 1000;
+const PHOTO_MAX_B64 = 26000;     // ~19 КБ: клієнт стискає до 240×300 JPEG
+const photos = new Map();        // "кімната/id" -> { buf, at }
+const sweep = setInterval(() => { const now = Date.now(); for (const [k, v] of photos) if (now - v.at > PHOTO_TTL_MS) photos.delete(k); }, 10 * 60 * 1000);
+sweep.unref();
+
+const DEFAULT_TRIGGERS = [
+  { emoji: "🍷", word: "вино", task: "селфі з келихом" },
+  { emoji: "🙌", word: "руки вгору", task: "селфі з піднятими руками" },
+  { emoji: "🎧", word: "діджей", task: "селфі в образі діджея" },
+  { emoji: "💍", word: "наречений / наречена", task: "селфі з молодятами або з обручкою" },
+  { emoji: "🍾", word: "шампанське", task: "селфі з пляшкою чи келихом шампанського" },
+  { emoji: "💃", word: "танці", task: "селфі в танцювальній позі" },
+  { emoji: "😘", word: "кохання", task: "селфі з повітряним поцілунком" },
+  { emoji: "🎂", word: "торт", task: "селфі з тортом або зі свічкою" },
+];
+
+const clean = (s, max) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+
+function cleanSettings(raw) {
+  const s = raw && typeof raw === "object" ? raw : {};
+  let triggers = Array.isArray(s.triggers) ? s.triggers : DEFAULT_TRIGGERS;
+  triggers = triggers.slice(0, TRIGGERS_MAX).map((t) => {
+    const o = t && typeof t === "object" ? t : {};
+    return { emoji: clean(o.emoji, 4) || "📸", word: clean(o.word, 30), task: clean(o.task, 60) };
+  }).filter((t) => t.word || t.task);
+  return { secs: SECS_CHOICES.includes(Number(s.secs)) ? Number(s.secs) : 30, triggers };
+}
+
+function savePhoto(r, dataUrl) {
+  if (r.shots.length >= SHOTS_MAX) return null;
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl));
+  if (!m || m[1].length > PHOTO_MAX_B64) return null;
+  const buf = Buffer.from(m[1], "base64");
+  if (buf.length < 100 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) return null;   // справжній JPEG
+  const id = crypto.randomBytes(6).toString("hex");
+  photos.set(r.id + "/" + id, { buf, at: Date.now() });
+  return id;
+}
+function getPhoto(room, id) {
+  const v = photos.get(String(room) + "/" + String(id));
+  return v && Date.now() - v.at <= PHOTO_TTL_MS ? v.buf : null;
+}
+function dropPhotos(r) { for (const s of r.shots) photos.delete(r.id + "/" + s.id); r.shots.length = 0; }
+
+const players = (r) => [...r.players.values()];
+const alive = (r) => players(r).filter((p) => p.alive);
+const roundShots = (r) => r.shots.filter((s) => s.round === r.round && alive(r).some((p) => p.id === s.pid)).sort((a, b) => a.order - b.order);
+
+function startJudge(r) {
+  r.phase = "judge";
+  const have = new Set(roundShots(r).map((s) => s.pid));
+  r.out = new Set(alive(r).filter((p) => !have.has(p.id)).map((p) => p.id));   // хто не встиг — вибуває, але ведучий може помилувати
+}
+function finish(r) {
+  r.phase = "final"; r.fav = null;
+}
+function confirm(r) {
+  const out = alive(r).filter((p) => r.out.has(p.id));
+  const stay = alive(r).length - out.length;
+  const drop = stay >= 1 ? out : [];      // не можна вилучити всіх: тоді раунд просто не зараховується
+  for (const p of alive(r)) p.result = drop.includes(p) ? "out" : "pass";
+  for (const p of drop) p.alive = false;
+  r.lastOut = drop.map((p) => p.name);
+  if (alive(r).length <= 1) finish(r); else r.phase = "wait";
+}
+function newRound(r, i) {
+  if (alive(r).length < 2) return finish(r);
+  r.round += 1; r.phase = "listen"; r.endAt = 0; r.out = new Set(); r.lastOut = [];
+  r.trig = Number.isInteger(i) && r.settings.triggers[i] ? i : null;
+  for (const p of players(r)) p.result = "";
+}
+
+const shotView = (r, s) => { const p = r.players.get(s.pid); return { id: s.id, pid: s.pid, name: p ? p.name : "", round: s.round, n: s.order }; };
+const trigView = (r) => (r.trig != null && r.settings.triggers[r.trig]) || null;
+
+module.exports = {
+  id: "catch-moment",
+  maxPlayers: 200,
+  maxPayload: 34000,          // фото приходить у повідомленні (~10–19 КБ)
+  cleanSettings,
+  getPhoto,
+  DEFAULT_TRIGGERS,
+
+  prepare: async (m) => ({ settings: cleanSettings(m.settings) }),
+  createState: (extra) => ({ settings: (extra && extra.settings) || cleanSettings(), phase: "lobby", round: 0, endAt: 0, trig: null, out: new Set(), lastOut: [], shots: [], seq: 0, fav: null }),
+  createPlayer: (r) => ({ alive: r.phase === "lobby", shot: null, result: "", note: "", noteUntil: 0 }),
+  joinedInfo: (r) => ({ phase: r.phase }),
+
+  onPlayerMessage(r, p, m) {
+    if (m.t !== "shot") return;
+    const now = Date.now();
+    const note = (s) => { p.note = s; p.noteUntil = now + 4000; };
+    if (r.phase !== "shoot" || now > r.endAt + GRACE_MS) return note("Час вийшов.");
+    if (!p.alive) return;
+    if (p.shot && p.shot.round === r.round) return;          // одне фото за раунд
+    const id = savePhoto(r, m.photo);
+    if (!id) return note("Не вдалося надіслати фото. Спробуй ще раз.");
+    const s = { id, pid: p.id, round: r.round, order: ++r.seq, at: now };
+    r.shots.push(s); p.shot = s;
+  },
+
+  onHostMessage(r, m) {
+    const t = m.t;
+    if (t === "settings") { r.settings = cleanSettings(Object.assign({}, r.settings, m.settings)); if (r.trig != null && !r.settings.triggers[r.trig]) r.trig = null; return; }
+    if (t === "trig") { if (r.phase === "listen" || r.phase === "shoot" || r.phase === "wait" || r.phase === "lobby") r.trig = Number.isInteger(m.i) && r.settings.triggers[m.i] ? m.i : null; return; }
+    if (t === "newround" && (r.phase === "lobby" || r.phase === "wait")) return newRound(r, m.i);
+    if (t === "go" && r.phase === "listen") { r.phase = "shoot"; r.endAt = Date.now() + r.settings.secs * 1000; return; }
+    if (t === "endshoot" && r.phase === "shoot") return startJudge(r);
+    if (t === "toggle" && r.phase === "judge" && typeof m.pid === "string") {
+      const p = r.players.get(m.pid);
+      if (p && p.alive) { if (r.out.has(m.pid)) r.out.delete(m.pid); else r.out.add(m.pid); }
+      return;
+    }
+    if (t === "confirm" && r.phase === "judge") return confirm(r);
+    if (t === "finish" && r.phase !== "final" && r.phase !== "lobby") return finish(r);
+    if (t === "fav" && r.phase === "final") { r.fav = typeof m.id === "string" && r.shots.some((s) => s.id === m.id) ? m.id : null; return; }
+    if (t === "restart" && r.phase === "final") {
+      dropPhotos(r);
+      r.phase = "lobby"; r.round = 0; r.seq = 0; r.trig = null; r.fav = null; r.out = new Set(); r.lastOut = [];
+      for (const p of players(r)) { p.alive = true; p.shot = null; p.result = ""; }
+      return;
+    }
+    if (t === "kick" && typeof m.pid === "string" && r.phase === "lobby") r.players.delete(m.pid);
+  },
+
+  tick(r, now) {
+    if (r.phase === "shoot") {
+      const a = alive(r);
+      const got = a.filter((p) => p.shot && p.shot.round === r.round).length;
+      if (now >= r.endAt || (a.length && got >= a.length)) startJudge(r);
+    }
+    return false;
+  },
+
+  hostState(r, now) {
+    const a = alive(r), all = players(r);
+    const st = {
+      phase: r.phase, round: r.round, room: r.id, settings: r.settings, trig: r.trig, trigInfo: trigView(r),
+      left: r.phase === "shoot" ? Math.max(0, Math.ceil((r.endAt - now) / 1000)) : 0, secs: r.settings.secs,
+      count: all.filter((p) => p.ws).length,
+      alive: a.map((p) => ({ id: p.id, name: p.name, hue: p.hue, on: Boolean(p.ws) })),
+      lastOut: r.lastOut,
+    };
+    if (r.phase === "lobby") st.lobby = all.map((p) => ({ id: p.id, name: p.name, hue: p.hue, on: Boolean(p.ws) }));
+    if (r.phase === "shoot") {
+      const rs = roundShots(r);
+      st.slots = a.map((_, i) => (rs[i] ? shotView(r, rs[i]) : null));
+      st.waiting = a.filter((p) => !(p.shot && p.shot.round === r.round)).map((p) => p.name);
+    }
+    if (r.phase === "judge") {
+      const rs = roundShots(r), by = new Map(rs.map((s) => [s.pid, s]));
+      st.judge = [...rs.map((s) => s.pid), ...a.filter((p) => !by.has(p.id)).map((p) => p.id)].map((pid) => {
+        const p = r.players.get(pid), s = by.get(pid);
+        return { pid, name: p.name, shot: s ? shotView(r, s) : null, out: r.out.has(pid) };
+      });
+    }
+    if (r.phase === "final") {
+      const win = a.map((p) => { const mine = r.shots.filter((s) => s.pid === p.id); const last = mine[mine.length - 1]; return { id: p.id, name: p.name, shot: last ? shotView(r, last) : null }; });
+      st.winners = win;
+      st.gallery = r.shots.map((s) => shotView(r, s));
+      st.fav = r.fav;
+    }
+    return st;
+  },
+
+  playerState(r, p, now) {
+    const mine = p.shot && p.shot.round === r.round ? p.shot : null;
+    const fav = r.phase === "final" && r.fav ? r.shots.find((s) => s.id === r.fav) : null;
+    return {
+      phase: r.phase, round: r.round, alive: p.alive,
+      left: r.phase === "shoot" ? Math.max(0, Math.ceil((r.endAt - now) / 1000)) : 0,
+      sent: Boolean(mine), result: p.result,
+      winner: r.phase === "final" && p.alive,
+      fav: Boolean(fav && fav.pid === p.id),
+      left_players: alive(r).length,
+      note: now < p.noteUntil ? p.note : "",
+    };
+  },
+};
