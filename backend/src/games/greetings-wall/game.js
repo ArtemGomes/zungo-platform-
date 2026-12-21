@@ -13,6 +13,32 @@ const SCREEN_MAX = 30;      // скільки привітань тримаєм�
 const THEMES = ["classic", "newyear", "custom"];
 const TTL_CHOICES = [0, 10, 20, 40, 90]; // 0 = без таймера: привітання йдуть угору, поки не зникнуть за краєм
 
+// Аватарки: смайлик (випадковий, якщо гість не обрав) або мале стиснуте фото. Фото живуть лише в пам'яті сервера,
+// не потрапляють у базу чи на диск і видаляються через добу (або раніше — коли кімната закривається/сервер перезапускається).
+const EMOJIS = ["😀", "😎", "🥳", "😍", "🤩", "😇", "🤠", "🦊", "🐼", "🐯", "🦁", "🐸", "🐵", "🐧", "🦄", "🐶", "🐱", "🦉", "🐙", "🌟", "🎉", "🎈", "🍀", "🔥"];
+const PHOTO_TTL_MS = 24 * 3600 * 1000;
+const PHOTO_MAX_B64 = 16000;   // ~12 КБ: клієнт стискає до 96×96 JPEG
+const photos = new Map();      // "кімната/id" -> { buf, at }
+const sweep = setInterval(() => { const now = Date.now(); for (const [k, v] of photos) if (now - v.at > PHOTO_TTL_MS) photos.delete(k); }, 10 * 60 * 1000);
+sweep.unref();
+const rndEmoji = () => EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
+function savePhoto(r, p, dataUrl) {
+  // Стару фото прибираємо одразу, якщо жодне привітання на неї не посилається.
+  if (p.photo) { if (!r.msgs.some((x) => x.photo === p.photo)) photos.delete(r.id + "/" + p.photo); p.photo = null; }
+  if (dataUrl == null) return true;
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl));
+  if (!m || m[1].length > PHOTO_MAX_B64) return false;
+  const buf = Buffer.from(m[1], "base64");
+  if (buf.length < 100 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) return false;   // справжній JPEG
+  p.photo = crypto.randomBytes(6).toString("hex");
+  photos.set(r.id + "/" + p.photo, { buf, at: Date.now() });
+  return true;
+}
+function getPhoto(room, id) {
+  const v = photos.get(String(room) + "/" + String(id));
+  return v && Date.now() - v.at <= PHOTO_TTL_MS ? v.buf : null;
+}
+
 const HEX = /^#[0-9a-f]{6}$/i;
 const clean = (s, max) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 
@@ -77,17 +103,20 @@ function moderate(r, m, now) {
   trim(r);
 }
 
-const view = (x, now) => ({ id: x.id, name: x.name, text: x.text, hue: x.hue, status: x.status, at: x.at,
+const view = (x, now) => ({ id: x.id, name: x.name, text: x.text, hue: x.hue, emoji: x.emoji, photo: x.photo && photos.has(x.room + "/" + x.photo) ? x.photo : null, status: x.status, at: x.at,
   left: x.status === "shown" && isFinite(x.exp) ? Math.max(0, Math.round((x.exp - now) / 1000)) : 0 });
 
 module.exports = {
   id: "greetings-wall",
   maxPlayers: 500,
+  maxPayload: 24000,          // фото-аватарка приходить у повідомленні (~8–12 КБ)
   cleanSettings,
+  getPhoto,
+  EMOJIS,
 
   prepare: async (m) => ({ settings: cleanSettings(m.settings) }),
   createState: (extra) => ({ settings: (extra && extra.settings) || cleanSettings(), msgs: [], rk: crypto.randomBytes(6).toString("hex") }),
-  createPlayer: () => ({ mod: false, nextAt: 0, note: "", noteUntil: 0 }),
+  createPlayer: () => ({ emoji: rndEmoji(), photo: null, avatarAt: 0, mod: false, nextAt: 0, note: "", noteUntil: 0 }),
   onJoin(r, p, m) { p.mod = Boolean(m && typeof m.rk === "string" && m.rk === r.rk); },
   joinedInfo: (r) => ({ moderation: r.settings.moderation }),
 
@@ -95,6 +124,14 @@ module.exports = {
     const now = Date.now();
     if (p.mod) {
       if (["approve", "reject", "remove", "again", "clearscreen", "settings"].includes(m.t)) moderate(r, m, now);
+      return;
+    }
+    if (m.t === "avatar") {
+      if (now - p.avatarAt < 1500) return;
+      p.avatarAt = now;
+      if (typeof m.emoji === "string" && EMOJIS.includes(m.emoji)) p.emoji = m.emoji;
+      if (m.photo === null) savePhoto(r, p, null);
+      else if (typeof m.photo === "string" && !savePhoto(r, p, m.photo)) { p.note = "Не вдалося завантажити фото. Спробуй інше."; p.noteUntil = now + 4000; }
       return;
     }
     if (m.t !== "greet") return;
@@ -106,7 +143,7 @@ module.exports = {
     if (r.settings.moderation && pendingCount(r) >= PENDING_MAX) return note("Черга переповнена, спробуй за хвилину.");
     if (r.msgs.some((x) => x.pid === p.id && x.text === text && now - x.at < 60000)) return note("Це привітання вже надіслано.");
     p.nextAt = now + COOLDOWN_MS;
-    const msg = { id: crypto.randomBytes(4).toString("hex"), pid: p.id, name, text, hue: p.hue, status: "pending", at: now, exp: 0, shownAt: 0 };
+    const msg = { id: crypto.randomBytes(4).toString("hex"), pid: p.id, name, text, hue: p.hue, emoji: p.emoji, photo: p.photo, room: r.id, status: "pending", at: now, exp: 0, shownAt: 0 };
     r.msgs.push(msg);
     if (!r.settings.moderation) enqueue(r, msg);
     trim(r);
@@ -127,7 +164,7 @@ module.exports = {
   hostState(r, now) {
     const guests = [...r.players.values()].filter((p) => !p.mod && p.ws).length;
     return {
-      settings: r.settings, rk: r.rk, guests,
+      settings: r.settings, rk: r.rk, room: r.id, guests,
       pending: r.msgs.filter((x) => x.status === "pending").map((x) => view(x, now)),
       shown: onScreen(r).map((x) => view(x, now)),
       queued: r.msgs.filter((x) => x.status === "queued").map((x) => view(x, now)),
@@ -138,10 +175,11 @@ module.exports = {
   playerState(r, p, now) {
     if (p.mod) {
       const s = this.hostState(r, now);
-      return { mod: true, settings: s.settings, guests: s.guests, pending: s.pending, shown: s.shown, queued: s.queued, recent: s.recent };
+      return { mod: true, room: s.room, settings: s.settings, guests: s.guests, pending: s.pending, shown: s.shown, queued: s.queued, recent: s.recent };
     }
     return {
       moderation: r.settings.moderation,
+      emoji: p.emoji, hasPhoto: Boolean(p.photo),
       wait: Math.max(0, Math.ceil((p.nextAt - now) / 1000)),
       note: now < p.noteUntil ? p.note : "",
       mine: r.msgs.filter((x) => x.pid === p.id).slice(-4).reverse().map((x) => ({ id: x.id, text: x.text, status: x.status })),

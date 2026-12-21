@@ -123,3 +123,29 @@ test("approved greetings queue up and appear on screen one by one", async () => 
     gs.forEach((g) => g.close()); host.close();
   } finally { s.close(); }
 });
+
+test("guest avatar: random emoji by default, photo is validated and served until it expires", async () => {
+  const s = await setup();
+  try {
+    const { host, id } = await room(s, { moderation: false });
+    const g = await guest(s, id, "Фото");
+    const me0 = await g.wait((m) => m.t === "me");
+    assert.ok(game.EMOJIS.includes(me0.emoji));
+    const jpeg = "data:image/jpeg;base64," + Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(400, 1)]).toString("base64");
+    g.send({ t: "avatar", emoji: "🦊", photo: "data:image/png;base64,AAAA" });
+    await new Promise((r) => setTimeout(r, 200));
+    g.send({ t: "greet", text: "без фото" });
+    const a = await host.wait((m) => m.t === "state" && m.shown.length === 1);
+    assert.equal(a.shown[0].emoji, "🦊"); assert.equal(a.shown[0].photo, null);
+    await new Promise((r) => setTimeout(r, 1600));
+    g.send({ t: "avatar", photo: jpeg });
+    await new Promise((r) => setTimeout(r, 200));
+    await new Promise((r) => setTimeout(r, 7100));
+    g.send({ t: "greet", text: "з фото" });
+    const b = await host.wait((m) => m.t === "state" && m.shown.length === 2, 6000);
+    const pid = b.shown[1].photo; assert.ok(pid);
+    assert.ok(game.getPhoto(b.room || id, pid) || game.getPhoto(id, pid));
+    assert.equal(game.getPhoto(id, "nope"), null);
+    g.close(); host.close();
+  } finally { s.close(); }
+});

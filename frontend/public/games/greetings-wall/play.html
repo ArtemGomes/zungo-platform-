@@ -21,6 +21,14 @@ label{font-weight:600;color:var(--muted);display:block;margin-bottom:6px}
 input,textarea{width:100%;font:600 20px var(--body);padding:14px;border-radius:14px;border:2px solid var(--line);background:var(--lane);color:var(--text)}
 textarea{resize:none;min-height:130px;line-height:1.35}
 input:focus,textarea:focus{outline:3px solid var(--yellow);border-color:var(--yellow)}
+.ava{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.pv{width:72px;height:72px;border-radius:50%;background:var(--lane);border:2px solid var(--yellow);display:flex;align-items:center;justify-content:center;font-size:40px;overflow:hidden;flex:none}
+.pv img{width:100%;height:100%;object-fit:cover}
+.ava .btns{display:flex;flex-direction:column;gap:8px;flex:1}
+.sm{font:700 15px var(--body);padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#232838;color:var(--text);width:100%}
+.emo{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+.emo button{font-size:22px;padding:6px 0;background:var(--lane);border:2px solid transparent;border-radius:10px;width:auto}
+.emo button.on{border-color:var(--yellow)}
 .cnt{text-align:right;color:var(--muted);font-size:14px;margin-top:4px}
 button{font:800 20px var(--body);padding:16px;border-radius:14px;border:0;background:var(--yellow);color:#17140a;cursor:pointer;width:100%}
 button:active{transform:scale(.98)}
@@ -38,6 +46,11 @@ button:disabled{background:#2a2e3c;color:#8890a6;cursor:not-allowed}
 <h1>СТІНА ВІТАНЬ</h1>
 <p class="lead">Напиши привітання — його побачить увесь зал</p>
 <form id="f" autocomplete="off">
+  <div style="margin-bottom:14px"><label>Твоя аватарка</label>
+    <div class="ava"><div class="pv" id="pv"></div><div class="btns"><button type="button" class="sm" id="bPhoto">📷 Додати своє фото</button><button type="button" class="sm" id="bNoPhoto" hidden>Прибрати фото</button></div></div>
+    <input type="file" id="file" accept="image/*" hidden>
+    <div class="emo" id="emo"></div>
+    <div class="cnt" style="text-align:left">Не обереш — дістанеться випадковий смайлик. Фото стискається й видаляється за добу.</div></div>
   <div style="margin-bottom:14px"><label for="name">Твоє ім’я</label><input id="name" maxlength="20" placeholder="Наприклад, Олена"></div>
   <div style="margin-bottom:14px"><label for="text">Привітання</label><textarea id="text" maxlength="100" placeholder="Щастя, здоров’я, гарного вечора!"></textarea><div class="cnt"><span id="n">0</span>/100</div></div>
   <button id="go" type="submit">Надіслати</button>
@@ -50,6 +63,31 @@ button:disabled{background:#2a2e3c;color:#8890a6;cursor:not-allowed}
 <script>
 const $ = (id) => document.getElementById(id);
 const roomId = (new URLSearchParams(location.search).get('r') || '').toUpperCase();
+const EMOJIS = ["😀","😎","🥳","😍","🤩","😇","🤠","🦊","🐼","🐯","🦁","🐸","🐵","🐧","🦄","🐶","🐱","🦉","🐙","🌟","🎉","🎈","🍀","🔥"];
+let emoji = EMOJIS[Math.floor(Math.random() * EMOJIS.length)], photo = null, dirty = true;
+function paintAvatar() {
+  const pv = $('pv'); pv.textContent = '';
+  if (photo) { const im = document.createElement('img'); im.alt = ''; im.src = photo; pv.append(im); } else pv.textContent = emoji;
+  $('bNoPhoto').hidden = !photo; $('bPhoto').textContent = photo ? '📷 Змінити фото' : '📷 Додати своє фото';
+  document.querySelectorAll('#emo button').forEach((b) => b.classList.toggle('on', !photo && b.textContent === emoji));
+}
+EMOJIS.forEach((e) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.onclick = () => { emoji = e; photo = null; dirty = true; paintAvatar(); }; $('emo').append(b); });
+$('bPhoto').onclick = () => $('file').click();
+$('bNoPhoto').onclick = () => { photo = null; dirty = true; paintAvatar(); };
+// Стискаємо фото на телефоні: квадрат 96×96, JPEG. Оригінал нікуди не надсилається.
+$('file').onchange = async () => {
+  const f = $('file').files[0]; $('file').value = ''; if (!f) return;
+  try {
+    let src, w, h;
+    if (window.createImageBitmap) { src = await createImageBitmap(f); w = src.width; h = src.height; }
+    else { src = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(f); }); w = src.naturalWidth; h = src.naturalHeight; }
+    const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); const side = Math.min(w, h);
+    x.drawImage(src, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 96, 96);
+    let q = 0.75, d = c.toDataURL('image/jpeg', q); while (d.length > 15000 && q > 0.3) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
+    photo = d; dirty = true; paintAvatar();
+  } catch (e) { $('err').textContent = 'Не вдалося прочитати фото. Обери інше.'; }
+};
+paintAvatar();
 let wait = 0, pendingText = null, mod = true, shownNote = false;
 try { $('name').value = localStorage.getItem('gp_name') || ''; } catch (e) {}
 if (!roomId) { $('err').textContent = 'Немає коду кімнати. Скануй QR-код з екрана.'; $('go').disabled = true; }
@@ -70,6 +108,7 @@ $('f').onsubmit = (e) => {
   if (!client.joined) { pendingText = text; client.join(name); } else send(text);
 };
 function send(text) {
+  if (dirty) { client.send({ t: 'avatar', emoji, photo }); dirty = false; }
   client.send({ t: 'greet', name: $('name').value.trim(), text });
   $('text').value = ''; $('n').textContent = '0';
   $('sent').hidden = false;
