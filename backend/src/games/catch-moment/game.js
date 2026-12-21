@@ -31,18 +31,20 @@ const clean = (s, max) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u00
 
 function cleanSettings(raw) {
   const s = raw && typeof raw === "object" ? raw : {};
+  // song: слово ховаємо, гості вгадують його з пісні; emoji/text: завдання показуємо відкрито на екрані й у телефоні.
+  const mode = s.mode === "emoji" || s.mode === "text" ? s.mode : "song";
   let triggers = Array.isArray(s.triggers) ? s.triggers : DEFAULT_TRIGGERS;
   triggers = triggers.slice(0, TRIGGERS_MAX).map((t) => {
     const o = t && typeof t === "object" ? t : {};
     return { emoji: clean(o.emoji, 4) || "📸", word: clean(o.word, 30), task: clean(o.task, 60) };
-  }).filter((t) => t.word || t.task);
+  // у режимі «смайлик» сам смайлик і є завданням — слово/текст там не заповнюються, тому не відкидаємо такі рядки.
+  }).filter((t) => t.word || t.task || mode === "emoji");
   const cap = Math.round(Number(s.maxPlayers));
   return {
     secs: SECS_CHOICES.includes(Number(s.secs)) ? Number(s.secs) : 30,
     maxPlayers: cap >= CAP_MIN && cap <= CAP_MAX ? cap : 100,      // скільки гостей можуть зайти в кімнату
     elim: s.elim === "manual" ? "manual" : "last",                   // last: останнє фото вибуває саме (ведучий може змінити); manual: лише хто не встиг
-    // song: слово ховаємо, гості вгадують його з пісні; emoji/text: завдання показуємо відкрито на екрані й у телефоні.
-    mode: s.mode === "emoji" || s.mode === "text" ? s.mode : "song",
+    mode,
     triggers,
   };
 }
@@ -199,6 +201,7 @@ module.exports = {
       left_players: alive(r).length,
       note: now < p.noteUntil ? p.note : "",
       // У режимі «пісня» слово — секрет (гості вгадують його самі); в «смайлик»/«текст» показуємо завдання відкрито.
+      mode: r.settings.mode,
       trigInfo: r.settings.mode !== "song" ? trigView(r) : null,
     };
   },

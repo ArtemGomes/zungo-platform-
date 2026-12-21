@@ -54,6 +54,15 @@ test("settings are cleaned", () => {
   assert.equal(game.cleanSettings({ mode: "emoji" }).mode, "emoji");
   assert.equal(game.cleanSettings({ mode: "text" }).mode, "text");
   assert.equal(game.cleanSettings({ mode: "nonsense" }).mode, "song");
+
+  // У режимі «смайлик» сам смайлик і є завданням — рядок без слова/тексту не повинен відкидатись.
+  const emojiOnly = game.cleanSettings({ mode: "emoji", triggers: [{ emoji: "🥂", word: "", task: "" }, { emoji: "", word: "", task: "" }] });
+  assert.equal(emojiOnly.triggers.length, 2);
+  assert.equal(emojiOnly.triggers[0].emoji, "🥂");
+  assert.equal(emojiOnly.triggers[1].emoji, "📸", "порожній смайлик підміняється дефолтним, а не відкидає рядок");
+  // Але в режимі «пісня»/«текст» без слова й тексту рядок усе одно не рахується (нема що показати/вгадати).
+  assert.equal(game.cleanSettings({ mode: "song", triggers: [{ emoji: "🥂", word: "", task: "" }] }).triggers.length, 0);
+  assert.equal(game.cleanSettings({ mode: "text", triggers: [{ emoji: "🥂", word: "", task: "" }] }).triggers.length, 0);
 });
 
 test("song mode keeps the trigger secret from players; emoji/text modes reveal it", async () => {
