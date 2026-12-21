@@ -12,6 +12,7 @@ function adapters(frontendUrl) {
   return {
     g: {
       name: "Стіна вітань",
+      icon: "💬",
       itemCaption: (it) => (it.name ? `<b>${esc(it.name)}</b>: ` : "") + esc(it.text || "") || "(без тексту)",
       itemPhoto: (it, room) => (it.photo ? `${base}/api/wall-photo/${room}/${it.photo}` : null),
       controlText: (s) => `💬 <b>Стіна вітань</b>\nНа модерації: ${s.pending.length}\nУ черзі: ${s.queued.length}\nНа екрані: ${s.shown.length}`,
@@ -19,6 +20,7 @@ function adapters(frontendUrl) {
     },
     t: {
       name: "Ялинка гостей",
+      icon: "🎄",
       itemCaption: (it) => `👤 ${esc(it.name)}`,
       itemPhoto: (it, room) => `${base}/api/tree-photo/${room}/${it.photo}`,
       controlText: (s) => `🎄 <b>Ялинка гостей</b>\nНа ялинці: ${s.orns} з ${s.settings.maxOrn}\nНа модерації: ${s.pending.length}\nГостей: ${s.guests}`,
@@ -41,12 +43,35 @@ function createPultManager({ bot, gameHub, frontendUrl, findUserIdByChat }) {
 
   function gameNameOf(letter) { return A[letter] ? A[letter].name : letter; }
 
+  // Усі активні кімнати цього акаунта (в обох іграх із пультом) — для рядка перемикання внизу панелі.
+  function allRoomsFor(userId) {
+    const out = [];
+    for (const letter of Object.values(LETTER)) {
+      const handle = gameHub.get(GAME_OF[letter]);
+      if (!handle || !handle.findAllByHost) continue;
+      for (const room of handle.findAllByHost(userId)) out.push({ letter, room });
+    }
+    return out;
+  }
+
   async function notifyRoomCreated(gameId, room, userId, chatId) {
     const letter = LETTER[gameId];
     if (!letter || !bot.enabled || !chatId) return;
     await bot.sendMessage(chatId,
       `🎮 Запущено «${esc(gameNameOf(letter))}», код <b>${room}</b>.`,
       { reply_markup: { inline_keyboard: [[{ text: "📋 Відкрити пульт", callback_data: `o:${letter}:${room}` }]] } });
+  }
+
+  // Ведучий закрив сторінку гри й не повернувся — закриваємо пульт у Telegram і повідомляємо.
+  async function notifyRoomFinished(gameId, room, userId, chatId) {
+    const letter = LETTER[gameId];
+    const w = watching.get(room);
+    if (w) {
+      watching.delete(room);
+      if (w.controlMsgId) await bot.editMessageText(w.chatId, w.controlMsgId, "Кімнату закрито.", { reply_markup: { inline_keyboard: [] } }).catch(() => {});
+    }
+    if (!letter || !bot.enabled || !chatId) return;
+    await bot.sendMessage(chatId, `🏁 Гру «${esc(gameNameOf(letter))}» (код ${room}) завершено.`);
   }
 
   async function sendItem(letter, room, chatId, it) {
@@ -60,7 +85,13 @@ function createPultManager({ bot, gameHub, frontendUrl, findUserIdByChat }) {
   async function pushControl(w, s) {
     const a = A[w.letter];
     const text = a.controlText(s);
-    const reply_markup = { inline_keyboard: a.controlButtons(w.room, s) };
+    const keyboard = a.controlButtons(w.room, s);
+    // Якщо в акаунта зараз активно кілька кімнат (навіть різних ігор) — рядок перемикання внизу.
+    const others = allRoomsFor(w.userId).filter((x) => x.room !== w.room);
+    if (others.length) {
+      keyboard.push(others.map((x) => ({ text: `${A[x.letter].icon} ${x.room}`, callback_data: `o:${x.letter}:${x.room}` })));
+    }
+    const reply_markup = { inline_keyboard: keyboard };
     if (w.controlMsgId) {
       await bot.editMessageText(w.chatId, w.controlMsgId, text, { reply_markup });
     } else {
@@ -142,7 +173,7 @@ function createPultManager({ bot, gameHub, frontendUrl, findUserIdByChat }) {
     return bot.answerCallbackQuery(q.id);
   }
 
-  return { notifyRoomCreated, handleCallback, close: () => clearInterval(timer) };
+  return { notifyRoomCreated, notifyRoomFinished, handleCallback, close: () => clearInterval(timer) };
 }
 
 module.exports = { createPultManager };

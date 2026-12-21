@@ -64,7 +64,7 @@ function createTelegramRouter({ prisma, jwtSecret, bot, gameHub, frontendUrl, we
     } catch (e) { console.error("telegram webhook", e.message); }
   });
 
-  return { router, notifyRoomCreated: pult.notifyRoomCreated };
+  return { router, notifyRoomCreated: pult.notifyRoomCreated, notifyRoomFinished: pult.notifyRoomFinished };
 }
 
 module.exports = { createTelegramRouter };

@@ -47,10 +47,15 @@ const gameHub = attachGames(server, {
       data: { userId: e.userId || null, action: `game.${e.type}`, metadata: { game: e.game, demo: Boolean(e.demo), players: e.players } },
     }).catch(() => {});
     // Пульт у Telegram: якщо гру запустив користувач із привʼязаним Telegram, і це одна
-    // з двох ігор із пультом модератора — надсилаємо йому сповіщення з кнопкою «Відкрити пульт».
-    if (e.type === "room_created" && e.userId && e.room && MODERATED_GAMES.includes(e.game)) {
+    // з двох ігор із пультом модератора — надсилаємо йому сповіщення з кнопкою «Відкрити пульт»,
+    // а коли ведучий закриває сторінку гри (і не повертається ~20с) — повідомлення, що гру завершено.
+    if (e.userId && e.room && MODERATED_GAMES.includes(e.game) && (e.type === "room_created" || e.type === "host_left")) {
       prisma.user.findUnique({ where: { id: e.userId }, select: { telegramChatId: true } })
-        .then((u) => { if (u && u.telegramChatId && app.locals.notifyRoomCreated) app.locals.notifyRoomCreated(e.game, e.room, e.userId, u.telegramChatId); })
+        .then((u) => {
+          if (!(u && u.telegramChatId)) return;
+          if (e.type === "room_created" && app.locals.notifyRoomCreated) app.locals.notifyRoomCreated(e.game, e.room, e.userId, u.telegramChatId);
+          if (e.type === "host_left" && app.locals.notifyRoomFinished) app.locals.notifyRoomFinished(e.game, e.room, e.userId, u.telegramChatId);
+        })
         .catch(() => {});
     }
   },
