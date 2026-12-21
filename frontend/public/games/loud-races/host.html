@@ -142,6 +142,8 @@ body[data-theme=newyear]::before{content:"";position:fixed;left:0;top:-400px;wid
 
 <script src="../_shared/qrcode.js"></script>
 <script src="../_shared/funhost-game.js"></script>
+<script src="../_shared/bar-toggle.js"></script>
+<script>FunHostBar({ el: '.tools', game: "races" });</script>
 <script>
 const $ = id => document.getElementById(id);
 let room = null, built = '', lastPlayers = [];
