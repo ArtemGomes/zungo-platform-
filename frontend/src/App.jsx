@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import './App.css'
 import { api } from './api'
-import { AccountPage, ResetPasswordPage, VerifyEmailPage } from './Account'
+import { AccountPage, ConfirmEmailChangePage, ResetPasswordPage, VerifyEmailPage } from './Account'
 import { LegalPage } from './Legal'
 import { AdminPage } from './Admin'
 import { QuizzesPage } from './Quizzes'
@@ -13,28 +13,88 @@ import { readLang, saveLang } from './lang'
 
 const allGames = 'Усі ігри'
 
-function readLocal(key, fallback) {
-  try {
-    const value = localStorage.getItem(key)
-    return value ? JSON.parse(value) : fallback
-  } catch {
-    return fallback
-  }
+function fmtDate(value) {
+  return new Date(value).toLocaleString('uk-UA', { dateStyle: 'long', timeStyle: 'short' })
 }
 
-function Cabinet({ name, email, access, onNameChange, games, favorites, onSelect, onToggleFavorite }) {
+// Список із сервера (покупки, сесії) для розділів кабінету.
+function useList(path, key, active) {
+  const [items, setItems] = useState(null)
+  useEffect(() => {
+    if (!active) return undefined
+    let alive = true
+    api(path).then((r) => { if (alive) setItems(r.ok ? r.data[key] : []) })
+    return () => { alive = false }
+  }, [path, key, active])
+  return items
+}
+
+function ChangePasswordForm({ onDone }) {
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(null)
+  async function submit(event) {
+    event.preventDefault()
+    setBusy(true); setMsg(null)
+    const r = await api('/api/auth/change-password', { method: 'POST', body: { currentPassword: current, newPassword: next } })
+    setBusy(false)
+    setMsg({ type: r.ok ? 'success' : 'error', text: r.ok ? r.data.message : r.data.error })
+    if (r.ok) { setCurrent(''); setNext('') }
+  }
+  return (
+    <form className="preview-fields profile-form" onSubmit={submit}>
+      <label>Поточний пароль<input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" maxLength={72} required /></label>
+      <label>Новий пароль<input type="password" value={next} onChange={(e) => setNext(e.target.value)} placeholder="Щонайменше 8 символів" minLength={8} maxLength={72} autoComplete="new-password" required /></label>
+      {msg && <p className={`form-message ${msg.type}`} role={msg.type === 'error' ? 'alert' : 'status'}>{msg.text}</p>}
+      <div className="profile-form-actions">
+        <button className="primary-button" type="submit" disabled={busy}>{busy ? 'Зачекайте…' : 'Змінити пароль'}</button>
+        <button className="small-button" type="button" onClick={onDone}>Закрити</button>
+      </div>
+    </form>
+  )
+}
+
+function ChangeEmailForm({ onDone }) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(null)
+  async function submit(event) {
+    event.preventDefault()
+    setBusy(true); setMsg(null)
+    const r = await api('/api/auth/change-email', { method: 'POST', body: { newEmail: email, password } })
+    setBusy(false)
+    setMsg({ type: r.ok ? 'success' : 'error', text: r.ok ? r.data.message : r.data.error })
+    if (r.ok) setPassword('')
+  }
+  return (
+    <form className="preview-fields profile-form" onSubmit={submit}>
+      <label>Нова електронна пошта<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" autoComplete="email" required /></label>
+      <label>Ваш пароль (для підтвердження)<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" maxLength={72} required /></label>
+      <p className="page-intro">На нову адресу прийде лист із посиланням, а на поточну — повідомлення про запит. Пошта зміниться лише після переходу за посиланням.</p>
+      {msg && <p className={`form-message ${msg.type}`} role={msg.type === 'error' ? 'alert' : 'status'}>{msg.text}</p>}
+      <div className="profile-form-actions">
+        <button className="primary-button" type="submit" disabled={busy}>{busy ? 'Зачекайте…' : 'Надіслати лист'}</button>
+        <button className="small-button" type="button" onClick={onDone}>Закрити</button>
+      </div>
+    </form>
+  )
+}
+
+function Cabinet({ name, email, access, onNameChange }) {
   const [draft, setDraft] = useState(name)
   const [editing, setEditing] = useState(false)
-  const [section, setSection] = useState('games')
+  const [section, setSection] = useState('subscriptions')
+  const [form, setForm] = useState(null)
   const sections = [
-    ['games', 'Мої ігри'],
     ['subscriptions', 'Підписки'],
     ['purchases', 'Покупки'],
-    ['history', 'Історія'],
-    ['devices', 'Пристрої'],
+    ['history', 'Історія сесій'],
     ['profile', 'Профіль'],
   ]
-  const favoriteGames = games.filter((game) => favorites.includes(game.id))
+  const purchases = useList('/api/auth/purchases', 'purchases', section === 'purchases')
+  const sessions = useList('/api/auth/sessions', 'sessions', section === 'history')
 
   async function saveName(event) {
     event.preventDefault()
@@ -47,7 +107,7 @@ function Cabinet({ name, email, access, onNameChange, games, favorites, onSelect
       <div className="cabinet-heading">
         <span className="eyebrow">Ваш простір</span>
         <h1>Особистий кабінет</h1>
-        <p>Профіль, обрані ігри та історія ваших сесій.</p>
+        <p>Доступ, покупки, історія ваших ігор і профіль.</p>
       </div>
       <div className="cabinet-tabs" aria-label="Розділи кабінету">
         {sections.map(([id, label]) => (
@@ -66,40 +126,14 @@ function Cabinet({ name, email, access, onNameChange, games, favorites, onSelect
             </form>
           ) : <h2>{name}</h2>}
           <p>{email}</p>
-        </div>
-        {!editing && <button className="small-button" type="button" onClick={() => setEditing(true)}>Змінити ім’я</button>}
-      </section>}
-      {section === 'games' && <section className="cabinet-section" aria-labelledby="favorites-title">
-        <span className="eyebrow">Доступ</span>
-        <h2>Мої ігри</h2>
-        <div className="empty-panel">
-          <strong>Немає ігор із придбаним доступом</strong>
-          <p>Після підключення акаунта тут з’являться ваші доступні ігри.</p>
-        </div>
-        <div className="section-heading">
-          <div><span className="eyebrow">Колекція</span><h2 id="favorites-title">Обрані ігри</h2></div>
-          <a className="small-button" href="#catalog">До каталогу →</a>
-        </div>
-        {favoriteGames.length ? (
-          <div className="game-grid">
-            {favoriteGames.map((game) => (
-              <article className="game-card" key={game.id}>
-                <GameArt game={game} />
-                <div className="card-body">
-                  <span className="category">{game.category}</span>
-                  <h3>{game.name}</h3>
-                  <button className="details-button" type="button" onClick={() => onSelect(game)}>Деталі →</button>
-                  <button className="remove-button" type="button" onClick={() => onToggleFavorite(game.id)}>Прибрати з обраного</button>
-                </div>
-              </article>
-            ))}
+          <div className="profile-buttons">
+            {!editing && <button className="small-button" type="button" onClick={() => setEditing(true)}>Змінити ім’я</button>}
+            <button className="small-button" type="button" aria-pressed={form === 'password'} onClick={() => setForm(form === 'password' ? null : 'password')}>Змінити пароль</button>
+            <button className="small-button" type="button" aria-pressed={form === 'email'} onClick={() => setForm(form === 'email' ? null : 'email')}>Змінити пошту</button>
           </div>
-        ) : (
-          <div className="empty-panel">
-            <strong>Поки немає обраних ігор</strong>
-            <p>Відкрийте деталі гри в каталозі та додайте її до обраного.</p>
-          </div>
-        )}
+          {form === 'password' && <ChangePasswordForm onDone={() => setForm(null)} />}
+          {form === 'email' && <ChangeEmailForm onDone={() => setForm(null)} />}
+        </div>
       </section>}
       {section === 'subscriptions' && <section className="cabinet-section" aria-labelledby="subscriptions-title">
         <span className="eyebrow">Доступ</span>
@@ -107,7 +141,7 @@ function Cabinet({ name, email, access, onNameChange, games, favorites, onSelect
         {access?.active ? (
           <div className="empty-panel">
             <strong>Доступ до запуску ігор активний</strong>
-            <p>Діє до {new Date(access.until).toLocaleString('uk-UA', { dateStyle: 'long', timeStyle: 'short' })}.</p>
+            <p>Діє до {fmtDate(access.until)}.</p>
           </div>
         ) : access?.pendingDayPasses ? (
           <div className="empty-panel">
@@ -125,26 +159,35 @@ function Cabinet({ name, email, access, onNameChange, games, favorites, onSelect
       {section === 'purchases' && <section className="cabinet-section" aria-labelledby="purchases-title">
         <span className="eyebrow">Оплата</span>
         <h2 id="purchases-title">Покупки</h2>
-        <div className="empty-panel">
-          <strong>Покупок поки немає</strong>
-          <p>Історія покупок з’явиться після підключення оплати.</p>
-          <a className="small-button panel-link" href="#tariffs">Переглянути тарифи →</a>
-        </div>
-      </section>}
-      {section === 'devices' && <section className="cabinet-section" aria-labelledby="devices-title">
-        <span className="eyebrow">Налаштування</span>
-        <h2 id="devices-title">Мої пристрої</h2>
-        <div className="empty-panel">
-          <p>Керування пристроями буде доступне після підключення акаунта.</p>
-        </div>
+        {purchases === null ? <p className="empty" role="status">Завантаження…</p> : purchases.length ? (
+          <ul className="history-list">
+            {purchases.map((p) => (
+              <li key={p.id}><strong>Тариф «{p.name}»{p.priceUah ? ` · ${p.priceUah} ₴` : ''}</strong><span>{fmtDate(p.at)}</span></li>
+            ))}
+          </ul>
+        ) : (
+          <div className="empty-panel">
+            <strong>Покупок поки немає</strong>
+            <p>Тут з’являться тарифи, які відкрито для вашого акаунта.</p>
+            <a className="small-button panel-link" href="#tariffs">Переглянути тарифи →</a>
+          </div>
+        )}
       </section>}
       {section === 'history' && <section className="cabinet-section" aria-labelledby="history-title">
         <span className="eyebrow">Активність</span>
         <h2 id="history-title">Історія сесій</h2>
-        <div className="empty-panel">
-          <strong>Сесій поки немає</strong>
-          <p>Тут з’явиться історія після запуску ігрових сесій.</p>
-        </div>
+        {sessions === null ? <p className="empty" role="status">Завантаження…</p> : sessions.length ? (
+          <ul className="history-list">
+            {sessions.map((s) => (
+              <li key={s.id}><strong>{s.game}{s.demo ? ' · демо' : ''}</strong><span>{fmtDate(s.at)}</span></li>
+            ))}
+          </ul>
+        ) : (
+          <div className="empty-panel">
+            <strong>Сесій поки немає</strong>
+            <p>Тут з’явиться кожна гра, яку ви запустите.</p>
+          </div>
+        )}
       </section>}
     </main>
   )
@@ -161,10 +204,6 @@ function App() {
   const [lang, setLang] = useState(readLang)
   const [user, setUser] = useState(null)
   const [authStatus, setAuthStatus] = useState('loading')
-  const [favorites, setFavorites] = useState(() => {
-    const stored = readLocal('funhost-favorites', readLocal('zungo-favorites', []))
-    return Array.isArray(stored) ? stored : []
-  })
   useEffect(() => {
     const controller = new AbortController()
     const apiBase = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
@@ -214,6 +253,7 @@ function App() {
   const inCatalog = hashPath === 'catalog'
   const inAccount = hashPath === 'account'
   const inVerify = hashPath === 'verify-email'
+  const inConfirmEmail = hashPath === 'confirm-email'
   const inReset = hashPath === 'reset-password'
   const inAdmin = hashPath === 'admin'
   const inQuizzes = hashPath === 'quizzes'
@@ -252,11 +292,6 @@ function App() {
     window.location.hash = '#top'
   }
 
-  function toggleFavorite(id) {
-    const next = favorites.includes(id) ? favorites.filter((item) => item !== id) : [...favorites, id]
-    setFavorites(next)
-    try { localStorage.setItem('funhost-favorites', JSON.stringify(next)) } catch { /* Storage may be unavailable. */ }
-  }
 
   useEffect(() => {
     if (!selected) return
@@ -305,9 +340,9 @@ function App() {
       </header>
       {inCabinet ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
-          : user ? <Cabinet name={user.name || 'Гравець'} email={user.email} access={user.access} onNameChange={saveName} games={games} favorites={favorites} onSelect={setSelected} onToggleFavorite={toggleFavorite} />
+          : user ? <Cabinet name={user.name || 'Гравець'} email={user.email} access={user.access} onNameChange={saveName} />
             : <AccountPage notice="Увійдіть, щоб відкрити особистий кабінет." onAuth={handleAuth} />
-      ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} /> : inQuizzes ? (
+      ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} /> : inConfirmEmail ? <ConfirmEmailChangePage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} /> : inQuizzes ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
           : user ? <QuizzesPage /> : <AccountPage notice="Увійдіть, щоб складати вікторини." onAuth={handleAuth} />
       ) : inJoin ? <JoinPage lang={lang} /> : inAdmin ? (
@@ -318,7 +353,7 @@ function App() {
         user ? <main className="cabinet"><p className="page-intro">Ви вже увійшли як {user.email}. <a className="text-button" href="#cabinet">Перейти до кабінету →</a></p></main>
           : <AccountPage onAuth={handleAuth} />
       ) : !inCatalog ? (
-        <Home lang={lang} user={user} authReady={authStatus === 'ready'} games={games} catalogStatus={catalogStatus} onRetry={retryCatalog} query={query} onQuery={setQuery} favorites={favorites} onToggleFavorite={toggleFavorite} />
+        <Home lang={lang} user={user} authReady={authStatus === 'ready'} games={games} catalogStatus={catalogStatus} onRetry={retryCatalog} query={query} onQuery={setQuery} />
       ) : <main id="top">
         {!inCatalog && <section className="hero-section">
           <div className="hero-copy">
@@ -381,9 +416,6 @@ function App() {
                 {user
                   ? <a className="primary-button" href={`/games/${selected.id}/host.html`}>Запустити гру</a>
                   : <a className="primary-button" href="#account">Увійти, щоб запустити</a>}
-                <button className="small-button" type="button" onClick={() => toggleFavorite(selected.id)}>
-                  {favorites.includes(selected.id) ? 'Прибрати з обраного' : 'Додати до обраного'}
-                </button>
               </div>
             </div>
           </section>

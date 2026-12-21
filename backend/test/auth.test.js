@@ -7,6 +7,7 @@ function createFakePrisma() {
   const users = [];
   const tokens = [];
   let seq = 0;
+  const prismaLogs = [];
   const match = (row, where) => Object.entries(where).every(([k, v]) => row[k] === v);
   return {
     users, tokens,
@@ -14,6 +15,11 @@ function createFakePrisma() {
       findUnique: async ({ where }) => users.find((u) => match(u, where)) ?? null,
       create: async ({ data }) => { const u = { id: `u${++seq}`, emailVerifiedAt: null, ...data }; users.push(u); return u; },
       update: async ({ where, data }) => Object.assign(users.find((u) => match(u, where)), data),
+    },
+    logs: prismaLogs,
+    auditLog: {
+      findMany: async ({ where }) => prismaLogs.filter((l) => l.userId === where.userId && l.action === where.action).reverse(),
+      create: async ({ data }) => { prismaLogs.push({ id: "l" + (++seq), createdAt: new Date(), ...data }); return data; },
     },
     subscription: { findMany: async () => [] },
     trialUsage: { findUnique: async () => null },
@@ -35,6 +41,9 @@ async function start() {
   const mailer = {
     sendVerification: async (to, name, token) => { sent.push({ kind: "verify", to, name, token }); },
     sendPasswordReset: async (to, name, token) => { sent.push({ kind: "reset", to, name, token }); },
+    sendPasswordChanged: async (to) => { sent.push({ kind: "pwchanged", to }); },
+    sendEmailChangeConfirm: async (to, name, token) => { sent.push({ kind: "emailconfirm", to, token }); },
+    sendEmailChangeNotice: async (to, name, next, done) => { sent.push({ kind: done ? "emaildone" : "emailreq", to, next }); },
   };
   const app = createApp({ prisma, mailer, jwtSecret: "x".repeat(40), frontendUrl: "http://localhost:5173" });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
@@ -48,7 +57,7 @@ async function start() {
     const json = await res.json().catch(() => ({}));
     return { status: res.status, json, setCookie: res.headers.get("set-cookie") };
   };
-  return { prisma, sent, call, close: () => server.close() };
+  return { prisma, sent, call, logs: prisma.logs, close: () => server.close() };
 }
 
 test("full flow: register, verify email, login, me, logout", async () => {
@@ -141,5 +150,51 @@ test("verification token of the wrong type is rejected", async () => {
     await call("/auth/register", { name: "A", email: "a@b.com", password: "supersecret1" });
     const res = await call("/auth/reset-password", { token: sent[0].token, password: "brandnewpass1" });
     assert.equal(res.status, 400);
+  } finally { close(); }
+});
+
+test("cabinet: change password, change email with notice to old address, purchases and sessions history", async () => {
+  const { prisma, sent, call, logs, close } = await start();
+  try {
+    await call("/auth/register", { name: "Іра", email: "ira@example.com", password: "supersecret1" });
+    await call("/auth/verify-email", { token: sent[0].token });
+    const login = await call("/auth/login", { email: "ira@example.com", password: "supersecret1" });
+    const cookie = login.setCookie.split(";")[0];
+    const uid = prisma.users[0].id;
+
+    // пароль
+    assert.equal((await call("/auth/change-password", { currentPassword: "nope-nope", newPassword: "brandnewpass1" }, { cookie })).status, 400);
+    assert.equal((await call("/auth/change-password", { currentPassword: "supersecret1", newPassword: "supersecret1" }, { cookie })).status, 400);
+    assert.equal((await call("/auth/change-password", { currentPassword: "supersecret1", newPassword: "brandnewpass1" }, { cookie })).status, 200);
+    assert.ok(sent.some((m) => m.kind === "pwchanged" && m.to === "ira@example.com"));
+    assert.equal((await call("/auth/login", { email: "ira@example.com", password: "supersecret1" })).status, 401);
+    assert.equal((await call("/auth/login", { email: "ira@example.com", password: "brandnewpass1" })).status, 200);
+
+    // пошта: потрібен пароль; лист підтвердження на нову, сповіщення на стару
+    assert.equal((await call("/auth/change-email", { newEmail: "new@example.com", password: "wrong-pass" }, { cookie })).status, 400);
+    const before = sent.length;
+    assert.equal((await call("/auth/change-email", { newEmail: "New@Example.com", password: "brandnewpass1" }, { cookie })).status, 200);
+    const req = sent.slice(before);
+    const confirm = req.find((m) => m.kind === "emailconfirm");
+    assert.equal(confirm.to, "new@example.com");
+    assert.ok(req.some((m) => m.kind === "emailreq" && m.to === "ira@example.com" && m.next === "new@example.com"));
+    assert.equal(prisma.users[0].email, "ira@example.com", "пошта не змінюється до підтвердження");
+    assert.equal((await call("/auth/confirm-email-change", { token: "garbage-token-value" })).status, 400);
+    assert.equal((await call("/auth/confirm-email-change", { token: confirm.token })).status, 200);
+    assert.equal(prisma.users[0].email, "new@example.com");
+    assert.ok(sent.some((m) => m.kind === "emaildone" && m.to === "ira@example.com"));
+    assert.equal((await call("/auth/confirm-email-change", { token: confirm.token })).status, 400, "посилання одноразове");
+
+    // покупки й сесії
+    logs.push({ id: "g1", userId: uid, action: "admin.grant", metadata: { kind: "MONTH" }, createdAt: new Date("2026-12-21T00:04:00Z") });
+    logs.push({ id: "s1", userId: uid, action: "game.room_created", metadata: { game: "loud-races", demo: false }, createdAt: new Date() });
+    const login2 = await call("/auth/login", { email: "new@example.com", password: "brandnewpass1" });
+    const c2 = login2.setCookie.split(";")[0];
+    const pur = await call("/auth/purchases", null, { cookie: c2 });
+    assert.equal(pur.json.purchases.length, 1);
+    assert.equal(pur.json.purchases[0].kind, "MONTH");
+    assert.equal(pur.json.purchases[0].priceUah, 749);
+    const ses = await call("/auth/sessions", null, { cookie: c2 });
+    assert.equal(ses.json.sessions[0].game, "Гучні перегони");
   } finally { close(); }
 });

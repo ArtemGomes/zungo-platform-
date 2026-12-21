@@ -155,3 +155,31 @@ export function ResetPasswordPage({ token }) {
     </main>
   )
 }
+
+const confirmRequests = new Map()
+function confirmOnce(token) {
+  if (!confirmRequests.has(token)) confirmRequests.set(token, api('/api/auth/confirm-email-change', { method: 'POST', body: { token } }))
+  return confirmRequests.get(token)
+}
+
+export function ConfirmEmailChangePage({ token }) {
+  const [result, setResult] = useState(null)
+  useEffect(() => {
+    if (!token) return undefined
+    let active = true
+    confirmOnce(token).then((response) => { if (active) setResult(response) })
+    return () => { active = false }
+  }, [token])
+  const state = !token ? { ok: false, data: { error: 'Посилання недійсне' } } : result
+  return (
+    <main className="account-page">
+      <section className="account-card">
+        <span className="eyebrow">FunHost</span>
+        <h1>Зміна пошти</h1>
+        {!state && <p className="page-intro" role="status">Перевіряємо посилання…</p>}
+        {state && <p className={`form-message ${state.ok ? 'success' : 'error'}`} role="status">{state.ok ? state.data.message : state.data.error}</p>}
+        {state && <a className="small-button panel-link" href="#account">{state.ok ? 'Увійти →' : 'До входу →'}</a>}
+      </section>
+    </main>
+  )
+}

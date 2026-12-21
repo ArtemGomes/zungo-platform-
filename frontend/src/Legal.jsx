@@ -41,7 +41,7 @@ const L = {
       sections: [
         ['1. Які дані ми збираємо', ['Акаунт: електронна пошта, ім’я та пароль. Пароль зберігається лише у вигляді захищеного хеша, ми його не бачимо.', 'Технічні дані: сесійний cookie, який тримає вас у системі після входу.', 'Гравці без акаунта: ім’я, яке гравець вводить у грі. Воно існує лише в пам’яті сервера, поки відкрита кімната, і не записується в базу даних.', 'Мікрофон: у браузері гравця обчислюється лише рівень гучності. Звук не записується і не передається нам.']],
         ['2. Навіщо ми це використовуємо', ['Щоб створити акаунт і підтвердити пошту, дати вам доступ до кабінету, запускати ігри, надсилати службові листи (підтвердження, відновлення пароля) та захищати сервіс від зловживань.']],
-        ['3. Cookie та локальне сховище', ['Ми використовуємо один необхідний cookie для входу. Збережені «обрані» ігри зберігаються в пам’яті вашого браузера й не передаються нам. Рекламних і аналітичних cookie ми не використовуємо.']],
+        ['3. Cookie та локальне сховище', ['Ми використовуємо один необхідний cookie для входу. Рекламних і аналітичних cookie ми не використовуємо.']],
         ['4. Хто обробляє дані разом із нами', ['Хостинг сайту (Railway), база даних (Neon), надсилання листів (Resend), домен і DNS (Cloudflare). Сторінки ігор підвантажують шрифти з Google Fonts, тому ваша IP-адреса може бути передана Google.']],
         ['5. Скільки ми зберігаємо дані', ['Дані акаунта зберігаються, поки акаунт існує. Ви можете попросити видалити акаунт за адресою нижче.']],
         ['6. Ваші права', ['Ви можете запросити доступ до своїх даних, виправлення чи видалення, написавши нам на адресу підтримки.']],
@@ -89,7 +89,7 @@ const L = {
       sections: [
         ['1. Data we collect', ['Account: email, name and password. The password is stored only as a secure hash; we cannot see it.', 'Technical data: a session cookie that keeps you signed in.', 'Players without an account: the name a player enters in the game. It exists only in server memory while the room is open and is not saved to the database.', 'Microphone: only the volume level is calculated in the player’s browser. Audio is not recorded or sent to us.']],
         ['2. Why we use it', ['To create your account and verify your email, give you access to your dashboard, run games, send service emails (confirmation, password reset) and protect the service from abuse.']],
-        ['3. Cookies and local storage', ['We use one necessary cookie for sign-in. Favorite games are stored in your browser and are not sent to us. We do not use advertising or analytics cookies.']],
+        ['3. Cookies and local storage', ['We use one necessary cookie for sign-in. We do not use advertising or analytics cookies.']],
         ['4. Who processes data with us', ['Site hosting (Railway), database (Neon), email delivery (Resend), domain and DNS (Cloudflare). Game pages load fonts from Google Fonts, so your IP address may be shared with Google.']],
         ['5. Retention', ['Account data is kept while the account exists. You can ask us to delete your account at the address below.']],
         ['6. Your rights', ['You can request access to, correction or deletion of your data by writing to our support address.']],

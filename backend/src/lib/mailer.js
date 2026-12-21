@@ -30,7 +30,29 @@ function createMailer({ apiKey, from, frontendUrl }) {
     if (error) throw new Error(`Resend error: ${error.message}`);
   }
 
+  // Лист без кнопки: просто повідомлення про подію в акаунті.
+  const notice = (title, name, text) => `<div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px">
+  <h2 style="margin:0 0 16px">${escapeHtml(title)}</h2>
+  <p>Привіт, ${escapeHtml(name)}!</p>
+  <p>${escapeHtml(text)}</p>
+  <p style="color:#777;font-size:13px">Якщо це були не ви, негайно змініть пароль на сайті (кнопка «Забули пароль?») і напишіть нам на support@funhost.app.</p>
+</div>`;
+
   return {
+    sendEmailChangeConfirm(to, name, token) {
+      const url = `${base}/#confirm-email?token=${token}`;
+      return send(to, "Підтвердіть нову пошту — FunHost",
+        layout("Підтвердження нової пошти", name, "Натисніть кнопку, щоб підтвердити цю адресу як нову пошту акаунта FunHost. Посилання діє 1 годину.", url, "Підтвердити нову пошту"), url);
+    },
+    sendEmailChangeNotice(to, name, newEmail, done) {
+      return send(to, done ? "Пошту акаунта змінено — FunHost" : "Запит на зміну пошти — FunHost",
+        notice(done ? "Пошту акаунта змінено" : "Запит на зміну пошти", name,
+          done ? `Пошту вашого акаунта FunHost змінено на ${newEmail}. Увійти тепер можна лише з новою адресою.`
+            : `Хтось (ймовірно, ви) попросив змінити пошту акаунта FunHost на ${newEmail}. Зміна відбудеться лише після підтвердження на новій адресі.`), "(notice)");
+    },
+    sendPasswordChanged(to, name) {
+      return send(to, "Пароль змінено — FunHost", notice("Пароль змінено", name, "Пароль вашого акаунта FunHost щойно змінено."), "(notice)");
+    },
     sendVerification(to, name, token) {
       const url = `${base}/#verify-email?token=${token}`;
       return send(to, "Підтвердіть електронну пошту — FunHost",
