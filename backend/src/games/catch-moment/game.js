@@ -5,7 +5,8 @@
 // Фото живуть лише в пам'яті сервера (не в базі й не на диску) і видаляються через добу.
 const crypto = require("crypto");
 
-const SECS_CHOICES = [15, 20, 30, 45, 60];
+const SECS_CHOICES = [3, 5, 10, 15, 20, 30, 45, 60];
+const CAP_MAX = 200, CAP_MIN = 2;
 const TRIGGERS_MAX = 20;
 const GRACE_MS = 1500;           // скільки ще приймаємо фото після кінця таймера (затримка мережі)
 const SHOTS_MAX = 1500;          // фото в одній кімнаті
@@ -35,7 +36,13 @@ function cleanSettings(raw) {
     const o = t && typeof t === "object" ? t : {};
     return { emoji: clean(o.emoji, 4) || "📸", word: clean(o.word, 30), task: clean(o.task, 60) };
   }).filter((t) => t.word || t.task);
-  return { secs: SECS_CHOICES.includes(Number(s.secs)) ? Number(s.secs) : 30, triggers };
+  const cap = Math.round(Number(s.maxPlayers));
+  return {
+    secs: SECS_CHOICES.includes(Number(s.secs)) ? Number(s.secs) : 30,
+    maxPlayers: cap >= CAP_MIN && cap <= CAP_MAX ? cap : 100,      // скільки гостей можуть зайти в кімнату
+    elim: s.elim === "manual" ? "manual" : "last",                   // last: останнє фото вибуває саме (ведучий може змінити); manual: лише хто не встиг
+    triggers,
+  };
 }
 
 function savePhoto(r, dataUrl) {
@@ -62,6 +69,9 @@ function startJudge(r) {
   r.phase = "judge";
   const have = new Set(roundShots(r).map((s) => s.pid));
   r.out = new Set(alive(r).filter((p) => !have.has(p.id)).map((p) => p.id));   // хто не встиг — вибуває, але ведучий може помилувати
+  // Режим «останній вибуває»: якщо встигли всі, вибуває той, хто надіслав фото останнім (ведучий може змінити).
+  const rs = roundShots(r);
+  if (r.settings.elim === "last" && r.out.size === 0 && rs.length > 1) r.out.add(rs[rs.length - 1].pid);
 }
 function finish(r) {
   r.phase = "final"; r.fav = null;
@@ -94,7 +104,7 @@ module.exports = {
   DEFAULT_TRIGGERS,
 
   prepare: async (m) => ({ settings: cleanSettings(m.settings) }),
-  createState: (extra) => ({ settings: (extra && extra.settings) || cleanSettings(), phase: "lobby", round: 0, endAt: 0, trig: null, out: new Set(), lastOut: [], shots: [], seq: 0, fav: null }),
+  createState: (extra) => { const settings = (extra && extra.settings) || cleanSettings(); return { settings, cap: settings.maxPlayers, phase: "lobby", round: 0, endAt: 0, trig: null, out: new Set(), lastOut: [], shots: [], seq: 0, fav: null }; },
   createPlayer: (r) => ({ alive: r.phase === "lobby", shot: null, result: "", note: "", noteUntil: 0 }),
   joinedInfo: (r) => ({ phase: r.phase }),
 
@@ -113,7 +123,7 @@ module.exports = {
 
   onHostMessage(r, m) {
     const t = m.t;
-    if (t === "settings") { r.settings = cleanSettings(Object.assign({}, r.settings, m.settings)); if (r.trig != null && !r.settings.triggers[r.trig]) r.trig = null; return; }
+    if (t === "settings") { r.settings = cleanSettings(Object.assign({}, r.settings, m.settings)); r.cap = r.settings.maxPlayers; if (r.trig != null && !r.settings.triggers[r.trig]) r.trig = null; return; }
     if (t === "trig") { if (r.phase === "listen" || r.phase === "shoot" || r.phase === "wait" || r.phase === "lobby") r.trig = Number.isInteger(m.i) && r.settings.triggers[m.i] ? m.i : null; return; }
     if (t === "newround" && (r.phase === "lobby" || r.phase === "wait")) return newRound(r, m.i);
     if (t === "go" && r.phase === "listen") { r.phase = "shoot"; r.endAt = Date.now() + r.settings.secs * 1000; return; }
@@ -149,7 +159,7 @@ module.exports = {
     const st = {
       phase: r.phase, round: r.round, room: r.id, settings: r.settings, trig: r.trig, trigInfo: trigView(r),
       left: r.phase === "shoot" ? Math.max(0, Math.ceil((r.endAt - now) / 1000)) : 0, secs: r.settings.secs,
-      count: all.filter((p) => p.ws).length,
+      count: all.filter((p) => p.ws).length, registered: all.length,
       alive: a.map((p) => ({ id: p.id, name: p.name, hue: p.hue, on: Boolean(p.ws) })),
       lastOut: r.lastOut,
     };
@@ -179,7 +189,7 @@ module.exports = {
     const mine = p.shot && p.shot.round === r.round ? p.shot : null;
     const fav = r.phase === "final" && r.fav ? r.shots.find((s) => s.id === r.fav) : null;
     return {
-      phase: r.phase, round: r.round, alive: p.alive,
+      phase: r.phase, round: r.round, alive: p.alive, secs: r.settings.secs,
       left: r.phase === "shoot" ? Math.max(0, Math.ceil((r.endAt - now) / 1000)) : 0,
       sent: Boolean(mine), result: p.result,
       winner: r.phase === "final" && p.alive,
