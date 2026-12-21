@@ -109,7 +109,7 @@ $('file').onchange = async () => {
 let sig = '';
 function render() {
   if (!joined || !me) { if (!joined && !v.innerHTML) loginView(); return; }
-  const m = me, k = [m.phase, m.round, m.alive, m.sent, m.result, m.winner, m.fav, m.note].join('|');
+  const m = me, k = [m.phase, m.round, m.alive, m.sent, m.result, m.winner, m.fav, m.note, m.trigInfo && (m.trigInfo.emoji + m.trigInfo.task + m.trigInfo.word)].join('|');
   if (m.round !== lastRound) { lastRound = m.round; sentLocal = null; }
   if (sentLocal && !m.sent && m.note) sentLocal = null;
   const shooting = m.phase === 'shoot' && m.alive && !m.sent && !sentLocal;
@@ -123,7 +123,10 @@ function render() {
     return box('<div class="ico">👀</div><h1>ТИ ВИБУВ(ЛА)</h1><p class="lead">' + (m.phase === 'lobby' ? '' : 'Дивись на екран і підтримуй тих, хто лишився.') + '</p><span class="pill">У грі: ' + m.left_players + '</span>');
   }
   if (m.phase === 'lobby') return box('<div class="ico">🎉</div><h1>ТИ В ГРІ!</h1><p class="lead">Чекай на старт від ведучого. Тримай телефон напоготові.</p>');
-  if (m.phase === 'listen') return box('<div class="ico">🎧</div><h1>СЛУХАЙ ПІСНЮ!</h1><p class="lead">Камера відкриється за командою ведучого, щойно прозвучить слово-підказка.</p><span class="pill">Раунд ' + m.round + '</span>');
+  if (m.phase === 'listen') {
+    if (m.trigInfo) return box('<div class="ico">' + (m.trigInfo.emoji || '🎯') + '</div><h1>ЗАВДАННЯ</h1><p class="lead">' + (m.trigInfo.task || m.trigInfo.word || '') + '</p><span class="pill">Раунд ' + m.round + '</span>');
+    return box('<div class="ico">🎧</div><h1>СЛУХАЙ ПІСНЮ!</h1><p class="lead">Камера відкриється за командою ведучого, щойно прозвучить слово-підказка.</p><span class="pill">Раунд ' + m.round + '</span>');
+  }
   if (m.phase === 'shoot') {
     const img = sentLocal ? '<img class="prev" alt="" src="' + sentLocal + '">' : '<div class="ico">📸</div>';
     return box(img + '<h1>НАДІСЛАНО!</h1><p class="lead">Дивись на великий екран, де з’явиться твоє фото.</p>');
