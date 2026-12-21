@@ -144,7 +144,7 @@ button.on{border-color:var(--accent);background:#2e3550;color:var(--accent)}
   <h3>Налаштування</h3>
   <label><input type="checkbox" id="sMod"> Перевіряти фото перед показом</label>
   <label><input type="checkbox" id="sNames"> Показувати імена під прикрасами</label>
-  <label for="sMax">Скільки гостей вміщає ялинка (6–100)</label>
+  <label for="sMax">Скільки прикрас плануєте (6–100) — чим менше, тим більші фото</label>
   <input type="number" id="sMax" min="6" max="100" step="1">
   <p>Чим менше місць, тим більші фото на ялинці. Ліміт не може бути меншим за кількість прикрас, що вже висять.</p>
   <h3>Пульт модератора</h3>
@@ -228,7 +228,7 @@ const ding = () => tone(880, .25, .08);
 function layout(N) {
   const cx = 850, y0 = 62, k = 300 / 586, yTop = 112, yBot = 596, half = (y) => k * (y - y0) * 0.88;
   let best = null;
-  for (let s = 72; s >= 22; s--) {
+  for (let s = 130; s >= 22; s--) {
     const dy = s * 1.07, gx = s * 1.1, pts = [];
     let i = 0;
     for (let y = yTop + s / 2; y <= yBot - s / 2 + 0.5; y += dy, i++) {

@@ -85,12 +85,14 @@ h1{font-family:var(--display);font-size:clamp(26px,4vw,72px);line-height:1.05;te
 #drawer h3{font-family:var(--display);font-size:18px;color:var(--flash);margin:6px 0 10px}
 #drawer label{display:block;color:var(--muted);font-size:14px;margin:12px 0 4px}
 #drawer input,#drawer select{font:600 16px var(--body);background:#1b2150;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%}
-.trow{display:grid;grid-template-columns:40px 46px 1fr 1.5fr 36px;gap:6px;margin-bottom:6px;align-items:center}
+.trow{display:flex;gap:6px;margin-bottom:6px;align-items:center}
+.trow input{flex:1}
+.trow .tnum{flex:none;width:84px;font-size:13px;color:var(--muted)}
 .epick{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:0 0 10px;padding:8px;background:#1b2150;border:1px solid var(--line);border-radius:12px}
 .epick button{font-size:22px;padding:4px;background:none;border:1px solid transparent;border-radius:8px}
 .epick button:hover{border-color:var(--flash)}
-.trow .sel{background:none;border:2px solid var(--line);border-radius:10px;padding:6px;font-size:18px;color:var(--muted)}
-.trow .emo{background:#1b2150;border:1px solid var(--line);border-radius:10px;padding:5px;font-size:22px}
+.trow .sel{flex:none;background:none;border:2px solid var(--line);border-radius:10px;padding:6px;font-size:18px;color:var(--muted)}
+.trow .emo{flex:none;background:#1b2150;border:1px solid var(--line);border-radius:10px;padding:5px;font-size:22px}
 .trow.cur .sel{border-color:var(--flash);background:#2a2a10;color:var(--flash)}
 .trow button{padding:8px}
 #drawer p{font-size:13px;color:var(--muted);line-height:1.4;margin:6px 0}
@@ -118,8 +120,10 @@ h1{font-family:var(--display);font-size:clamp(26px,4vw,72px);line-height:1.05;te
   </select>
   <h3 id="trigsHead" style="margin-top:22px">Слова-підказки</h3>
   <p id="modeHelp"></p>
+  <label for="tCount">Скільки раундів (1–6)</label>
+  <select id="tCount"></select>
   <div id="trigs"></div>
-  <div style="display:flex;gap:8px;margin-top:10px"><button id="tAdd">+ Додати слово</button><button id="tReset">Стандартні</button></div>
+  <div style="display:flex;gap:8px;margin-top:10px"><button id="tReset">Стандартні</button></div>
   <button id="dClose" style="margin-top:18px;width:100%" class="go">Готово</button>
 </div>
 <script src="../_shared/qrcode.js"></script>
@@ -128,17 +132,34 @@ h1{font-family:var(--display);font-size:clamp(26px,4vw,72px);line-height:1.05;te
 <script>FunHostBar({ el: '#bar', game: "moment", css: "body.fh-nobar #drawer{bottom:0}#drawer{transition:transform .25s,bottom .25s}" });</script>
 <script>
 const $ = (id) => document.getElementById(id);
-const DEF = [
-  { emoji: "🍷", word: "вино", task: "селфі з келихом" },
-  { emoji: "🙌", word: "руки вгору", task: "селфі з піднятими руками" },
-  { emoji: "🎧", word: "діджей", task: "селфі в образі діджея" },
-  { emoji: "💍", word: "наречений / наречена", task: "селфі з молодятами або з обручкою" },
-  { emoji: "🍾", word: "шампанське", task: "селфі з пляшкою чи келихом шампанського" },
-  { emoji: "💃", word: "танці", task: "селфі в танцювальній позі" },
-  { emoji: "😘", word: "кохання", task: "селфі з повітряним поцілунком" },
-  { emoji: "🎂", word: "торт", task: "селфі з тортом або зі свічкою" },
-];
-let settings = { secs: 30, maxPlayers: 100, elim: 'last', mode: 'song', triggers: DEF.map((t) => Object.assign({}, t)) };
+const TRIGGERS_MAX = 6;
+const DEF = {
+  song: [
+    { emoji: "🍷", word: "вино", task: "селфі з келихом" },
+    { emoji: "🙌", word: "руки вгору", task: "селфі з піднятими руками" },
+    { emoji: "🎧", word: "діджей", task: "селфі в образі діджея" },
+    { emoji: "💍", word: "наречений / наречена", task: "селфі з молодятами або з обручкою" },
+    { emoji: "🍾", word: "шампанське", task: "селфі з пляшкою чи келихом шампанського" },
+    { emoji: "💃", word: "танці", task: "селфі в танцювальній позі" },
+  ],
+  emoji: [
+    { emoji: "🍷", word: "", task: "" },
+    { emoji: "🥂", word: "", task: "" },
+    { emoji: "🎉", word: "", task: "" },
+    { emoji: "💃", word: "", task: "" },
+    { emoji: "🔥", word: "", task: "" },
+    { emoji: "🥳", word: "", task: "" },
+  ],
+  text: [
+    { emoji: "📸", word: "", task: "Підніміть келихи за молодих!" },
+    { emoji: "📸", word: "", task: "Обійміть того, хто поруч!" },
+    { emoji: "📸", word: "", task: "Покажіть свій найкращий танцювальний рух!" },
+    { emoji: "📸", word: "", task: "Станьте в коло й посміхніться на камеру!" },
+    { emoji: "📸", word: "", task: "Скажіть разом «Гірко!»" },
+    { emoji: "📸", word: "", task: "Покажіть сердечко руками!" },
+  ],
+};
+let settings = { secs: 30, maxPlayers: 100, elim: 'last', mode: 'song', triggers: DEF.song.map((t) => Object.assign({}, t)) };
 try { const s = JSON.parse(localStorage.getItem('fh_moment_settings') || 'null'); if (s && Array.isArray(s.triggers)) settings = Object.assign(settings, s); } catch (e) {}
 let trig = null, S = null, sound = true, started = false;
 const save = () => { try { localStorage.setItem('fh_moment_settings', JSON.stringify(settings)); } catch (e) {} };
@@ -209,14 +230,14 @@ function draw(m) {
     const top = el('div'); top.style.cssText = 'display:flex;align-items:center;gap:3vw'; const t = el('div', 'timer', String(m.left)); t.id = 'tm';
     const tt = el('div'); tt.append(el('h1', '', 'Знімай!'));
     const reveal = m.settings.mode !== 'song' && m.trigInfo;
-    tt.append(el('div', 'sub', reveal ? (reveal.emoji ? reveal.emoji + ' ' : '') + (reveal.task || reveal.word || '') : 'Селфі на тему слова з пісні'));
+    tt.append(el('div', 'sub', reveal ? (reveal.emoji && m.settings.mode !== 'text' ? reveal.emoji + ' ' : '') + (reveal.task || reveal.word || '') : 'Селфі на тему слова з пісні'));
     top.append(t, tt); v.append(top);
     const b = el('div', 'board'); const ww = w(m.slots.length);
     m.slots.forEach((s, i) => { const id = s && s.id; const isNew = id && !seen.has(id); if (id) seen.add(id); b.append(pol(s, s ? (s.n && (i + 1) + ' · ' + s.name) : 'чекаємо…', ww, i, { cls: (s ? '' : 'empty') + (isNew ? ' pop' : ''), num: String(i + 1) })); if (isNew) shutter(); });
     v.append(b); if (m.waiting.length) v.append(el('div', 'hint', 'Ще ловлять: ' + m.waiting.join(', ')));
   } else if (m.phase === 'judge') {
     v.append(el('h1', '', 'Раунд ' + m.round + ': хто пройшов?'));
-    if (m.trigInfo) v.append(el('div', 'target', 'Потрібно було: ' + m.trigInfo.emoji + ' ' + (m.trigInfo.task || m.trigInfo.word)));
+    if (m.trigInfo) v.append(el('div', 'target', 'Потрібно було: ' + (m.settings.mode !== 'text' ? m.trigInfo.emoji + ' ' : '') + (m.trigInfo.task || m.trigInfo.word)));
     v.append(el('div', 'hint', 'Натисніть на фото, щоб вибути чи помилувати. Уже відмічені ті, хто не встиг, або (якщо встигли всі) той, хто був останнім.'));
     const b = el('div', 'board'); const ww = w(m.judge.length, true);
     m.judge.forEach((j, i) => { const p = pol(j.shot, (j.shot ? (i + 1) + ' · ' : 'не встиг · ') + j.name, ww, i, { cls: 'judge' + (j.out ? ' out' : ''), num: '⌛' }); p.onclick = () => host.send({ t: 'toggle', pid: j.pid }); b.append(p); });
@@ -266,31 +287,54 @@ const MODE_HELP = {
   text: 'Оберіть активне завдання (кружечок зліва; також клавіші 1–9). Текст одразу з’явиться на великому екрані й у телефонах гостей — ховати це вікно не обов’язково.',
 };
 const MODE_HEAD = { song: 'Слова-підказки', emoji: 'Завдання (смайлик)', text: 'Завдання (текст)' };
+const MODE_ROW_LABEL = { song: 'Пісня', emoji: 'Смайлик', text: 'Завдання' };
+function defaultTrigger(mode, i) { const d = DEF[mode]; return Object.assign({}, d[i % d.length]); }
 function renderDrawer() {
   $('dClose').textContent = started ? 'Готово' : '▶ Почати гру';
   const sel = $('secs'); sel.textContent = ''; [3, 5, 10, 15, 20, 30, 45, 60].forEach((n) => { const o = el('option', '', n + ' с'); o.value = n; if (n === settings.secs) o.selected = true; sel.append(o); });
   $('maxp').value = settings.maxPlayers; $('elim').value = settings.elim; $('mode').value = settings.mode;
   $('trigsHead').textContent = MODE_HEAD[settings.mode]; $('modeHelp').textContent = MODE_HELP[settings.mode];
-  const isSong = settings.mode === 'song';
+  const cnt = $('tCount'); cnt.textContent = '';
+  for (let n = 1; n <= TRIGGERS_MAX; n++) { const o = el('option', '', String(n)); o.value = n; if (n === settings.triggers.length) o.selected = true; cnt.append(o); }
+  const mode = settings.mode;
   const box = $('trigs'); box.textContent = '';
   settings.triggers.forEach((t, i) => {
     const row = el('div', 'trow' + (trig === i ? ' cur' : ''));
-    const s = el('button', 'sel', trig === i ? '●' : '○'); s.title = isSong ? 'Це слово зараз у пісні' : 'Це завдання зараз активне'; s.onclick = () => { trig = trig === i ? null : i; host.send({ t: 'trig', i: trig }); renderDrawer(); };
-    const e = el('button', 'emo', t.emoji || '📸'); e.title = 'Обрати смайлик'; e.onclick = () => { emojiFor = emojiFor === i ? -1 : i; renderDrawer(); };
-    const w = el('input'); w.value = t.word; w.placeholder = isSong ? 'Слово в пісні' : 'Назва (для себе)'; w.maxLength = 30; w.oninput = () => { t.word = w.value; push(); };
-    const k = el('input'); k.value = t.task; k.placeholder = isSong ? 'Що зняти' : 'Завдання, яке побачать гості'; k.maxLength = 60; k.oninput = () => { t.task = k.value; push(); };
-    const d = el('button', '', '✕'); d.onclick = () => { settings.triggers.splice(i, 1); if (trig === i) trig = null; else if (trig > i) trig--; emojiFor = -1; push(); renderDrawer(); };
-    row.append(s, e, w, k, d); box.append(row);
-    if (emojiFor === i) { const g = el('div', 'epick'); EMOJI_SET.forEach((x) => { const b = el('button', '', x); b.onclick = () => { t.emoji = x; emojiFor = -1; push(); renderDrawer(); }; g.append(b); }); box.append(g); }
+    const s = el('button', 'sel', trig === i ? '●' : '○'); s.title = mode === 'song' ? 'Це слово зараз у пісні' : 'Це завдання зараз активне'; s.onclick = () => { trig = trig === i ? null : i; host.send({ t: 'trig', i: trig }); renderDrawer(); };
+    row.append(s, el('span', 'tnum', MODE_ROW_LABEL[mode] + ' ' + (i + 1)));
+    if (mode === 'emoji') {
+      const e = el('button', 'emo', t.emoji || '📸'); e.title = 'Обрати смайлик'; e.onclick = () => { emojiFor = emojiFor === i ? -1 : i; renderDrawer(); };
+      row.append(e);
+    } else if (mode === 'text') {
+      const k = el('input'); k.value = t.task; k.placeholder = 'Текст, який побачать гості'; k.maxLength = 60; k.oninput = () => { t.task = k.value; push(); };
+      row.append(k);
+    } else {
+      const w = el('input'); w.value = t.word; w.placeholder = 'Слово в пісні'; w.maxLength = 30; w.oninput = () => { t.word = w.value; push(); };
+      const k = el('input'); k.value = t.task; k.placeholder = 'Що зняти'; k.maxLength = 60; k.oninput = () => { t.task = k.value; push(); };
+      row.append(w, k);
+    }
+    box.append(row);
+    if (mode === 'emoji' && emojiFor === i) { const g = el('div', 'epick'); EMOJI_SET.forEach((x) => { const b = el('button', '', x); b.onclick = () => { t.emoji = x; emojiFor = -1; push(); renderDrawer(); }; g.append(b); }); box.append(g); }
   });
 }
 function push() { save(); host.send({ t: 'settings', settings }); }
 $('secs').onchange = () => { settings.secs = Number($('secs').value); push(); };
 $('maxp').onchange = () => { const n = Math.round(Number($('maxp').value)); settings.maxPlayers = Math.min(200, Math.max(2, n || 100)); $('maxp').value = settings.maxPlayers; push(); };
 $('elim').onchange = () => { settings.elim = $('elim').value; push(); };
-$('mode').onchange = () => { settings.mode = $('mode').value; push(); renderDrawer(); };
-$('tAdd').onclick = () => { if (settings.triggers.length < 20) { settings.triggers.push({ emoji: '📸', word: '', task: '' }); renderDrawer(); } };
-$('tReset').onclick = () => { settings.triggers = DEF.map((t) => Object.assign({}, t)); trig = null; push(); renderDrawer(); };
+$('mode').onchange = () => {
+  settings.mode = $('mode').value;
+  const n = Math.min(TRIGGERS_MAX, Math.max(1, settings.triggers.length)) || DEF[settings.mode].length;
+  settings.triggers = Array.from({ length: n }, (_, i) => defaultTrigger(settings.mode, i));
+  trig = null; emojiFor = -1; push(); renderDrawer();
+};
+$('tCount').onchange = () => {
+  const n = Math.min(TRIGGERS_MAX, Math.max(1, Number($('tCount').value) || 1));
+  while (settings.triggers.length < n) settings.triggers.push(defaultTrigger(settings.mode, settings.triggers.length));
+  settings.triggers.length = n;
+  if (trig != null && trig >= n) trig = null;
+  emojiFor = -1; push(); renderDrawer();
+};
+$('tReset').onclick = () => { settings.triggers = DEF[settings.mode].map((t) => Object.assign({}, t)); trig = null; emojiFor = -1; push(); renderDrawer(); };
 const drawer = (on) => { $('drawer').classList.toggle('open', on); if (on) renderDrawer(); };
 $('bSet').onclick = () => { if (!started) return; drawer(!$('drawer').classList.contains('open')); };
 $('dClose').onclick = () => { if (!started) start(); drawer(false); };
