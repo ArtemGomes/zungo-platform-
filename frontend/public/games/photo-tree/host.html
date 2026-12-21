@@ -159,14 +159,15 @@ const $ = (id) => document.getElementById(id);
 const THEMES = { room: 'scene-room.jpg', forest: 'scene-forest.jpg', hall: 'scene-hall.jpg' };
 let settings = { theme: 'room', moderation: true, maxOrn: 100, names: false };
 try { const s = JSON.parse(localStorage.getItem('fh_tree_settings') || 'null'); if (s && typeof s === 'object') settings = Object.assign(settings, s); } catch (e) {}
-let S = null, sound = true, firstState = true, room = '', rk = '', remoteUrl = '';
+let S = null, sound = true, firstState = true, room = '', rk = '', remoteUrl = '', started = false;
 const known = new Set(), els = new Map();
 let themeLock = null, fxTheme = 'room';
 let lay = { n: 0, s: 40, slots: [] }, pendSig = '', hungSig = '', lastPend = 0, chipT = 0;
 const save = () => { try { localStorage.setItem('fh_tree_settings', JSON.stringify(settings)); } catch (e) {} };
 const photoUrl = (id) => '/api/tree-photo/' + room + '/' + id;
 
-const host = FunHost.host({ game: 'photo-tree', title: 'Ялинка гостей', hello: () => ({ settings }), onState, onRoom: (m, url) => { window.__url = url; room = m.id; $('code').textContent = m.id.replace(/(\d{3})(\d{3})/, '$1 $2'); } });
+const host = FunHost.host({ game: 'photo-tree', title: 'Ялинка гостей', manual: true, hello: () => ({ settings }), onState, onRoom: (m, url) => { window.__url = url; room = m.id; $('code').textContent = m.id.replace(/(\d{3})(\d{3})/, '$1 $2'); } });
+function start() { started = true; host.connect(); }
 
 // ---------- масштаб сцени 1280×720 під екран ----------
 function fit() {
@@ -378,10 +379,16 @@ $('sNames').onchange = () => push({ names: $('sNames').checked });
 $('sMax').onchange = () => { const v = Math.round(Number($('sMax').value)); if (v >= 6 && v <= 100) push({ maxOrn: v }); else $('sMax').value = settings.maxOrn; };
 $('bAll').onclick = () => host.send({ t: 'approveall' });
 $('bClear').onclick = () => { if (confirm('Прибрати всі прикраси з ялинки? Фото буде видалено.')) host.send({ t: 'clear' }); };
-const drawer = (on) => $('drawer').classList.toggle('open', on);
-$('bMod').onclick = () => drawer(!$('drawer').classList.contains('open'));
-$('bSet').onclick = () => drawer(!$('drawer').classList.contains('open'));
-$('dClose').onclick = () => drawer(false);
+const drawer = (on) => {
+  $('drawer').classList.toggle('open', on);
+  if (on) {
+    $('dClose').textContent = started ? 'Готово' : '▶ Почати гру';
+    if (!started) { $('sMod').checked = settings.moderation; $('sNames').checked = settings.names; $('sMax').value = settings.maxOrn; }
+  }
+};
+$('bMod').onclick = () => { if (!started) return; drawer(!$('drawer').classList.contains('open')); };
+$('bSet').onclick = () => { if (!started) { drawer(true); return; } drawer(!$('drawer').classList.contains('open')); };
+$('dClose').onclick = () => { if (!started) start(); drawer(false); };
 $('bHome').onclick = () => { if (confirm('Вийти на головну? Кімната лишиться відкритою, і ви зможете повернутись на цю сторінку.')) location.href = '/'; };
 $('bFs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(fit, 300); };
 $('bSound').onclick = () => { sound = !sound; $('bSound').textContent = sound ? '🔊' : '🔇'; audio(); };
@@ -421,7 +428,7 @@ $('bSave').onclick = savePic;
 addEventListener('keydown', (e) => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { if (e.key === 'Escape') e.target.blur(); return; }
   const k = e.key.toLowerCase();
-  if (e.key === 'Escape') drawer(false);
+  if (e.key === 'Escape') { if (started) drawer(false); }
   else if (k === 'b' || k === 'и') $('barTog').click();
   else if (k === 'm' || k === 'ь') $('bMod').click();
   else if (k === 'h' || k === 'р') $('bSet').click();
@@ -433,6 +440,11 @@ addEventListener('keydown', (e) => {
   else if (e.key === '3') $('th-hall').click();
 });
 addEventListener('pointerdown', () => audio(), { once: true });
+
+// Перед появою QR-коду та лобі — спершу налаштування. Якщо кімната вже існує
+// (повернулись на цю сторінку), одразу підключаємось без повторного налаштування.
+let savedRoom = null; try { savedRoom = localStorage.getItem('funhost_host_photo-tree'); } catch (e) {}
+if (savedRoom) start(); else drawer(true);
 setTheme(settings.theme);
 for (const b of document.querySelectorAll('[data-th]')) b.classList.toggle('on', b.dataset.th === settings.theme);
 </script>

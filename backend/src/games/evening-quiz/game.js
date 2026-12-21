@@ -134,6 +134,12 @@ module.exports = {
       api.clearPlayers("Гру завершено ведучим."); resetScores(r);
     } else if (m.t === "kick") {
       api.kick(m.pid, "Тебе вилучив ведучий.");
+    } else if (m.t === "settings" && r.phase === "lobby") {
+      // Порядок питань і відповідей уже зафіксований при створенні кімнати (prepare), тому тут
+      // можна безпечно міняти лише те, що читається наживо щоразу: показ питання й аватарки.
+      const x = m.settings && typeof m.settings === "object" ? m.settings : {};
+      if (typeof x.showQuestion === "boolean") r.settings.showQuestion = x.showQuestion;
+      if (typeof x.avatars === "boolean") r.settings.avatars = x.avatars;
     }
   },
 

@@ -201,6 +201,33 @@ test("evening quiz: full round with scoring, reveal and podium", async () => {
   } finally { conns.forEach((c) => c.terminate()); handle.close(); server.close(); }
 });
 
+test("evening quiz: showQuestion/avatars can be changed live in lobby, shuffle settings cannot", async () => {
+  const prisma = fakePrisma();
+  prisma.db.quizzes.push({ id: "qz", userId: "u1", title: "T", caption: "C", theme: "club", answerSeconds: 10, style: { countdown: 0 }, questions: quizBody().questions });
+  const server = http.createServer((q, r) => r.end("ok"));
+  const handle = attachGame(server, { game, jwtSecret: SECRET, frontendUrl: "http://x", canHost: async () => true, services: { prisma } });
+  await new Promise((r) => server.listen(0, r));
+  const port = server.address().port; const conns = [];
+  try {
+    const host = open(port, cookie("u1")); conns.push(host.ws); await host.ready;
+    host.send({ t: "host", quiz: "qz", settings: { showQuestion: true, avatars: true, shuffleOptions: false, shuffleQuestions: false } });
+    const room = await host.wait((m) => m.t === "room");
+    host.send({ t: "settings", settings: { showQuestion: false, avatars: false, shuffleOptions: true, shuffleQuestions: true } });
+    const s = await host.wait((m) => m.t === "state" && m.settings.showQuestion === false);
+    assert.equal(s.settings.avatars, false);
+    assert.equal(s.settings.shuffleOptions, false, "перемішування відповідей не можна змінити після створення кімнати");
+    assert.equal(s.settings.shuffleQuestions, false, "перемішування питань так само лишається незмінним");
+
+    const a = open(port); conns.push(a.ws); await a.ready;
+    a.send({ t: "join", room: room.id, name: "Аня" });
+    await a.wait((m) => m.t === "joined");
+    host.send({ t: "start" });
+    await host.wait((m) => m.t === "state" && m.phase === "question");
+    host.send({ t: "settings", settings: { showQuestion: true } });
+    await assert.rejects(host.wait((m) => m.t === "state" && m.settings.showQuestion === true, 500), "поза лобі налаштування вже не змінюються");
+  } finally { conns.forEach((c) => c.terminate()); handle.close(); server.close(); }
+});
+
 test("quiz library: publish needs verified e-mail, others can copy, admin can unpublish", async () => {
   const { prisma, call, close } = await startApi();
   try {

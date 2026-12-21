@@ -140,10 +140,11 @@ const DEF = [
 ];
 let settings = { secs: 30, maxPlayers: 100, elim: 'last', mode: 'song', triggers: DEF.map((t) => Object.assign({}, t)) };
 try { const s = JSON.parse(localStorage.getItem('fh_moment_settings') || 'null'); if (s && Array.isArray(s.triggers)) settings = Object.assign(settings, s); } catch (e) {}
-let trig = null, S = null, sound = true;
+let trig = null, S = null, sound = true, started = false;
 const save = () => { try { localStorage.setItem('fh_moment_settings', JSON.stringify(settings)); } catch (e) {} };
 
-const host = FunHost.host({ game: 'catch-moment', title: 'Лови мить', hello: () => ({ settings }), onState, onRoom: (m, url) => { window.__url = url; paintQr(); } });
+const host = FunHost.host({ game: 'catch-moment', title: 'Лови мить', manual: true, hello: () => ({ settings }), onState, onRoom: (m, url) => { window.__url = url; paintQr(); } });
+function start() { started = true; host.connect(); }
 
 // ---------- звук ----------
 let ac = null;
@@ -266,6 +267,7 @@ const MODE_HELP = {
 };
 const MODE_HEAD = { song: 'Слова-підказки', emoji: 'Завдання (смайлик)', text: 'Завдання (текст)' };
 function renderDrawer() {
+  $('dClose').textContent = started ? 'Готово' : '▶ Почати гру';
   const sel = $('secs'); sel.textContent = ''; [3, 5, 10, 15, 20, 30, 45, 60].forEach((n) => { const o = el('option', '', n + ' с'); o.value = n; if (n === settings.secs) o.selected = true; sel.append(o); });
   $('maxp').value = settings.maxPlayers; $('elim').value = settings.elim; $('mode').value = settings.mode;
   $('trigsHead').textContent = MODE_HEAD[settings.mode]; $('modeHelp').textContent = MODE_HELP[settings.mode];
@@ -290,15 +292,15 @@ $('mode').onchange = () => { settings.mode = $('mode').value; push(); renderDraw
 $('tAdd').onclick = () => { if (settings.triggers.length < 20) { settings.triggers.push({ emoji: '📸', word: '', task: '' }); renderDrawer(); } };
 $('tReset').onclick = () => { settings.triggers = DEF.map((t) => Object.assign({}, t)); trig = null; push(); renderDrawer(); };
 const drawer = (on) => { $('drawer').classList.toggle('open', on); if (on) renderDrawer(); };
-$('bSet').onclick = () => drawer(!$('drawer').classList.contains('open'));
-$('dClose').onclick = () => drawer(false);
+$('bSet').onclick = () => { if (!started) return; drawer(!$('drawer').classList.contains('open')); };
+$('dClose').onclick = () => { if (!started) start(); drawer(false); };
 $('bHome').onclick = () => { if (confirm('Вийти на головну? Кімната лишиться відкритою, і ви зможете повернутись на цю сторінку.')) location.href = '/'; };
 $('bFs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
 $('bSound').onclick = () => { sound = !sound; $('bSound').textContent = sound ? '🔊' : '🔇'; audio(); };
 addEventListener('keydown', (e) => {
-  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { if (e.key === 'Escape') drawer(false); return; }
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { if (e.key === 'Escape' && started) drawer(false); return; }
   if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); audio(); primary(); }
-  else if (e.key === 'Escape') drawer(false);
+  else if (e.key === 'Escape') { if (started) drawer(false); }
   else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') $('bSet').click();
   else if (e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А') $('bFs').click();
   else if (e.key === 's' || e.key === 'S' || e.key === 'і' || e.key === 'І') $('bSound').click();
@@ -306,6 +308,11 @@ addEventListener('keydown', (e) => {
 });
 // Після першого кліку дозволяємо звук.
 addEventListener('pointerdown', () => audio(), { once: true });
+
+// Перед появою QR-коду та лобі — спершу налаштування. Якщо кімната вже існує
+// (повернулись на цю сторінку), одразу підключаємось без повторного налаштування.
+let savedRoom = null; try { savedRoom = localStorage.getItem('funhost_host_catch-moment'); } catch (e) {}
+if (savedRoom) start(); else drawer(true);
 </script>
 </body>
 </html>
