@@ -230,6 +230,22 @@ export function Home({ lang, user, authReady, games, catalogStatus, onRetry }) {
         </div>
       </section>
 
+      {/* Поки лише укр. текст — ще сирий розділ, картки порожні, наповнимо й перекладемо пізніше. */}
+      {t.helpers && <section id="helpers" className="home-section stage">
+        <div className="section-inner">
+          <h2>{t.helpers.title}</h2>
+          <p className="page-intro">{t.helpers.intro}</p>
+          <div className="helper-grid">
+            {t.helpers.items.map((item) => (
+              <div className="helper-card" key={item}>
+                <span className="helper-soon">Незабаром</span>
+                <h3>{item}</h3>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>}
+
       <section id="tariffs" className="home-section light stage">
         <div className="section-inner">
           <h2>{t.tariffs.title}</h2>

@@ -406,6 +406,7 @@ function App() {
           <nav className="main-actions" aria-label="Основна навігація">
             <a href="#games" aria-current={hashPath === 'games' ? 'page' : undefined}>{nav.play}</a>
             <a href="#join" aria-current={inJoin ? 'page' : undefined}>{nav.join}</a>
+            {nav.helpers && <a href="#helpers">{nav.helpers}</a>}
             <a href="#tariffs">{nav.prices}</a>
             <a href="#faq">{nav.faq}</a>
           </nav>
