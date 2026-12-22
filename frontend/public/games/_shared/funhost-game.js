@@ -21,7 +21,14 @@
     '#fh-demo.low{background:#5a1f2a;border-color:#ff6b7f;color:#fff}#fh-demo[hidden]{display:none}' +
     '#fh-status{position:fixed;right:1vw;bottom:.8vh;z-index:5;font:12px system-ui,Arial,sans-serif;color:var(--muted,#8e93a6)}';
 
+  // Великий екран не гасне, доки відкрита сторінка ведучого (браузер знімає блокування, коли вкладку сховали).
+  function keepAwake() {
+    var ask = function () { if (!document.hidden && navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () { /* не дозволено */ }); };
+    ask(); document.addEventListener('visibilitychange', ask); document.addEventListener('pointerdown', ask, { once: true });
+  }
+
   function host(opts) {
+    keepAwake();
     var game = opts.game, ws, noReconnect = false, saveKey = 'funhost_host_' + game + (demoSlug ? '_demo' : '');
     var helloNow = function () { return Object.assign({}, typeof opts.hello === 'function' ? opts.hello() : opts.hello); };
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);

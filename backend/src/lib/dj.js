@@ -9,6 +9,7 @@ const EVENING_MS = 16 * 60 * 60 * 1000; // забутий вечір закри�
 const SONGS_PER_GUEST = 3, SONG_WINDOW_MS = 15 * 60 * 1000;
 const MAX_QUEUE = 300, MAX_FEEDBACK = 1000;
 const SHOW_MS = 12 * 1000; // скільки присвята висить на великому екрані
+const PLAYING_MS = 3 * 60 * 1000; // скільки видно плашку «Зараз грає»
 const KEEP_FEEDBACK_MS = 365 * 24 * 60 * 60 * 1000;
 
 // Чайові: лише відомі платіжні сервіси, щоб через сторінку не можна було видати чужий сайт за оплату.
@@ -54,6 +55,7 @@ async function ensureDjPage(prisma, user) {
 
 const isOn = (p, now = Date.now()) => Boolean(p.eveningAt && now - new Date(p.eveningAt).getTime() < EVENING_MS);
 const shownNow = (p, now = Date.now()) => (isOn(p, now) && p.shown && now - p.shown.at < SHOW_MS ? p.shown : null);
+const playingNow = (p, now = Date.now()) => (isOn(p, now) && p.playing && now - p.playing.at < PLAYING_MS ? p.playing : null);
 const isBanned = (ban, title, artist) => { const h = ` ${norm(`${title} ${artist}`)} `; return ban.some((b) => h.includes(` ${norm(b)} `)); };
 
 // Доступ закінчився посеред свята: QR і черга працюють до кінця цієї доби (за Києвом),
@@ -78,7 +80,7 @@ async function findGuestPage(prisma, code, admins = []) {
 async function purge(prisma, now = Date.now()) {
   const old = new Date(now - EVENING_MS);
   await prisma.songRequest.deleteMany({ where: { createdAt: { lt: old } } });
-  await prisma.djPage.updateMany({ where: { eveningAt: { lt: old } }, data: { eveningAt: null, eventTitle: "", shown: null } });
+  await prisma.djPage.updateMany({ where: { eveningAt: { lt: old } }, data: { eveningAt: null, eventTitle: "", shown: null, playing: null } });
   await prisma.djFeedback.deleteMany({ where: { createdAt: { lt: new Date(now - KEEP_FEEDBACK_MS) } } });
 }
 function startPurge(prisma) {
@@ -87,4 +89,4 @@ function startPurge(prisma) {
   setInterval(run, 60 * 60 * 1000).unref();
 }
 
-module.exports = { SONGS_PER_GUEST, SONG_WINDOW_MS, MAX_QUEUE, MAX_FEEDBACK, SHOW_MS, EVENING_MS, settingsSchema, songSchema, reviewSchema, leadSchema, hashGuest, ensureDjPage, isOn, shownNow, isBanned, canUse, findGuestPage, purge, startPurge };
+module.exports = { SONGS_PER_GUEST, SONG_WINDOW_MS, MAX_QUEUE, MAX_FEEDBACK, SHOW_MS, PLAYING_MS, EVENING_MS, settingsSchema, songSchema, reviewSchema, leadSchema, hashGuest, ensureDjPage, isOn, shownNow, playingNow, isBanned, canUse, findGuestPage, purge, startPurge };

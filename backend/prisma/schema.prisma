@@ -405,6 +405,7 @@ model DjPage {
   eveningAt  DateTime? // коли почався вечір; null — вечір не йде
   eventTitle String    @default("") // назва свята з таймінгу, якщо вечір прив'язали до нього
   shown      Json? // присвята, яку діджей щойно вивів на великий екран
+  playing    Json? // пісня на плашці «Зараз грає»
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
@@ -426,6 +427,7 @@ model SongRequest {
   votes      Int      @default(1)
   status     String   @default("new") // new | take | done | no
   guest      String // хеш випадкового ключа з телефона гостя
+  closedAt   DateTime? // коли пісню прибрали з черги (зіграна чи відхилена)
   createdAt  DateTime @default(now())
 
   page     DjPage     @relation(fields: [pageId], references: [id], onDelete: Cascade)

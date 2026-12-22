@@ -28,7 +28,7 @@ function table(defaults = {}, unique = []) {
   };
 }
 function fakePrisma() {
-  const user = table(), djPage = table({ phone: "", telegram: "", instagram: "", tipUrl: "", ban: [], eveningAt: null, eventTitle: "", shown: null }, [["userId"], ["code"]]);
+  const user = table(), djPage = table({ phone: "", telegram: "", instagram: "", tipUrl: "", ban: [], eveningAt: null, eventTitle: "", shown: null, playing: null }, [["userId"], ["code"]]);
   const songRequest = table({ votes: 1, status: "new", dedication: "" }), songVote = table({}, [["requestId", "guest"]]), subscription = table(), timing = table();
   user.rows.push({ id: "u1", email: "dj@x.com", name: "Андрій", status: "ACTIVE", emailVerifiedAt: new Date(), telegramChatId: "77" }, { id: "u2", email: "free@x.com", name: "Без оплати", status: "ACTIVE", emailVerifiedAt: new Date() });
   subscription.rows.push({ id: "s1", userId: "u1", status: "PENDING", plan: { interval: "DAY" } });
@@ -93,7 +93,26 @@ test("dj: evening, requests, votes, ban list and dedication", async (t) => {
   await s.call(`/mine/songs/${id}/show`, { ck: "u1", body: {} });
   assert.equal((await s.call("/mine/screen", { ck: "u1" })).data.shown.text, "Для мами");
   assert.equal((await s.call(`/mine/songs/${id}`, { ck: "u1", body: { status: "done" } })).data.state.songs.length, 2);
-  assert.equal((await s.call(q, { guest: "g1" })).data.mine.find((m) => m.id === id).status, "done");
+  assert.equal((await s.call(q, { guest: "g1" })).data.mine.find((m) => m.id === id).status, "playing");
+
+  // «Зараз грає»: плашка на екрані й у гостя, з неї можна вивести присвяту; повернення в чергу її знімає.
+  assert.equal((await s.call("/mine/screen", { ck: "u1" })).data.playing.title, "Обійми");
+  const seen = (await s.call(q, { guest: "g1" })).data;
+  assert.equal(seen.playing.title, "Обійми"); assert.equal(seen.playing.by, undefined);
+  assert.equal((await s.call(`/mine/songs/${id}/show`, { ck: "u1", body: {} })).status, 200);
+  assert.equal((await s.call("/mine/state", { ck: "u1" })).data.state.closed[0].id, id);
+  const back = (await s.call(`/mine/songs/${id}`, { ck: "u1", body: { status: "take" } })).data.state;
+  assert.equal(back.playing, null); assert.equal(back.songs.length, 3); assert.equal(back.closed.length, 0);
+  await s.call(`/mine/songs/${id}`, { ck: "u1", body: { status: "done" } });
+  assert.equal((await s.call("/mine/playing", { ck: "u1", method: "DELETE" })).data.state.playing, null);
+  assert.equal(D.playingNow({ eveningAt: new Date(), playing: { at: Date.now() - D.PLAYING_MS - 1 } }), null, "3 хвилини минули");
+
+  // Вписане своїми словами інші гості бачать лише після «Беру».
+  const own = await s.call(`${q}/songs`, { guest: "g3", body: { own: "якийсь жарт", name: "Хтось" } });
+  assert.equal(own.data.mine[0].title, "якийсь жарт");
+  assert.ok(!(await s.call(q, { guest: "g1" })).data.songs.some((x) => x.title === "якийсь жарт"));
+  await s.call(`/mine/songs/${own.data.mine[0].id}`, { ck: "u1", body: { status: "take" } });
+  assert.ok((await s.call(q, { guest: "g1" })).data.songs.some((x) => x.title === "якийсь жарт"));
 
   await s.call("/mine/evening", { ck: "u1", body: { on: false } });
   assert.equal(prisma.songRequest.rows.length, 0);
