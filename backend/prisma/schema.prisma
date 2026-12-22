@@ -461,7 +461,7 @@ model DjFeedback {
 }
 
 // Закритий Telegram-канал FunHost (один рядок, id = "main"): підключений канал і закріплена навігація.
-// nav — JSON-список кнопок [{ id, label, postId, url, half }] (див. src/lib/channel.js).
+// nav — JSON-список кнопок [{ id, label, postId, url, half, header }]; header — назва підрозділу (див. src/lib/channel.js).
 model TelegramChannel {
   id           String   @id @default("main")
   chatId       String?
@@ -470,12 +470,14 @@ model TelegramChannel {
   navText      String
   nav          Json
   navMessageId Int?
+  seedVersion  Int      @default(1) // до якої версії доведено готовий вміст (див. upgrade у src/lib/channel.js)
   navSig       String   @default("") // підпис того, що зараз у каналі: видно, чи є незастосовані зміни
   updatedAt    DateTime @updatedAt
 }
 
 // Пост каналу. messageId порожній, доки пост не опубліковано; далі бот редагує те саме повідомлення.
-// image: "" (без фото), "game:<id>" (обкладинка гри) або "upload:<хеш>" (байти в photo).
+// buttons — кнопки-посилання під постом: [{ label, url }].
+// image: "" (без фото), "game:<id>" (обкладинка гри), "site:<назва>" (картинка з frontend/public/channel) або "upload:<хеш>" (байти в photo).
 model ChannelPost {
   id             String   @id @default(cuid())
   section        String
@@ -483,6 +485,7 @@ model ChannelPost {
   text           String
   image          String   @default("")
   photo          Bytes?
+  buttons        Json     @default("[]")
   position       Int      @default(0)
   messageId      Int?
   publishedSig   String   @default("")

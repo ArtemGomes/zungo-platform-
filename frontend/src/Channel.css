@@ -42,3 +42,7 @@
   .ch-split, .ch-buttons li, .ch-two { grid-template-columns: minmax(0, 1fr); }
   .ch-preview { position: static; }
 }
+.ch-buttons .ch-head { border-color: #6b52b3; background: #231d38; grid-template-columns: minmax(0, 1fr); }
+.ch-demo { padding: 8px 10px; border: 1px solid #49415f; border-radius: 10px; background: #29233c; color: #e5dcff; font: inherit; font-size: 14px; }
+.tg-key.head { background: #2f7dc4; font-weight: 700; }
+.ch-editor .ch-preview { position: static; }

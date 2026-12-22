@@ -4,6 +4,7 @@ const { createRequireAuth } = require("../middleware/requireAuth");
 const { hostPageSchema, publicPage, ensurePage, findPublicPage } = require("../lib/hostPage");
 const { hasPaidAccess } = require("../lib/access");
 const { DEMO_COOKIE, COOLDOWN_MS, claim, createNetworkLimit } = require("../lib/guestDemo");
+const { SAMPLE_SLUG } = require("../lib/hostPage");
 const { listCatalogGames } = require("../modules/catalog/repository");
 
 // Замовнику не кажемо про оплату: це справа ведучого.
@@ -56,14 +57,28 @@ function createHostPagesRouter({ prisma, jwtSecret, isProduction = false, admins
     const game = String(req.body?.game || "");
     const { games } = await listGames();
     if (!games.some((g) => g.id === game) || (page.hiddenGames || []).includes(game)) return res.status(404).json({ error: "Гру не знайдено" });
-    const result = claim(req.cookies?.[DEMO_COOKIE], jwtSecret, game);
-    if (!result.token) return res.status(429).json({ error: "Цю гру ви сьогодні вже дивились. Демо знову відкриється завтра.", retryAt: new Date(result.retryAt) });
-    if (result.fresh && !network.take(networkKey(req))) return res.status(429).json({ error: "На сьогодні демо з вашої мережі вичерпано. Спробуйте завтра або попросіть ведучого показати гру наживо." });
-    res.cookie(DEMO_COOKIE, result.token, { httpOnly: true, sameSite: "lax", secure: isProduction, maxAge: COOLDOWN_MS, path: "/" });
-    res.json({ url: `/games/${game}/host.html?demo=${page.slug}` });
+    startDemo(req, res, game, page.slug, (status, body) => res.status(status).json(body), (url) => res.json({ url }));
   });
 
-  return router;
+  function startDemo(req, res, game, slug, refuse, open) {
+    const result = claim(req.cookies?.[DEMO_COOKIE], jwtSecret, game);
+    if (!result.token) return refuse(429, { error: "Цю гру ви сьогодні вже дивились. Демо знову відкриється завтра.", retryAt: new Date(result.retryAt) });
+    if (result.fresh && !network.take(networkKey(req))) return refuse(429, { error: "На сьогодні демо з вашої мережі вичерпано. Спробуйте завтра або попросіть ведучого показати гру наживо." });
+    res.cookie(DEMO_COOKIE, result.token, { httpOnly: true, sameSite: "lax", secure: isProduction, maxAge: COOLDOWN_MS, path: "/" });
+    open(`/games/${game}/host.html?demo=${slug}`);
+  }
+
+  // Пряме посилання на демо (/demo/<гра>) для кнопок у Telegram: одразу відкриває гру, без акаунта.
+  // Вихід із гри веде на сторінку-приклад з усіма іграми. Ліміти ті самі, що й на сторінках ведучих.
+  const openDemo = [demoLimiter, async (req, res) => {
+    const { games } = await listGames(), game = games.find((g) => g.id === req.params.game);
+    res.set({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
+    const refuse = (status, { error }) => res.status(status).type("html").send(`<!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Демо FunHost</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#10101c;color:#fff;font:18px/1.6 system-ui,sans-serif"><main style="max-width:460px;padding:24px;text-align:center"><p>${error}</p><p><a style="color:#cbb6ff" href="/p/${SAMPLE_SLUG}">Подивитися інші ігри</a></p><p><a style="color:#cbb6ff" href="/">На сайт FunHost</a></p></main></body></html>`);
+    if (!game) return refuse(404, { error: "Такої гри немає." });
+    startDemo(req, res, game.id, SAMPLE_SLUG, refuse, (url) => res.redirect(302, url));
+  }];
+
+  return { router, openDemo };
 }
 
 module.exports = { createHostPagesRouter };

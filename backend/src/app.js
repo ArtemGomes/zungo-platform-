@@ -104,7 +104,9 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   });
 
   app.use("/api/games", catalogRouter);
-  app.use("/api/host-pages", createHostPagesRouter({ prisma, jwtSecret, isProduction, admins }));
+  const hostPages = createHostPagesRouter({ prisma, jwtSecret, isProduction, admins });
+  app.use("/api/host-pages", hostPages.router);
+  app.get("/demo/:game", ...hostPages.openDemo);
   app.use("/api/dj", createDjRouter({ prisma, jwtSecret, admins, bot, music }));
   app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction, admins }));
   app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins, monitor }));
