@@ -1,6 +1,7 @@
 // Розділ «Для діджея»: сторінка гостя за постійним QR-кодом, черга пісень, відгуки та заявки.
 const crypto = require("crypto");
 const { z } = require("zod");
+const { rateLimit } = require("express-rate-limit");
 const { hostPageSchema } = require("./hostPage");
 const { hasPaidAccess, listSubscriptions } = require("./access");
 const { norm } = require("./music");
@@ -77,11 +78,24 @@ async function findGuestPage(prisma, code, admins = []) {
   return { ...p, frozen: !(await canUse(prisma, p.user, admins, p)) };
 }
 
+// Доступ до розділу: підтверджена пошта й тариф.
+const ownPage = ({ prisma, requireAuth, admins }) => [requireAuth, async (req, res, next) => {
+  if (!req.user.emailVerifiedAt) return res.status(403).json({ error: "Спершу підтвердьте пошту — лист уже у вашій скриньці.", code: "unverified" });
+  const page = await prisma.djPage.findUnique({ where: { userId: req.user.id } });
+  if (!(await canUse(prisma, req.user, admins, page))) return res.status(403).json({ error: "Розділ для діджея доступний з будь-яким тарифом.", code: "payment" });
+  req.page = page || (await ensureDjPage(prisma, req.user));
+  next();
+}];
+const perPage = (n) => rateLimit({ windowMs: 60 * 1000, limit: n, standardHeaders: true, legacyHeaders: false, keyGenerator: (req) => `${req.method}${req.route?.path}${req.params.code}`, message: { error: "Забагато запитів. Спробуйте за хвилину." } });
+
 async function purge(prisma, now = Date.now()) {
   const old = new Date(now - EVENING_MS);
   await prisma.songRequest.deleteMany({ where: { createdAt: { lt: old } } });
   await prisma.djPage.updateMany({ where: { eveningAt: { lt: old } }, data: { eveningAt: null, eventTitle: "", shown: null, playing: null } });
-  await prisma.djFeedback.deleteMany({ where: { createdAt: { lt: new Date(now - KEEP_FEEDBACK_MS) } } });
+  const year = new Date(now - KEEP_FEEDBACK_MS);
+  await prisma.djFeedback.deleteMany({ where: { createdAt: { lt: year } } });
+  // Анкета живе ще рік після свята.
+  await prisma.djForm.deleteMany({ where: { updatedAt: { lt: year }, date: { lt: kyivDay(year) } } });
 }
 function startPurge(prisma) {
   const run = () => purge(prisma).catch((e) => console.error("Не вдалося прибрати старі дані діджея:", e.message));
@@ -89,4 +103,4 @@ function startPurge(prisma) {
   setInterval(run, 60 * 60 * 1000).unref();
 }
 
-module.exports = { SONGS_PER_GUEST, SONG_WINDOW_MS, MAX_QUEUE, MAX_FEEDBACK, SHOW_MS, PLAYING_MS, EVENING_MS, settingsSchema, songSchema, reviewSchema, leadSchema, hashGuest, ensureDjPage, isOn, shownNow, playingNow, isBanned, canUse, findGuestPage, purge, startPurge };
+module.exports = { SONGS_PER_GUEST, SONG_WINDOW_MS, MAX_QUEUE, MAX_FEEDBACK, SHOW_MS, PLAYING_MS, EVENING_MS, settingsSchema, songSchema, reviewSchema, leadSchema, hashGuest, ensureDjPage, ownPage, perPage, line, kyivDay, isOn, shownNow, playingNow, isBanned, canUse, findGuestPage, purge, startPurge };

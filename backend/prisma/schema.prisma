@@ -412,6 +412,7 @@ model DjPage {
   user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   songs    SongRequest[]
   feedback DjFeedback[]
+  forms    DjForm[]
 }
 
 // Замовлені пісні живуть, доки йде вечір (src/lib/dj.js).
@@ -446,6 +447,27 @@ model SongVote {
 }
 
 // Відгуки гостей і заявки на нові свята.
+// Музична анкета замовника за постійним посиланням /a/<code> (src/lib/djForm.js).
+model DjForm {
+  id        String    @id @default(cuid())
+  pageId    String
+  code      String    @unique
+  type      String    @default("") // wedding | birthday | corporate; порожньо — замовник ще не обрав
+  names     String    @default("")
+  date      String    @default("") // РРРР-ММ-ДД
+  data      Json // пісні, моменти, побажання
+  changes   Json // чого діджей ще не переглянув
+  version   Int       @default(0) // анкету можуть правити двоє одночасно
+  notifyAt  DateTime? // коли надіслати зміни в Telegram
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  page DjPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId, date])
+  @@index([notifyAt])
+}
+
 model DjFeedback {
   id        String   @id @default(cuid())
   pageId    String
