@@ -4,14 +4,15 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { z } = require("zod");
-const { POSTS, NAV_TEXT, NAV } = require("./channelSeed");
+const { SEED_VERSION, POSTS, NAV_TEXT, OLD_NAV_TEXT, NAV, withTry, postButton, withHeaders } = require("./channelSeed");
 
 const ID = "main";
-const SECTIONS = ["games", "helpers", "guides", "buy", "other"];
+const SECTIONS = ["games", "helpers", "dj", "guides", "buy", "other"];
 const CAPTION_MAX = 1024; // підпис до фото (обмеження Telegram, рахується вже без розмітки)
 const TEXT_MAX = 4096;
 const PHOTO_MAX = 2 * 1024 * 1024;
-const GAMES_DIRS = ["dist", "public"].map((d) => path.join(__dirname, "..", "..", "..", "frontend", d, "games"));
+const PUBLIC_DIRS = ["dist", "public"].map((d) => path.join(__dirname, "..", "..", "..", "frontend", d));
+const NAV_CALLBACK = "nav"; // натиснули назву підрозділу в навігації
 
 class ChannelError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
@@ -26,11 +27,16 @@ const BOLD = /\*\*([^*\n]+)\*\*/g;
 const toHtml = (text) => esc(text).replace(LINK, '<a href="$2">$1</a>').replace(BOLD, "<b>$1</b>");
 const plainLength = (text) => text.replace(LINK, "$1").replace(BOLD, "$1").length;
 
+const isUrl = (s) => /^https?:\/\/[^\s]+\.[^\s]+$/.test(s);
 const postSchema = z.object({
   section: z.enum(SECTIONS),
   title: z.string().trim().min(1, "Вкажіть назву").max(64, "Назва кнопки: до 64 символів"),
   text: z.string().trim().min(1, "Напишіть текст поста").max(6000),
-  image: z.string().regex(/^(|game:[a-z0-9-]{1,40}|upload)$/),
+  image: z.string().regex(/^(|game:[a-z0-9-]{1,40}|site:[a-z0-9-]{1,40}|upload)$/),
+  buttons: z.array(z.object({
+    label: z.string().trim().min(1, "У кожної кнопки має бути назва").max(64),
+    url: z.string().trim().max(500).refine(isUrl, "Посилання кнопки має починатися з https://"),
+  })).max(6, "Під постом може бути до 6 кнопок").default([]),
   photo: z.string().max(3_000_000).nullish(), // data:image/jpeg;base64,… — лише коли завантажено нове фото
 });
 const navSchema = z.object({
@@ -41,7 +47,8 @@ const navSchema = z.object({
     postId: z.string().max(60).nullable(),
     url: z.string().trim().max(500),
     half: z.boolean(),
-  }).refine((b) => b.postId || /^https?:\/\/[^\s]+\.[^\s]+$/.test(b.url), "Кнопці потрібен пост або посилання, що починається з https://")).max(60, "Забагато кнопок"),
+    header: z.boolean().default(false),
+  }).refine((b) => b.header || b.postId || isUrl(b.url), "Кнопці потрібен пост або посилання, що починається з https://")).max(60, "Забагато кнопок"),
 });
 
 function parsePhoto(dataUrl) {
@@ -57,7 +64,7 @@ function checkLength(text, image) {
   if (n > max) throw new ChannelError(`Текст задовгий: ${n} із ${max} символів${image ? " (обмеження Telegram для поста з фото)" : ""}`);
 }
 
-const postSig = (p) => sha(JSON.stringify([p.text, p.image]));
+const postSig = (p) => sha(JSON.stringify([p.text, p.image, p.buttons]));
 const postState = (p) => (!p.messageId ? "draft" : p.publishedSig === postSig(p) ? "published" : "changed");
 
 // Адреса поста: у закритому каналі t.me/c/<id без -100>/<повідомлення>, у публічному t.me/<імʼя>/<повідомлення>.
@@ -69,11 +76,14 @@ function postUrl(channel, messageId) {
 // Дві сусідні «половинки» стають в один ряд; решта кнопок на всю ширину. Кнопки на неопубліковані пости пропускаємо.
 function navKeyboard(channel, posts) {
   const byId = new Map(posts.map((p) => [p.id, p]));
-  const rows = []; let open = false;
+  const rows = []; let open = false, header = null;
   for (const b of channel.nav) {
+    // Назва підрозділу: кольорова кнопка без посилання. Порожній підрозділ не показуємо.
+    if (b.header) { header = { text: b.label, callback_data: NAV_CALLBACK, style: "primary" }; continue; }
     const url = b.postId ? postUrl(channel, byId.get(b.postId)?.messageId) : b.url;
     if (!url) continue;
     const button = { text: b.label, url };
+    if (header) { rows.push([header]); header = null; open = false; }
     if (b.half && open) { rows[rows.length - 1].push(button); open = false; }
     else { rows.push([button]); open = b.half; }
   }
@@ -89,8 +99,11 @@ function parseChannelRef(input) {
   return m ? `@${m[1]}` : null;
 }
 
-function coverFile(gameId) {
-  return GAMES_DIRS.map((d) => path.join(d, gameId, "cover.jpg")).find((f) => fs.existsSync(f)) || null;
+// "game:<id>" → обкладинка гри, "site:<назва>" → готова картинка для каналу.
+function imageFile(image) {
+  const [kind, name] = image.split(":");
+  const file = kind === "game" ? path.join("games", name, "cover.jpg") : path.join("channel", `${name}.jpg`);
+  return PUBLIC_DIRS.map((d) => path.join(d, file)).find((f) => fs.existsSync(f)) || null;
 }
 
 function createChannel({ prisma, bot }) {
@@ -102,9 +115,26 @@ function createChannel({ prisma, bot }) {
     let channel = await prisma.telegramChannel.findUnique({ where: { id: ID } });
     if (!channel) {
       await prisma.channelPost.createMany({ data: POSTS.map((p, i) => ({ ...p, position: i })), skipDuplicates: true });
-      channel = await prisma.telegramChannel.upsert({ where: { id: ID }, create: { id: ID, navText: NAV_TEXT, nav: NAV }, update: {} });
+      channel = await prisma.telegramChannel.upsert({ where: { id: ID }, create: { id: ID, navText: NAV_TEXT, nav: NAV, seedVersion: SEED_VERSION }, update: {} });
     }
-    return channel;
+    return channel.seedVersion < SEED_VERSION ? upgrade(channel) : channel;
+  }
+
+  // Канал, заповнений першою версією: додаємо картинки, кнопки, пости для діджея й підрозділи.
+  // Те, що вже змінили вручну (фото, тексти, назви кнопок), не чіпаємо. Крок безпечно повторити.
+  async function upgrade(channel) {
+    const old = new Map((await listPosts()).map((p) => [p.id, p]));
+    const added = POSTS.filter((p) => p.section === "dj" && !old.has(p.id));
+    await prisma.channelPost.createMany({ data: added.map((p) => ({ ...p, position: 100 + POSTS.indexOf(p) })), skipDuplicates: true });
+    for (const p of POSTS) {
+      const o = old.get(p.id);
+      const text = o && p.section === "games" ? withTry(o.text) : o?.text;
+      if (o) await prisma.channelPost.update({ where: { id: p.id }, data: { ...(plainLength(text) <= CAPTION_MAX ? { text } : {}), ...(o.image ? {} : { image: p.image }), ...(o.buttons?.length ? {} : { buttons: p.buttons }) } });
+    }
+    const section = new Map([...old.values(), ...added].map((p) => [p.id, p.section]));
+    const nav = withHeaders([...channel.nav, ...added.map(postButton)], (id) => section.get(id));
+    await prisma.telegramChannel.updateMany({ where: { id: ID, seedVersion: channel.seedVersion }, data: { nav, seedVersion: SEED_VERSION, ...(channel.navText === OLD_NAV_TEXT ? { navText: NAV_TEXT } : {}) } });
+    return prisma.telegramChannel.findUnique({ where: { id: ID } });
   }
   const listPosts = () => prisma.channelPost.findMany({ orderBy: [{ position: "asc" }, { createdAt: "asc" }], omit: { photo: true } });
   const navSig = (channel, posts) => sha(JSON.stringify([channel.navText, navKeyboard(channel, posts)]));
@@ -117,7 +147,7 @@ function createChannel({ prisma, bot }) {
       navText: channel.navText, nav: channel.nav,
       navState: !channel.navMessageId ? "draft" : channel.navSig === navSig(channel, posts) ? "published" : "changed",
       navUrl: postUrl(channel, channel.navMessageId),
-      posts: posts.map((p) => ({ id: p.id, section: p.section, title: p.title, text: p.text, image: p.image, state: postState(p), url: postUrl(channel, p.messageId) })),
+      posts: posts.map((p) => ({ id: p.id, section: p.section, title: p.title, text: p.text, image: p.image, buttons: p.buttons, state: postState(p), url: postUrl(channel, p.messageId) })),
     };
   }
 
@@ -168,9 +198,9 @@ function createChannel({ prisma, bot }) {
 
   async function photoOf(post) {
     if (!post.image) return null;
-    if (post.image.startsWith("game:")) {
-      const file = coverFile(post.image.slice(5));
-      if (!file) throw new ChannelError("Не знайдено обкладинку цієї гри");
+    if (!post.image.startsWith("upload:")) {
+      const file = imageFile(post.image);
+      if (!file) throw new ChannelError("Не знайдено цю картинку");
       return fs.promises.readFile(file);
     }
     if (!post.photo) throw new ChannelError("Фото не знайдено, завантажте його ще раз");
@@ -207,21 +237,22 @@ function createChannel({ prisma, bot }) {
     if (!post) throw new ChannelError("Пост не знайдено", 404);
     checkLength(post.text, post.image);
     const html = toHtml(post.text), chat_id = channel.chatId, sig = postSig(post);
-    const text = { chat_id, text: html, parse_mode: "HTML", link_preview_options: { is_disabled: true } };
+    const reply_markup = { inline_keyboard: post.buttons.map((b) => [{ text: b.label, url: b.url }]) };
+    const text = { chat_id, text: html, parse_mode: "HTML", reply_markup, link_preview_options: { is_disabled: true } };
     let messageId = post.messageId;
     if (messageId && post.publishedSig === sig) return {};
     if (messageId) {
       let r;
       if (!post.image && post.publishedImage) throw new ChannelError("Telegram не дозволяє прибрати фото з опублікованого поста. Оберіть інше фото або видаліть пост і створіть новий.", 409);
       if (!post.image) r = await tg("editMessageText", { ...text, message_id: messageId });
-      else if (post.image === post.publishedImage) r = await tg("editMessageCaption", { chat_id, message_id: messageId, caption: html, parse_mode: "HTML" });
-      else r = await tg("editMessageMedia", { chat_id, message_id: messageId, media: { type: "photo", media: "attach://photo", caption: html, parse_mode: "HTML" } }, await photoOf(post));
+      else if (post.image === post.publishedImage) r = await tg("editMessageCaption", { chat_id, message_id: messageId, caption: html, parse_mode: "HTML", reply_markup });
+      else r = await tg("editMessageMedia", { chat_id, message_id: messageId, media: { type: "photo", media: "attach://photo", caption: html, parse_mode: "HTML" }, reply_markup }, await photoOf(post));
       if (!r.ok && gone(r)) messageId = null;
       else if (!r.ok && !same(r)) throw fail(r);
     }
     const isNew = !messageId;
     if (isNew) {
-      const r = post.image ? await tg("sendPhoto", { chat_id, caption: html, parse_mode: "HTML" }, await photoOf(post)) : await tg("sendMessage", text);
+      const r = post.image ? await tg("sendPhoto", { chat_id, caption: html, parse_mode: "HTML", reply_markup }, await photoOf(post)) : await tg("sendMessage", text);
       if (!r.ok) throw fail(r);
       messageId = r.result.message_id;
     }
@@ -240,7 +271,7 @@ function createChannel({ prisma, bot }) {
       else if (old && old.image.startsWith("upload:")) data.image = old.image;
       else throw new ChannelError("Завантажте фото");
     } else {
-      if (data.image && !coverFile(data.image.slice(5))) throw new ChannelError("Не знайдено обкладинку цієї гри");
+      if (data.image && !imageFile(data.image)) throw new ChannelError("Не знайдено цю картинку");
       data.photo = null;
     }
     checkLength(data.text, data.image);
@@ -261,7 +292,7 @@ function createChannel({ prisma, bot }) {
     const nav = [...channel.nav], section = new Map(posts.map((p) => [p.id, p.section]));
     let at = nav.findLastIndex((b) => b.postId && section.get(b.postId) === post.section);
     if (at < 0) at = nav.findLastIndex((b) => b.postId);
-    nav.splice(at + 1, 0, { id: `nav-${post.id}`, label: post.title, postId: post.id, url: "", half: false });
+    nav.splice(at + 1, 0, { id: `nav-${post.id}`, label: post.title, postId: post.id, url: "", half: false, header: false });
     await prisma.telegramChannel.update({ where: { id: ID }, data: { nav } });
     return post.id;
   });
@@ -288,7 +319,7 @@ function createChannel({ prisma, bot }) {
     await load();
     const known = new Set((await listPosts()).map((p) => p.id));
     if (nav.some((b) => b.postId && !known.has(b.postId))) throw new ChannelError("Одна з кнопок веде на видалений пост. Оновіть сторінку.", 409);
-    await prisma.telegramChannel.update({ where: { id: ID }, data: { navText, nav: nav.map((b) => ({ ...b, url: b.postId ? "" : b.url })) } });
+    await prisma.telegramChannel.update({ where: { id: ID }, data: { navText, nav: nav.map((b) => ({ ...b, postId: b.header ? null : b.postId, url: b.header || b.postId ? "" : b.url })) } });
   });
 
   const getPhoto = async (id) => (await prisma.channelPost.findUnique({ where: { id }, select: { photo: true } }))?.photo || null;
@@ -296,4 +327,4 @@ function createChannel({ prisma, bot }) {
   return { snapshot, connect, isConnected: async () => Boolean((await load()).chatId), publishNav, publishPost, savePost, deletePost, saveNav, getPhoto };
 }
 
-module.exports = { createChannel, ChannelError, postSchema, navSchema, toHtml, plainLength, navKeyboard, parseChannelRef };
+module.exports = { NAV_CALLBACK, createChannel, ChannelError, postSchema, navSchema, toHtml, plainLength, navKeyboard, parseChannelRef };

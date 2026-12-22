@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 
 const BASE = '/api/admin/channel'
-const SECTIONS = [['games', 'Ігри'], ['helpers', 'Помічники ведучого'], ['guides', 'Запуск і гайди'], ['buy', 'Як купити'], ['other', 'Інше']]
+const SECTIONS = [['games', 'Ігри'], ['helpers', 'Помічники ведучого'], ['dj', 'Для діджея'], ['guides', 'Запуск і гайди'], ['buy', 'Як купити'], ['other', 'Інше']]
 const GAMES = [['loud-races', 'Гучні перегони'], ['evening-quiz', 'Вікторина вечора'], ['catch-moment', 'Лови мить'], ['greetings-wall', 'Стіна вітань'], ['who-among-us', 'Хто серед нас'], ['ceremony', 'Церемонія нагородження'], ['photo-tree', 'Ялинка гостей']]
+const PICTURES = [['offer', 'Комерційна пропозиція'], ['timing', 'Програма свята'], ['dj-timing', 'Програма для діджея'], ['dj-remote', 'Пульт для діджея'], ['start', 'Перша гра'], ['screen', 'Великий екран'], ['faq', 'Часті питання'], ['buy', 'Як купити']]
 const STATE = { draft: 'ще не в каналі', changed: 'є неопубліковані зміни', published: 'у каналі' }
 const LINK = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g
 const BOLD = /\*\*([^*\n]+)\*\*/g
@@ -14,6 +15,7 @@ function navRows(nav) {
   const rows = []
   let open = false
   for (const b of nav) {
+    if (b.header) { rows.push([b]); open = false; continue }
     if (b.half && open) { rows[rows.length - 1].push(b); open = false } else { rows.push([b]); open = b.half }
   }
   return rows
@@ -88,28 +90,29 @@ function NavEditor({ data, nav, setNav, navText, setNavText, dirty, busy, onSave
           </label>
           <ul className="ch-buttons">
             {nav.map((b, i) => (
-              <li key={b.id}>
-                <input aria-label="Назва кнопки" value={b.label} maxLength="64" onChange={(e) => change(i, { label: e.target.value })} />
-                <select aria-label="Куди веде кнопка" value={b.postId || ''} onChange={(e) => change(i, { postId: e.target.value || null })}>
+              <li key={b.id} className={b.header ? 'ch-head' : undefined}>
+                <input aria-label={b.header ? 'Назва підрозділу' : 'Назва кнопки'} value={b.label} maxLength="64" onChange={(e) => change(i, { label: e.target.value })} />
+                {!b.header && <select aria-label="Куди веде кнопка" value={b.postId || ''} onChange={(e) => change(i, { postId: e.target.value || null })}>
                   <option value="">Своє посилання</option>
                   {data.posts.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
-                </select>
-                {!b.postId && <input className="ch-url" aria-label="Посилання" placeholder="https://" value={b.url} onChange={(e) => change(i, { url: e.target.value })} />}
+                </select>}
+                {!b.header && !b.postId && <input className="ch-url" aria-label="Посилання" placeholder="https://" value={b.url} onChange={(e) => change(i, { url: e.target.value })} />}
                 <div className="ch-tools">
                   <button type="button" className="small-button" aria-label={`Вище: ${b.label}`} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
                   <button type="button" className="small-button" aria-label={`Нижче: ${b.label}`} disabled={i === nav.length - 1} onClick={() => move(i, 1)}>↓</button>
-                  <label className="ch-check"><input type="checkbox" checked={b.half} onChange={(e) => change(i, { half: e.target.checked })} /> пів ряду</label>
+                  {!b.header && <label className="ch-check"><input type="checkbox" checked={b.half} onChange={(e) => change(i, { half: e.target.checked })} /> пів ряду</label>}
                   <button type="button" className="small-button" aria-label={`Прибрати кнопку: ${b.label}`} onClick={() => setNav(nav.filter((_, n) => n !== i))}>Прибрати</button>
                 </div>
               </li>
             ))}
           </ul>
-          <button type="button" className="small-button" onClick={() => setNav([...nav, { id: `b-${Date.now()}`, label: 'Нова кнопка', postId: null, url: '', half: false }])}>+ Додати кнопку</button>
+          <button type="button" className="small-button" onClick={() => setNav([...nav, { id: `b-${Date.now()}`, label: 'Нова кнопка', postId: null, url: '', half: false, header: false }])}>+ Додати кнопку</button>{' '}
+          <button type="button" className="small-button" onClick={() => setNav([...nav, { id: `b-${Date.now()}`, label: 'НОВИЙ ПІДРОЗДІЛ', postId: null, url: '', half: false, header: true }])}>+ Додати підрозділ</button>
         </div>
         <div className="ch-preview" aria-label="Вигляд у Telegram">
           <p className="pv-label">Вигляд у Telegram</p>
           <div className="tg-bubble"><Rich text={navText} /></div>
-          {navRows(nav).map((row) => <div className="tg-row" key={row[0].id}>{row.map((b) => <span key={b.id} className={b.postId && !posts.get(b.postId)?.url ? 'tg-key off' : 'tg-key'}>{b.label}</span>)}</div>)}
+          {navRows(nav).map((row) => <div className="tg-row" key={row[0].id}>{row.map((b) => <span key={b.id} className={b.header ? 'tg-key head' : b.postId && !posts.get(b.postId)?.url ? 'tg-key off' : 'tg-key'}>{b.label}</span>)}</div>)}
           {missing > 0 && <p className="pv-note">Бліді кнопки з’являться в каналі, коли ви опублікуєте їхні пости.</p>}
         </div>
       </div>
@@ -123,15 +126,16 @@ function NavEditor({ data, nav, setNav, navText, setNavText, dirty, busy, onSave
 }
 
 function PostEditor({ post, data, busy, onSave, onDelete, onClose }) {
-  const [form, setForm] = useState(() => ({ section: post?.section || 'games', title: post?.title || '', text: post?.text || '', image: post?.image?.startsWith('upload:') ? 'upload' : post?.image || '' }))
+  const [form, setForm] = useState(() => ({ section: post?.section || 'games', title: post?.title || '', text: post?.text || '', buttons: post?.buttons || [], image: post?.image?.startsWith('upload:') ? 'upload' : post?.image || '' }))
   const [photo, setPhoto] = useState(null)
   const [error, setError] = useState('')
   const area = useRef(null)
   const set = (patch) => setForm({ ...form, ...patch })
+  const setButton = (i, patch) => set({ buttons: form.buttons.map((b, n) => (n === i ? { ...b, ...patch } : b)) })
   const hasStored = post?.image?.startsWith('upload:')
   const max = form.image ? 1024 : 4096
   const count = textLength(form.text)
-  const src = form.image.startsWith('game:') ? `/games/${form.image.slice(5)}/cover.jpg` : form.image === 'upload' ? photo || (hasStored ? `${BASE}/posts/${post.id}/photo?v=${post.image.slice(7)}` : null) : null
+  const src = form.image.startsWith('game:') ? `/games/${form.image.slice(5)}/cover.jpg` : form.image.startsWith('site:') ? `/channel/${form.image.slice(5)}.jpg` : form.image === 'upload' ? photo || (hasStored ? `${BASE}/posts/${post.id}/photo?v=${post.image.slice(7)}` : null) : null
 
   async function pick(e) {
     const file = e.target.files[0]
@@ -157,18 +161,37 @@ function PostEditor({ post, data, busy, onSave, onDelete, onClose }) {
           <select value={form.image} onChange={(e) => set({ image: e.target.value })}>
             <option value="">Без фото</option>
             <option value="upload">Своє фото</option>
+            {PICTURES.map(([id, name]) => <option key={id} value={`site:${id}`}>Картинка: {name}</option>)}
             {GAMES.map(([id, name]) => <option key={id} value={`game:${id}`}>Обкладинка: {name}</option>)}
           </select>
         </label>
         {form.image === 'upload' && <label className="ch-field">Файл<input type="file" accept="image/*" onChange={pick} /></label>}
         <label className="ch-field">Текст<textarea ref={area} rows="14" value={form.text} onChange={(e) => set({ text: e.target.value })} /></label>
         <p className="ch-hint"><button type="button" className="small-button" onClick={bold}>Жирний</button> <span>Посилання: [текст](https://адреса)</span> <span className={count > max ? 'ch-over' : ''}>{count} / {max}</span></p>
+        <p className="ch-section">Кнопки під постом</p>
+        <ul className="ch-buttons">
+          {form.buttons.map((b, i) => (
+            <li key={i}>
+              <input aria-label="Назва кнопки під постом" value={b.label} maxLength="64" onChange={(e) => setButton(i, { label: e.target.value })} />
+              <input aria-label="Посилання кнопки під постом" placeholder="https://" value={b.url} onChange={(e) => setButton(i, { url: e.target.value })} />
+              <div className="ch-tools"><button type="button" className="small-button" aria-label={`Прибрати кнопку: ${b.label}`} onClick={() => set({ buttons: form.buttons.filter((_, n) => n !== i) })}>Прибрати</button></div>
+            </li>
+          ))}
+        </ul>
+        <div className="ch-tools">
+          <button type="button" className="small-button" disabled={form.buttons.length >= 6} onClick={() => set({ buttons: [...form.buttons, { label: 'Відкрити', url: '' }] })}>+ Додати кнопку</button>
+          <select className="ch-demo" aria-label="Додати кнопку демо" value="" disabled={form.buttons.length >= 6} onChange={(e) => set({ buttons: [...form.buttons, { label: '🎲 Спробувати гру', url: `https://funhost.app/demo/${e.target.value}` }] })}>
+            <option value="">+ Кнопка демо гри…</option>
+            {GAMES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </div>
         {!post && <p className="pv-note">Кнопка на цей пост з’явиться в навігації сама, після кнопок того ж розділу.</p>}
         {error && <p className="form-message error" role="alert">{error}</p>}
       </div>
       <div className="ch-preview">
         <p className="pv-label">Вигляд у Telegram</p>
         <div className="tg-bubble">{src && <img src={src} alt="" />}<Rich text={form.text} /></div>
+        {form.buttons.map((b, i) => <div className="tg-row" key={i}><span className="tg-key">{b.label}</span></div>)}
       </div>
       <div className="modal-actions ch-wide">
         <button type="button" className="primary-button" disabled={busy || !ready || !data.channel} onClick={() => save(true)}>{post?.url ? 'Зберегти й оновити в каналі' : 'Зберегти й опублікувати'}</button>

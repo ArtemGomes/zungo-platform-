@@ -3,6 +3,7 @@ const express = require("express");
 const crypto = require("crypto");
 const { createRequireAuth } = require("../middleware/requireAuth");
 const { isAdmin } = require("../lib/access");
+const { NAV_CALLBACK } = require("../lib/channel");
 const { createPultManager } = require("../lib/telegramPult");
 
 const CODE_TTL_MS = 10 * 60 * 1000;
@@ -54,6 +55,7 @@ function createTelegramRouter({ prisma, jwtSecret, bot, gameHub, frontendUrl, we
     res.sendStatus(200); // Telegram чекає швидку відповідь; решту робимо асинхронно нижче.
     const update = req.body || {};
     try {
+      if (update.callback_query?.data === NAV_CALLBACK) { await bot.answerCallbackQuery(update.callback_query.id, { text: "Оберіть кнопку нижче 👇", cache_time: 86400 }); return; }
       if (update.callback_query) { await pult.handleCallback(update.callback_query); return; }
       if (update.my_chat_member) { await onBotAdded(update.my_chat_member); return; }
       const msg = update.message;

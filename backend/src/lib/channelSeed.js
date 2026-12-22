@@ -4,7 +4,7 @@ const steps = (...a) => a.map((s, i) => `${i + 1}. ${s}`).join("\n");
 const list = (...a) => a.map((s) => `• ${s}`).join("\n");
 const post = (...parts) => parts.join("\n\n");
 
-const POSTS = [
+const BASE_POSTS = [
   { id: "game-evening-quiz", section: "games", title: "🏆 Вікторина вечора", image: "game:evening-quiz", text: post(
     "🏆 **ВІКТОРИНА ВЕЧОРА**",
     "Власна вікторина для вашого свята: питання на екрані, відповіді з телефонів, п’єдестал переможців.",
@@ -49,6 +49,16 @@ const POSTS = [
     "Оберіть формат і дату, а готовий шаблон підправте під себе. Замовник, діджей і співведучий отримують кожен своє посилання, і воно оновлюється саме.",
     list("Пересунули блок, і весь час далі перерахувався.", "Примітки для діджея замовник не бачить.", "Ігри FunHost запускаються просто з програми.", "Входить у будь-який тариф."),
     "👀 [Подивитися шаблон](https://funhost.app/t/pryklad)", "#помічники") },
+  { id: "dj-timing", section: "dj", title: "🎧 Програма для діджея", image: "", text: post(
+    "🎧 **ПРОГРАМА ДЛЯ ДІДЖЕЯ**",
+    "Діджей отримує своє посилання на програму свята: що, коли і яка музика. Реєструватися йому не треба.",
+    list("Пісні й ефекти записані просто біля потрібного блоку.", "Є примітки для команди, яких замовник не бачить.", "Ведучий змінив програму, і в діджея вона оновилася сама."),
+    "**Де взяти посилання:** ведучий відкриває свою програму на FunHost і копіює посилання «Діджею».", "#діджею") },
+  { id: "dj-remote", section: "dj", title: "📱 Пульт для діджея", image: "", text: post(
+    "📱 **ПУЛЬТ ДЛЯ ДІДЖЕЯ**",
+    "Перевіряйте привітання та фото гостей зі свого телефона, поки ведучий працює із залом. На великий екран потрапляє лише те, що ви схвалили.",
+    "**Як підключитися**\n" + steps("Ведучий запускає «Стіну вітань» або «Ялинку гостей».", "У налаштуваннях гри є QR-код пульта. Скануйте його своїм телефоном.", "Схвалюйте або відхиляйте те, що надсилають гості."),
+    "**Важливо:** не показуйте QR-код пульта гостям.", "#діджею") },
   { id: "guide-start", section: "guides", title: "🚀 Як запустити першу гру", image: "", text: post(
     "🚀 **ЯК ЗАПУСТИТИ ПЕРШУ ГРУ**",
     "Встановлювати нічого не треба, усе працює в браузері.",
@@ -75,12 +85,47 @@ const POSTS = [
     "Ще вагаєтеся? Після реєстрації є безкоштовне демо на 5 хвилин.") },
 ];
 
-const NAV_TEXT = post("📌 **НАВІГАЦІЯ FUNHOST**", "Натисніть кнопку, і канал перекине вас на потрібний пост.", "🎮 Ігри\n🧰 Помічники ведучого\n⚙️ Запуск і гайди\n💳 Як купити");
-// Ялинка в парі з «Хто серед нас», а довга «Церемонія нагородження» на всю ширину: у пів ряду назва обрізається.
-const ORDER = [0, 1, 2, 3, 4, 6, 5, ...[...POSTS.keys()].slice(7)];
-const NAV = [
-  ...ORDER.map((i) => POSTS[i]).map((p) => ({ id: `nav-${p.id}`, label: p.title, postId: p.id, url: "", half: p.section === "games" && p.id !== "game-ceremony" })),
-  { id: "nav-site", label: "🌐 Відкрити сайт", postId: null, url: "https://funhost.app", half: false },
-];
+// Картинки для постів, які не про гру: frontend/public/channel/<назва>.jpg.
+const PICTURES = { "helper-offer": "offer", "helper-timing": "timing", "dj-timing": "dj-timing", "dj-remote": "dj-remote", "guide-start": "start", "guide-screen": "screen", "guide-faq": "faq", buy: "buy" };
+const SITE = "https://funhost.app";
+const BUTTONS = {
+  "helper-offer": [{ label: "👀 Подивитися приклад", url: `${SITE}/p/pryklad` }],
+  "helper-timing": [{ label: "👀 Подивитися шаблон", url: `${SITE}/t/pryklad` }],
+  "dj-timing": [{ label: "👀 Подивитися програму", url: `${SITE}/t/pryklad` }],
+  "dj-remote": [{ label: "▶️ Спробувати «Стіну вітань»", url: `${SITE}/demo/greetings-wall` }, { label: "▶️ Спробувати «Ялинку гостей»", url: `${SITE}/demo/photo-tree` }],
+  "guide-start": [{ label: "🌐 Відкрити FunHost", url: SITE }],
+  "guide-screen": [{ label: "▶️ Спробувати на своєму екрані", url: `${SITE}/demo/greetings-wall` }],
+  "guide-faq": [{ label: "💬 Поставити запитання", url: "https://t.me/rishnyak" }],
+  buy: [{ label: "💬 Написати й купити", url: "https://t.me/rishnyak" }, { label: "🌐 Тарифи на сайті", url: `${SITE}/#tariffs` }],
+};
+// Запрошення над кнопкою демо: перед хештегом або в кінці тексту.
+const TRY = "Спробуйте безкоштовно: демо 5 хвилин 👇";
+const withTry = (text) => (text.includes(TRY) ? text : /\n\n#\S+$/.test(text) ? text.replace(/\n\n(#\S+)$/, `\n\n${TRY}\n\n$1`) : `${text}\n\n${TRY}`);
+const POSTS = BASE_POSTS.map((p) => ({
+  ...p,
+  text: p.section === "games" ? withTry(p.text) : p.text,
+  image: p.image || `site:${PICTURES[p.id]}`,
+  buttons: BUTTONS[p.id] || [{ label: "🎲 Спробувати гру", url: `${SITE}/demo/${p.id.replace("game-", "")}` }],
+}));
 
-module.exports = { POSTS, NAV_TEXT, NAV };
+const OLD_NAV_TEXT = post("📌 **НАВІГАЦІЯ FUNHOST**", "Натисніть кнопку, і канал перекине вас на потрібний пост.", "🎮 Ігри\n🧰 Помічники ведучого\n⚙️ Запуск і гайди\n💳 Як купити");
+const NAV_TEXT = post("📌 **НАВІГАЦІЯ FUNHOST**", "Натисніть кнопку, і канал перекине вас на потрібний пост.");
+const HEADERS = [["games", "🎮 ІГРИ"], ["helpers", "🧰 ПОМІЧНИКИ ВЕДУЧОГО"], ["dj", "🎧 ДЛЯ ДІДЖЕЯ"], ["guides", "⚙️ ЗАПУСК І ГАЙДИ"], ["buy", "💳 ДОСТУП"]];
+
+const postButton = (p) => ({ id: `nav-${p.id}`, label: p.title, postId: p.id, url: "", half: p.section === "games" && p.id !== "game-ceremony", header: false });
+// Розкладає кнопки за підрозділами; назви й порядок усередині підрозділу зберігаються.
+function withHeaders(nav, sectionOf) {
+  const rest = nav.filter((b) => !b.header), out = [];
+  for (const [section, label] of HEADERS) {
+    out.push({ id: `head-${section}`, label, postId: null, url: "", half: false, header: true });
+    for (const b of rest) if (b.postId && sectionOf(b.postId) === section) out.push({ header: false, ...b });
+  }
+  const placed = new Set(out.map((b) => b.id));
+  return [...out, ...rest.filter((b) => !placed.has(b.id)).map((b) => ({ header: false, ...b }))];
+}
+const byId = new Map(POSTS.map((p) => [p.id, p]));
+// Ялинка в парі з «Хто серед нас», а довга «Церемонія нагородження» на всю ширину: у пів ряду назва обрізається.
+const ordered = [...POSTS.filter((p) => p.id !== "game-ceremony" && p.section === "games"), byId.get("game-ceremony"), ...POSTS.filter((p) => p.section !== "games")];
+const NAV = withHeaders([...ordered.map(postButton), { id: "nav-site", label: "🌐 Відкрити сайт", postId: null, url: SITE, half: false }], (id) => byId.get(id)?.section);
+
+module.exports = { SEED_VERSION: 2, POSTS, NAV_TEXT, OLD_NAV_TEXT, NAV, withTry, postButton, withHeaders };

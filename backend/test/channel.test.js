@@ -4,21 +4,22 @@ const http = require("node:http");
 const jwt = require("jsonwebtoken");
 const { createApp } = require("../src/app");
 const { toHtml, plainLength, navKeyboard, parseChannelRef } = require("../src/lib/channel");
-const { POSTS, NAV_TEXT } = require("../src/lib/channelSeed");
+const { POSTS, NAV_TEXT, OLD_NAV_TEXT } = require("../src/lib/channelSeed");
 
 const SECRET = "x".repeat(40);
 const cookie = (id) => `funhost_token=${jwt.sign({ sub: id }, SECRET)}`;
 const JPEG = "data:image/jpeg;base64," + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString("base64");
 
-function fakePrisma() {
+function fakePrisma(seed = {}) {
   const users = [{ id: "admin", email: "boss@x.com", emailVerifiedAt: new Date(), telegramChatId: "777" }, { id: "guest", email: "a@x.com", emailVerifiedAt: new Date(), telegramChatId: "888" }];
-  let channel = null, posts = [], n = 0;
+  let channel = seed.channel || null, posts = seed.posts || [], n = 0;
   return {
     user: { findUnique: async ({ where }) => users.find((u) => Object.entries(where).every(([k, v]) => u[k] === v)) ?? null },
     telegramChannel: {
       findUnique: async () => channel && structuredClone(channel),
       upsert: async ({ create }) => structuredClone(channel ||= { chatId: null, title: "", username: "", navMessageId: null, navSig: "", ...create }),
       update: async ({ data }) => Object.assign(channel, structuredClone(data)),
+      updateMany: async ({ where, data }) => { if (channel.seedVersion === where.seedVersion) Object.assign(channel, structuredClone(data)); },
     },
     channelPost: {
       createMany: async ({ data }) => { posts.push(...data.map((p) => ({ messageId: null, publishedSig: "", publishedImage: "", photo: null, ...p }))); },
@@ -57,9 +58,9 @@ async function fakeTelegram() {
   return { calls, messages, state, url: `http://localhost:${server.address().port}`, close: () => server.close() };
 }
 
-async function start() {
+async function start(seed) {
   const tg = await fakeTelegram();
-  const app = createApp({ prisma: fakePrisma(), mailer: {}, jwtSecret: SECRET, frontendUrl: "https://funhost.app", admins: ["boss@x.com"], telegramToken: "1:t", telegramApi: tg.url, telegramWebhookSecret: "hook" });
+  const app = createApp({ prisma: fakePrisma(seed), mailer: {}, jwtSecret: SECRET, frontendUrl: "https://funhost.app", admins: ["boss@x.com"], telegramToken: "1:t", telegramApi: tg.url, telegramWebhookSecret: "hook" });
   const server = http.createServer(app);
   await new Promise((r) => server.listen(0, r));
   const base = `http://localhost:${server.address().port}`;
@@ -67,7 +68,7 @@ async function start() {
     const res = await fetch(base + (path.startsWith("/api") ? path : `/api/admin/channel${path}`), { method, headers: { cookie: ck, ...(data ? { "content-type": "application/json" } : {}), ...headers }, body: data && JSON.stringify(data) });
     return { status: res.status, json: await res.json().catch(() => ({})) };
   };
-  return { tg, call, close: () => { server.closeAllConnections(); server.close(); tg.close(); } };
+  return { tg, call, base, close: () => { server.closeAllConnections(); server.close(); tg.close(); } };
 }
 
 test("channel: markup is escaped, lengths ignore markup", () => {
@@ -86,6 +87,10 @@ test("channel: references and keyboard rows", () => {
   const b = (id, half, postId = null) => ({ id, label: id, half, postId, url: postId ? "" : "https://a.b" });
   const rows = navKeyboard({ chatId: "-1001", username: "", nav: [b("1", true), b("2", true), b("3", true), b("4", false), b("5", false, "p"), b("6", false, "none")] }, [{ id: "p", messageId: 7 }]);
   assert.deepEqual(rows.map((r) => r.map((x) => x.text)), [["1", "2"], ["3"], ["4"], ["5"]]);
+  const head = (id) => ({ id, label: id, header: true, half: false, postId: null, url: "" });
+  const grouped = navKeyboard({ chatId: "-1001", username: "", nav: [head("A"), b("1", true), head("Порожній"), b("x", false, "none"), head("B"), b("2", true), b("3", true)] }, []);
+  assert.deepEqual(grouped.map((r) => r.map((x) => x.text)), [["A"], ["1"], ["B"], ["2", "3"]], "порожній підрозділ не показуємо");
+  assert.equal(grouped[0][0].url, undefined); assert.ok(grouped[0][0].callback_data);
   assert.equal(rows[3][0].url, "https://t.me/c/1/7");
 });
 
@@ -103,7 +108,7 @@ test("channel: connect, publish everything, edit in place, add and delete a post
   const { tg, call } = s;
   try {
     let r = await call("/");
-    assert.equal(r.json.posts.length, 13); assert.equal(r.json.channel, null);
+    assert.equal(r.json.posts.length, 15); assert.equal(r.json.channel, null);
     assert.equal((await call("/posts/buy/publish", "POST", {})).status, 409);
 
     tg.state.rights = { status: "administrator", can_post_messages: true, can_edit_messages: false };
@@ -116,11 +121,14 @@ test("channel: connect, publish everything, edit in place, add and delete a post
     for (const p of r.json.posts) assert.equal((await call(`/posts/${p.id}/publish`, "POST", {})).status, 200);
     const photo = tg.calls.find((c) => c[0] === "sendPhoto")[1];
     assert.ok(photo.photo.size > 50_000, "обкладинка гри пішла файлом"); assert.equal(photo.chat_id, "-1001234567890");
+    assert.equal(tg.calls.filter((c) => c[0] === "sendPhoto").length, 15, "у кожного поста є картинка");
+    for (const [, m] of tg.calls.filter((c) => c[0] === "sendPhoto")) assert.ok(JSON.parse(m.reply_markup).inline_keyboard[0][0].url.startsWith("https://"), "і кнопка");
+    assert.equal(JSON.parse(photo.reply_markup).inline_keyboard[0][0].url, "https://funhost.app/demo/evening-quiz");
     r = await call("/nav/publish", "POST", {});
     assert.equal(r.json.navState, "published"); assert.ok(r.json.posts.every((p) => p.state === "published"));
     const navId = tg.calls.find((c) => c[0] === "pinChatMessage")[1].message_id;
     const keys = () => tg.messages.get(navId).reply_markup.inline_keyboard.flat();
-    assert.equal(keys().length, 14);
+    assert.equal(keys().length, 16 + 5);
     assert.equal(keys().find((k) => /Як купити/.test(k.text)).url, r.json.posts.find((p) => p.id === "buy").url);
 
     // Подвійний клік і повторна публікація без змін нічого не дублюють.
@@ -134,7 +142,7 @@ test("channel: connect, publish everything, edit in place, add and delete a post
     assert.equal(r.json.posts.find((p) => p.id === race.id).state, "changed");
     r = await call(`/posts/${race.id}/publish`, "POST", {});
     assert.equal(r.json.posts.find((p) => p.id === race.id).url, race.url);
-    assert.equal(tg.calls.at(-1)[0], "editMessageCaption"); assert.equal(tg.messages.size, before);
+    assert.equal(tg.calls.at(-1)[0], "editMessageCaption"); assert.ok(tg.calls.at(-1)[1].reply_markup.inline_keyboard.length, "кнопка лишається після правки"); assert.equal(tg.messages.size, before);
     // Своє фото замість обкладинки.
     await call(`/posts/${race.id}`, "PUT", { ...race, image: "upload", photo: JPEG });
     await call(`/posts/${race.id}/publish`, "POST", {});
@@ -146,13 +154,13 @@ test("channel: connect, publish everything, edit in place, add and delete a post
     r = await call("/posts", "POST", { section: "games", title: "Нова гра", text: "Опис", image: "" });
     const nav = r.json.nav.map((b) => b.label);
     assert.equal(nav[nav.indexOf("Нова гра") - 1], "🎖 Церемонія нагородження");
-    assert.equal(keys().length, 14);
+    assert.equal(keys().length, 21);
     const id = r.json.savedId;
     r = await call(`/posts/${id}/publish`, "POST", {});
     assert.equal(r.json.navState, "published"); assert.ok(keys().some((k) => k.text === "Нова гра"));
 
     r = await call(`/posts/${id}`, "DELETE");
-    assert.ok(!keys().some((k) => k.text === "Нова гра")); assert.equal(r.json.posts.length, 13);
+    assert.ok(!keys().some((k) => k.text === "Нова гра")); assert.equal(r.json.posts.length, 15);
 
     // Перейменування кнопки: закріплений пост той самий.
     r = await call("/nav", "PUT", { navText: "Меню", nav: r.json.nav.map((b) => (b.postId === "buy" ? { ...b, label: "Купити" } : b)) });
@@ -184,5 +192,41 @@ test("channel: only a linked admin connects the channel by adding the bot", asyn
     assert.equal((await s.call("/")).json.channel, null);
     await add(777); await wait();
     assert.equal((await s.call("/")).json.channel.title, "FunHost ігри");
+  } finally { s.close(); }
+});
+
+test("channel: content of the first version gets pictures, buttons and sub-sections; manual edits stay", async () => {
+  const old = POSTS.filter((p) => p.section !== "dj").map((p, i) => ({ ...p, image: p.image.startsWith("site:") ? "" : p.image, buttons: [], photo: null, position: i, messageId: 20 + i, publishedSig: "x", publishedImage: "" }));
+  old.find((p) => p.id === "buy").text = "Мій текст";
+  old.find((p) => p.id === "guide-faq").image = "upload:abc";
+  const nav = [...old].reverse().map((p) => ({ id: `nav-${p.id}`, label: p.id === "buy" ? "Купити зараз" : p.title, postId: p.id, url: "", half: false })).filter((b) => b.postId !== "guide-screen");
+  const s = await start({ posts: old, channel: { chatId: "-1001", title: "Мій", username: "", navText: OLD_NAV_TEXT, nav, navMessageId: 9, navSig: "x", seedVersion: 1 } });
+  try {
+    const [a, b] = await Promise.all([s.call("/"), s.call("/")]);
+    assert.deepEqual(a.json.nav, b.json.nav);
+    const { posts, nav: next, navText } = a.json, get = (id) => posts.find((p) => p.id === id);
+    assert.equal(posts.length, 15); assert.equal(navText, NAV_TEXT);
+    assert.equal(get("helper-offer").image, "site:offer"); assert.equal(get("guide-faq").image, "upload:abc"); assert.equal(get("buy").text, "Мій текст");
+    assert.ok(posts.every((p) => p.buttons.length > 0)); assert.equal(get("buy").state, "changed"); assert.equal(get("dj-remote").state, "draft");
+    assert.deepEqual(next.filter((x) => x.header).map((x) => x.label.replace(/^\S+ /, "")), ["ІГРИ", "ПОМІЧНИКИ ВЕДУЧОГО", "ДЛЯ ДІДЖЕЯ", "ЗАПУСК І ГАЙДИ", "ДОСТУП"]);
+    assert.ok(next.some((x) => x.label === "Купити зараз")); assert.ok(!next.some((x) => x.postId === "guide-screen"), "прибрану кнопку не повертаємо");
+    assert.equal(next[next.findIndex((x) => x.id === "head-dj") + 1].postId, "dj-timing");
+    assert.equal((await s.call("/")).json.nav.length, next.length, "другий раз нічого не додається");
+  } finally { s.close(); }
+});
+
+test("demo link opens the game at once, once a day per game", async () => {
+  delete process.env.DATABASE_URL;
+  const s = await start();
+  const open = (game, ck) => fetch(`${s.base}/demo/${game}`, { redirect: "manual", headers: ck ? { cookie: ck } : {} });
+  try {
+    const r = await open("loud-races");
+    assert.equal(r.status, 302); assert.equal(r.headers.get("location"), "/games/loud-races/host.html?demo=pryklad");
+    assert.match(r.headers.get("set-cookie"), /funhost_guest_demo=/);
+    const used = `funhost_guest_demo=${jwt.sign({ typ: "guest-demo", games: { "loud-races": Date.now() - 10 * 60 * 1000 } }, SECRET)}`;
+    const again = await open("loud-races", used);
+    assert.equal(again.status, 429); assert.match(await again.text(), /завтра/);
+    assert.equal((await open("ceremony", used)).status, 302, "інша гра доступна");
+    assert.equal((await open("nope")).status, 404);
   } finally { s.close(); }
 });
