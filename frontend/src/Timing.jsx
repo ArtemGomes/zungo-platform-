@@ -25,6 +25,8 @@ function dateLabel(t) {
   const same = t.date.slice(0, 7) === t.endDate.slice(0, 7)
   return `${fmt(t.date, same ? { day: 'numeric' } : { day: 'numeric', month: 'long' })}–${fmt(t.endDate, full)}`
 }
+const formatLabel = (t) => (t.format === 'other' && t.formatName?.trim()) || FORMATS[t.format]
+const used = (list, key) => [...new Set(list.map((t) => t[key]?.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'uk'))
 const minutes = (n) => (n >= 60 ? `${Math.floor(n / 60)} год${n % 60 ? ` ${n % 60} хв` : ''}` : `${n} хв`)
 
 /* ---------- Вітрина на головній ---------- */
@@ -158,7 +160,7 @@ export function TimingPage({ token }) {
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', load) }
   }, [role, load])
   useEffect(() => { if (role === 'sample') api('/api/auth/me').then((r) => { if (r.ok && hasPaidAccess(r.data.user)) setTakeHref('/#timings') }) }, [role])
-  useEffect(() => { if (data) document.title = data.timing.title || `${FORMATS[data.timing.format]}: програма свята` }, [data])
+  useEffect(() => { if (data) document.title = data.timing.title || `${formatLabel(data.timing)}: програма свята` }, [data])
 
   if (error) return <main className="tm-page"><div className="tm-wrap"><h1>{error[0]}</h1><p className="tm-sub">{error[1]}</p></div></main>
   if (!data) return <main className="tm-page"><p className="tm-wrap" role="status">Завантаження…</p></main>
@@ -177,8 +179,8 @@ export function TimingPage({ token }) {
       {role === 'sample' && <p className="offer-sample">Це приклад шаблону. <a href={takeHref}>Створити свій таймінг</a></p>}
       <div className="tm-wrap">
         <header className="tm-head">
-          <h1>{t.title || FORMATS[t.format]}</h1>
-          <p className="tm-sub">{[t.title && FORMATS[t.format], dateLabel(t), place].filter(Boolean).join(' · ')}</p>
+          <h1>{t.title || formatLabel(t)}</h1>
+          <p className="tm-sub">{[t.title && formatLabel(t), dateLabel(t), place].filter(Boolean).join(' · ')}</p>
           {facts && <p className="tm-sub">{facts}</p>}
           {host.name && <p className="tm-host">{host.name}{host.telegram && <a href={`https://t.me/${host.telegram}`} target="_blank" rel="noreferrer">@{host.telegram}</a>}{host.phone && <a href={`tel:${host.phone.replace(/[^\d+]/g, '')}`}>{host.phone}</a>}</p>}
           {t.teamNote && <p className="tm-note">{t.teamNote}</p>}
@@ -291,6 +293,17 @@ function TimeField({ value, onChange, allowEmpty = false, ...props }) {
     onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit() } }} />
 }
 
+// Поки рік дописують (0002, 0020…), програму не чіпаємо: застосовуємо лише повну дату.
+function DateField({ value, onChange, ...props }) {
+  const [draft, setDraft] = useState(null)
+  return <input type="date" max="2099-12-31" {...props} value={draft ?? value} onBlur={() => setDraft(null)}
+    onChange={(e) => { const v = e.target.value; if (/^20\d\d-/.test(v)) { setDraft(null); onChange(v) } else setDraft(v) }} />
+}
+// Підказки з того, що людина вже вводила у своїх таймінгах.
+function Used({ id, list, field }) {
+  return <datalist id={id}>{used(list, field).map((x) => <option key={x} value={x} />)}</datalist>
+}
+
 function ItemRow({ item, index, count, row, owner, set, remove, move }) {
   const [open, setOpen] = useState({})
   const time = itemTime(item.time, row)
@@ -397,6 +410,8 @@ function TimingEditor({ initial, shared = '', intro }) {
   const [view, setView] = useState('edit')
   const [dayRaw, setDay] = useState(() => whereNow(initial.date, initial.days)?.day ?? 0)
   const [undo, setUndo] = useState(null)
+  const [mine, setMine] = useState([])
+  useEffect(() => { if (owner) api('/api/timings').then((r) => { if (r.ok) setMine(r.data.timings) }) }, [owner])
   const day = Math.min(dayRaw, doc.days.length - 1)
   const blocks = doc.days[day].blocks
   const rows = schedule(blocks)
@@ -421,7 +436,7 @@ function TimingEditor({ initial, shared = '', intro }) {
     <div className="tm-editor">
       {intro && <p className="tm-sub">{intro}</p>}
       <div className="tm-bar">
-        <h1>{doc.title || FORMATS[doc.format]}</h1>
+        <h1>{doc.title || formatLabel(doc)}</h1>
         <p className={`tm-status is-${status}`} role="status">{status === 'error' ? error : STATUS[status]}</p>
       </div>
       {conflict && (
@@ -434,10 +449,12 @@ function TimingEditor({ initial, shared = '', intro }) {
       <div className="tm-fields">
         {field('title', 'Назва', { maxLength: 100, placeholder: 'Наприклад, Оля і Тарас' })}
         <label>Формат<select value={doc.format} onChange={(e) => patch({ format: e.target.value })}>{Object.entries(FORMATS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-        <label>Дата<input type="date" value={doc.date} onChange={(e) => e.target.value && setDates(e.target.value, addDays(e.target.value, doc.days.length - 1))} /></label>
-        <label>Останній день<input type="date" min={doc.date} max={addDays(doc.date, MAX_DAYS - 1)} value={doc.endDate} onChange={(e) => setDates(doc.date, e.target.value)} /></label>
-        {field('city', 'Місто', { maxLength: 60 })}
-        {field('venue', 'Заклад', { maxLength: 100 })}
+        {doc.format === 'other' && field('formatName', 'Свій формат', { maxLength: 60, placeholder: 'Наприклад, хрестини', list: 'tm-formats' })}
+        <label>Дата<DateField value={doc.date} onChange={(v) => setDates(v, addDays(v, doc.days.length - 1))} /></label>
+        <label>Останній день<DateField min={doc.date} max={addDays(doc.date, MAX_DAYS - 1)} value={doc.endDate} onChange={(v) => setDates(doc.date, v)} /></label>
+        {field('city', 'Місто', { maxLength: 60, list: 'tm-cities' })}
+        {field('venue', 'Заклад', { maxLength: 100, list: 'tm-venues' })}
+        <Used id="tm-formats" list={mine} field="formatName" /><Used id="tm-cities" list={mine} field="city" /><Used id="tm-venues" list={mine} field="venue" />
         {field('guests', 'Гостей', { maxLength: 40, placeholder: 'Наприклад, 60' })}
         {field('style', 'Як проходить', { maxLength: 100, placeholder: 'Фуршет, банкет' })}
       </div>
@@ -470,14 +487,15 @@ function TimingEditor({ initial, shared = '', intro }) {
 /* ---------- Мої таймінги ---------- */
 function NewTiming({ list, base, onDone, onCancel }) {
   const from = list.find((t) => t.id === base)
-  const [f, setF] = useState({ title: '', format: from?.format || 'wedding', date: '', endDate: '', city: from?.city || '', start: from ? '' : hhmm(START.wedding), base: base || 'template' })
+  const [f, setF] = useState({ title: '', format: from?.format || 'wedding', formatName: from?.formatName || '', date: '', endDate: '', city: from?.city || '', start: from ? '' : hhmm(START.wedding), base: base || 'template' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const set = (p) => setF({ ...f, ...p })
   async function submit(e) {
     e.preventDefault()
+    if (!/^20\d\d-/.test(f.date) || (f.endDate && !/^20\d\d-/.test(f.endDate))) { setError('Перевірте рік у даті: має бути чотири цифри, наприклад 2027.'); return }
     setBusy(true); setError('')
-    const body = { title: f.title, format: f.format, date: f.date, city: f.city, base: f.base }
+    const body = { title: f.title, format: f.format, formatName: f.format === 'other' ? f.formatName : '', date: f.date, city: f.city, base: f.base }
     if (f.endDate) body.endDate = f.endDate
     if (parseTime(f.start) != null) body.start = parseTime(f.start)
     const r = await api('/api/timings', { method: 'POST', body })
@@ -488,13 +506,15 @@ function NewTiming({ list, base, onDone, onCancel }) {
     <form className="tm-new" onSubmit={submit}>
       <h2>{from ? 'Копія таймінгу' : 'Новий таймінг'}</h2>
       <div className="tm-fields">
-        <label>Дата<input type="date" required value={f.date} onChange={(e) => set({ date: e.target.value, endDate: f.endDate && f.endDate < e.target.value ? '' : f.endDate })} autoFocus /></label>
-        <label>Останній день, якщо кілька<input type="date" min={f.date} max={f.date ? addDays(f.date, MAX_DAYS - 1) : undefined} value={f.endDate} onChange={(e) => set({ endDate: e.target.value })} /></label>
+        <label>Дата<input type="date" max="2099-12-31" required value={f.date} onChange={(e) => set({ date: e.target.value, endDate: f.endDate && f.endDate < e.target.value ? '' : f.endDate })} autoFocus /></label>
+        <label>Останній день (якщо кілька)<input type="date" min={f.date} max={/^20\d\d-/.test(f.date) ? addDays(f.date, MAX_DAYS - 1) : '2099-12-31'} value={f.endDate} onChange={(e) => set({ endDate: e.target.value })} /></label>
         <label>Формат<select value={f.format} onChange={(e) => set({ format: e.target.value, ...(f.base === 'template' ? { start: hhmm(START[e.target.value]) } : {}) })}>{Object.entries(FORMATS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-        <label>Місто<input value={f.city} maxLength={60} placeholder="Львів" onChange={(e) => set({ city: e.target.value })} /></label>
+        {f.format === 'other' && <label>Свій формат<input value={f.formatName} maxLength={60} list="tm-formats" placeholder="Наприклад, хрестини" onChange={(e) => set({ formatName: e.target.value })} /></label>}
+        <Used id="tm-formats" list={list} field="formatName" /><Used id="tm-cities" list={list} field="city" />
+        <label>Місто<input value={f.city} maxLength={60} list="tm-cities" placeholder="Львів" onChange={(e) => set({ city: e.target.value })} /></label>
         <label>Початок<TimeField allowEmpty value={parseTime(f.start)} placeholder="Як в основі" onChange={(v) => set({ start: v == null ? '' : hhmm(v) })} /></label>
         <label>Назва<input value={f.title} maxLength={100} placeholder="Необов’язково" onChange={(e) => set({ title: e.target.value })} /></label>
-        <label>Основа<select value={f.base} onChange={(e) => set({ base: e.target.value, start: e.target.value === 'template' ? hhmm(START[f.format]) : '' })}><option value="template">Готовий шаблон</option>{list.map((t) => <option key={t.id} value={t.id}>{`${FORMATS[t.format]}, ${dateLabel(t)}${t.title ? `, ${t.title}` : ''}`}</option>)}</select></label>
+        <label>Основа<select value={f.base} onChange={(e) => set({ base: e.target.value, start: e.target.value === 'template' ? hhmm(START[f.format]) : '' })}><option value="template">Готовий шаблон</option>{list.map((t) => <option key={t.id} value={t.id}>{`${formatLabel(t)}, ${dateLabel(t)}${t.title ? `, ${t.title}` : ''}`}</option>)}</select></label>
       </div>
       {error && <p className="form-message error" role="alert">{error}</p>}
       <div className="tm-actions"><button className="primary-button" type="submit" disabled={busy}>{busy ? 'Створюємо…' : 'Створити'}</button>{list.length > 0 && <button className="small-button" type="button" onClick={onCancel}>Скасувати</button>}</div>
@@ -512,7 +532,7 @@ function Months({ list, onCopy, onDelete }) {
         <li key={t.id}>
           <a href={`#timings?id=${t.id}`}>
             <b className="tm-num">{t.endDate === t.date ? toDate(t.date).getDate() : `${toDate(t.date).getDate()}–${toDate(t.endDate).getDate()}`}</b>
-            <span><b>{FORMATS[t.format]}</b>{[t.title, t.city, t.venue].filter(Boolean).join(' · ')}</span>
+            <span><b>{formatLabel(t)}</b>{[t.title, t.city, t.venue].filter(Boolean).join(' · ')}</span>
             <span className="tm-wd">{fmt(t.date, { weekday: 'long' })}</span>
           </a>
           <button className="tm-ghost" type="button" onClick={() => onCopy(t.id)}>Копіювати</button>
@@ -558,7 +578,7 @@ export function TimingsPage({ user, id }) {
   const next = list.filter((t) => t.endDate >= today)
   const past = list.filter((t) => t.endDate < today).reverse()
   async function remove(t) {
-    if (!window.confirm(`Видалити таймінг «${t.title || FORMATS[t.format]}», ${dateLabel(t)}? Посилання перестануть працювати, відновити його не можна.`)) return
+    if (!window.confirm(`Видалити таймінг «${t.title || formatLabel(t)}», ${dateLabel(t)}? Посилання перестануть працювати, відновити його не можна.`)) return
     const r = await api(`/api/timings/${t.id}`, { method: 'DELETE' })
     if (r.ok) setList((l) => l.filter((x) => x.id !== t.id)); else window.alert(r.data.error || 'Не вдалося видалити.')
   }

@@ -56,6 +56,10 @@ test("timings API: owner CRUD, three links, conflicts, freeze", async () => {
     assert.equal((await call("/", null)).status, 401);
     assert.equal((await call("/", "u3")).json.code, "payment");
     assert.equal((await call("/", "u1", "POST", { date: "bad", format: "wedding" })).status, 400);
+    assert.match((await call("/", "u1", "POST", { date: "20026-09-12", format: "wedding" })).json.error, /рік/);
+    const own = (await call("/", "u1", "POST", { date: "2028-01-05", format: "other", formatName: "Хрестини" })).json.timing;
+    assert.deepEqual([own.formatName, own.endDate], ["Хрестини", "2028-01-05"], "останній день не обов'язковий");
+    assert.equal((await call(link(own.links.client))).json.timing.formatName, "Хрестини"); await call(`/${own.id}`, "u1", "DELETE");
     const made = await call("/", "u1", "POST", { date: "2027-09-12", format: "wedding", city: "Львів" });
     assert.equal(made.status, 201);
     const t = made.json.timing;

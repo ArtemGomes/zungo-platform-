@@ -27,10 +27,10 @@ const block = z.object({
 const daysSchema = z.array(z.object({ blocks: z.array(block).max(60) })).min(1).max(MAX_DAYS);
 
 const toMs = (s) => Date.parse(`${s}T00:00:00Z`);
-const date = z.string().regex(/^20\d\d-\d\d-\d\d$/, "Вкажіть дату").refine((s) => !Number.isNaN(toMs(s)) && new Date(toMs(s)).toISOString().startsWith(s), "Некоректна дата");
+const date = z.string().regex(/^20\d\d-\d\d-\d\d$/, "Перевірте дату: рік має бути з чотирьох цифр, наприклад 2026").refine((s) => !Number.isNaN(toMs(s)) && new Date(toMs(s)).toISOString().startsWith(s), "Некоректна дата");
 const dayCount = (d) => Math.round((toMs(d.endDate) - toMs(d.date)) / DAY_MS) + 1;
 const inRange = (d) => dayCount(d) >= 1 && dayCount(d) <= MAX_DAYS;
-const head = { title: text(100), date, endDate: date, format: z.enum(FORMATS, "Оберіть формат свята"), city: text(60), venue: text(100), guests: text(40), style: text(100) };
+const head = { title: text(100), date, endDate: date, format: z.enum(FORMATS, "Оберіть формат свята"), formatName: text(60), city: text(60), venue: text(100), guests: text(40), style: text(100) };
 
 // base: template | id власного таймінгу. start — початок першого дня.
 const createSchema = z.object({ ...head, endDate: date.optional(), start: z.number().int().min(0).max(1439).optional(), base: z.string().max(40).default("template") })
@@ -67,8 +67,8 @@ function copyDays(days, count, start) {
 }
 
 const mapItems = (days, fn) => days.map((d) => ({ blocks: d.blocks.map((b) => ({ ...b, items: b.items.map(fn) })) }));
-const summary = (t) => ({ id: t.id, title: t.title, date: t.date, endDate: t.endDate, format: t.format, city: t.city, venue: t.venue });
-const shared = (t) => ({ title: t.title, date: t.date, endDate: t.endDate, format: t.format, city: t.city, venue: t.venue, guests: t.guests, style: t.style, version: t.version });
+const summary = (t) => ({ id: t.id, title: t.title, date: t.date, endDate: t.endDate, format: t.format, formatName: t.formatName, city: t.city, venue: t.venue });
+const shared = (t) => ({ title: t.title, date: t.date, endDate: t.endDate, format: t.format, formatName: t.formatName, city: t.city, venue: t.venue, guests: t.guests, style: t.style, version: t.version });
 const forOwner = (t) => ({ id: t.id, ...shared(t), teamNote: t.teamNote, myNote: t.myNote, days: t.days, links: { client: t.clientToken, dj: t.djToken, edit: t.editToken } });
 
 // Що бачить людина за посиланням. Приховане не надсилаємо взагалі, а не ховаємо на сторінці.
@@ -85,7 +85,7 @@ function hostInfo(user) {
   const p = user.hostPage;
   return p ? { name: p.name, phone: p.phone, telegram: p.telegram } : { name: user.name || "", phone: "", telegram: "" };
 }
-const sampleTiming = () => ({ title: "", date: null, endDate: null, format: "wedding", city: "", venue: "", guests: "", style: "", teamNote: "", version: 0, days: templateDays("wedding", 1) });
+const sampleTiming = () => ({ title: "", date: null, endDate: null, format: "wedding", formatName: "", city: "", venue: "", guests: "", style: "", teamNote: "", version: 0, days: templateDays("wedding", 1) });
 
 // null — немає; { frozen } — доступ власника закінчився (дані лишаються); інакше { timing, role }.
 async function findShared(prisma, token, admins) {

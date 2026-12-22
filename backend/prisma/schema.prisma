@@ -333,6 +333,7 @@ model Timing {
   date        String // РРРР-ММ-ДД, перший день
   endDate     String // останній день; для одного дня збігається з date
   format      String
+  formatName  String   @default("") // власна назва для формату other
   city        String   @default("")
   venue       String   @default("")
   guests      String   @default("")
