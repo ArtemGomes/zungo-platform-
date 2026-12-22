@@ -64,8 +64,22 @@ function checkLength(text, image) {
   if (n > max) throw new ChannelError(`Текст задовгий: ${n} із ${max} символів${image ? " (обмеження Telegram для поста з фото)" : ""}`);
 }
 
-const postSig = (p) => sha(JSON.stringify([p.text, p.image, p.buttons]));
-const postState = (p) => (!p.messageId ? "draft" : p.publishedSig === postSig(p) ? "published" : "changed");
+// Кнопки під постом. Остання завжди «Навігація»: веде на закріплений пост, для тих, хто його не помітив.
+// Поруч із короткою кнопкою стає в той самий ряд; довгу назву в пів ряду Telegram обрізав би.
+const NAV_LABEL = "📌 Навігація";
+const SHORT_LABEL = 20;
+function postKeyboard(channel, post) {
+  const rows = post.buttons.map((b) => [{ text: b.label, url: b.url }]);
+  const url = postUrl(channel, channel.navMessageId);
+  if (!url) return rows;
+  const last = rows.at(-1), nav = { text: NAV_LABEL, url };
+  if (last && [...last[0].text].length <= SHORT_LABEL) last.push(nav); else rows.push([nav]);
+  return rows;
+}
+
+// Адреса навігації входить у підпис: якщо її опублікували заново, пости теж чекають оновлення.
+const postSig = (channel, p) => sha(JSON.stringify([p.text, p.image, postKeyboard(channel, p)]));
+const postState = (channel, p) => (!p.messageId ? "draft" : p.publishedSig === postSig(channel, p) ? "published" : "changed");
 
 // Адреса поста: у закритому каналі t.me/c/<id без -100>/<повідомлення>, у публічному t.me/<імʼя>/<повідомлення>.
 function postUrl(channel, messageId) {
@@ -147,7 +161,7 @@ function createChannel({ prisma, bot }) {
       navText: channel.navText, nav: channel.nav,
       navState: !channel.navMessageId ? "draft" : channel.navSig === navSig(channel, posts) ? "published" : "changed",
       navUrl: postUrl(channel, channel.navMessageId),
-      posts: posts.map((p) => ({ id: p.id, section: p.section, title: p.title, text: p.text, image: p.image, buttons: p.buttons, state: postState(p), url: postUrl(channel, p.messageId) })),
+      posts: posts.map((p) => ({ id: p.id, section: p.section, title: p.title, text: p.text, image: p.image, buttons: p.buttons, state: postState(channel, p), url: postUrl(channel, p.messageId) })),
     };
   }
 
@@ -231,13 +245,14 @@ function createChannel({ prisma, bot }) {
   }
   const publishNav = () => inTurn(sendNav);
 
-  const publishPost = (id) => inTurn(async () => {
+  // bulk: публікуємо багато постів поспіль, навігацію сторінка оновить один раз наприкінці.
+  const publishPost = (id, { bulk = false } = {}) => inTurn(async () => {
     const channel = await connected();
     const post = await prisma.channelPost.findUnique({ where: { id } });
     if (!post) throw new ChannelError("Пост не знайдено", 404);
     checkLength(post.text, post.image);
-    const html = toHtml(post.text), chat_id = channel.chatId, sig = postSig(post);
-    const reply_markup = { inline_keyboard: post.buttons.map((b) => [{ text: b.label, url: b.url }]) };
+    const html = toHtml(post.text), chat_id = channel.chatId, sig = postSig(channel, post);
+    const reply_markup = { inline_keyboard: postKeyboard(channel, post) };
     const text = { chat_id, text: html, parse_mode: "HTML", reply_markup, link_preview_options: { is_disabled: true } };
     let messageId = post.messageId;
     if (messageId && post.publishedSig === sig) return {};
@@ -258,7 +273,7 @@ function createChannel({ prisma, bot }) {
     }
     await prisma.channelPost.update({ where: { id }, data: { messageId, publishedSig: sig, publishedImage: post.image } });
     // Навігація вже в каналі: кнопка на новий пост з'являється в ній сама.
-    if (isNew && channel.navMessageId) {
+    if (isNew && !bulk && channel.navMessageId) {
       try { return await sendNav(); } catch (e) { return { warning: `Пост опубліковано, але навігацію не оновлено. ${e.message}` }; }
     }
     return {};
@@ -327,4 +342,4 @@ function createChannel({ prisma, bot }) {
   return { snapshot, connect, isConnected: async () => Boolean((await load()).chatId), publishNav, publishPost, savePost, deletePost, saveNav, getPhoto };
 }
 
-module.exports = { NAV_CALLBACK, createChannel, ChannelError, postSchema, navSchema, toHtml, plainLength, navKeyboard, parseChannelRef };
+module.exports = { NAV_CALLBACK, createChannel, postKeyboard, ChannelError, postSchema, navSchema, toHtml, plainLength, navKeyboard, parseChannelRef };
