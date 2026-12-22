@@ -287,7 +287,7 @@ function card(m, n, cls) {
   c.append(pic, h('div', 'nm', m.name)); if (m.role) c.append(h('div', 'rl', m.role)); return c;
 }
 function exitBtn() {
-  const b = h('a', 'exit', '← На головну'); b.href = '/'; b.onclick = (e) => e.stopPropagation(); return b;
+  const b = h('a', 'exit', '← На головну'); b.href = FunHost.home; if (FunHost.demo) b.textContent = '← До всіх ігор'; b.onclick = (e) => e.stopPropagation(); return b;
 }
 function render() {
   const s = steps[si], sc = $('scene'); sc.textContent = ''; sc.className = '';
@@ -355,13 +355,20 @@ function confetti(soft) {
   tick();
 }
 
+// Приклад для демо замовника (сторінка ведучого /p/…): вигадані номінанти, замість фото — перші літери імен.
+const nominee = (name, role) => ({ name, role, photo: null });
+const DEMO_CEREMONY = { title: 'Вечір нагород', theme: 'premium', style: {}, nominations: [
+  { title: 'Душа компанії', desc: 'Без цієї людини свято не починається', winner: 1, nominees: [nominee('Ольга', 'знає всі тости'), nominee('Тарас', 'перший на танцполі'), nominee('Ірина', 'сміється найгучніше')] },
+  { title: 'Відкриття року', desc: 'Людина, яка всіх здивувала', winner: 0, nominees: [nominee('Максим', 'заспівав у караоке'), nominee('Софія', 'виграла в шахи')] },
+] };
 async function present(id) {
   document.body.classList.add('pres');
   const gate = FunHost.host({ game: 'ceremony', title: 'Церемонія нагородження', hello: { ceremony: id }, onState: () => {}, setupLink: { href: '/games/ceremony/host.html', text: 'Відкрити редактор' } });
-  try { data = (await api('/' + encodeURIComponent(id))).ceremony; } catch (e) { document.body.classList.remove('pres'); $('admin').textContent = ''; $('admin').append(h('p', 'err', e.message)); return; }
+  if (FunHost.demo) data = DEMO_CEREMONY;
+  else try { data = (await api('/' + encodeURIComponent(id))).ceremony; } catch (e) { document.body.classList.remove('pres'); $('admin').textContent = ''; $('admin').append(h('p', 'err', e.message)); return; }
   document.title = data.title; paintTheme($('show'), data); buildSteps(); render();
   $('show').onclick = () => { actx(); go(1); };
-  document.querySelector('a.hudhome').onclick = (e) => { e.stopPropagation(); if (!confirm('Вийти на головну? Показ буде перервано.')) e.preventDefault(); };
+  document.querySelector('a.hudhome').onclick = (e) => { e.stopPropagation(); if (!FunHost.demo && !confirm('Вийти на головну? Показ буде перервано.')) e.preventDefault(); };
   $('bFull').onclick = (e) => { e.stopPropagation(); document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); };
   addEventListener('keydown', (e) => {
     if ([' ', 'Enter', 'ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) { e.preventDefault(); actx(); go(1); }
@@ -374,7 +381,7 @@ async function present(id) {
   void gate;
 }
 
-if (params.get('c')) present(params.get('c')); else library();
+if (FunHost.demo) present('demo'); else if (params.get('c')) present(params.get('c')); else library();
 </script>
 </body>
 </html>

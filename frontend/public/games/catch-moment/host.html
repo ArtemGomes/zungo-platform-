@@ -271,7 +271,7 @@ function bar(m) {
   else if (m.phase === 'shoot') add('Завершити зйомку', 'go', { t: 'endshoot' });
   else if (m.phase === 'judge') add('✓ Підтвердити', 'go', { t: 'confirm' });
   else if (m.phase === 'wait') { add('▶ Наступний раунд', 'go', { t: 'newround', i: trig }); add('Завершити гру', '', { t: 'finish' }); }
-  else if (m.phase === 'final') { add('↻ Грати ще раз', 'go', { t: 'restart' }); const a = el('a'); a.href = '/'; a.append(el('button', '', '← На головну')); acts.append(a); }
+  else if (m.phase === 'final') { add('↻ Грати ще раз', 'go', { t: 'restart' }); const a = el('a'); a.href = FunHost.home; a.append(el('button', '', FunHost.demo ? '← До всіх ігор' : '← На головну')); acts.append(a); }
 }
 function primary() { const b = $('acts').querySelector('button.go'); if (b && !b.disabled) b.click(); }
 
@@ -338,7 +338,7 @@ $('tReset').onclick = () => { settings.triggers = DEF[settings.mode].map((t) => 
 const drawer = (on) => { $('drawer').classList.toggle('open', on); if (on) renderDrawer(); };
 $('bSet').onclick = () => { if (!started) return; drawer(!$('drawer').classList.contains('open')); };
 $('dClose').onclick = () => { if (!started) start(); drawer(false); };
-$('bHome').onclick = () => { if (confirm('Вийти на головну? Кімната лишиться відкритою, і ви зможете повернутись на цю сторінку.')) location.href = '/'; };
+$('bHome').onclick = () => { if (FunHost.demo || confirm('Вийти на головну? Кімната лишиться відкритою, і ви зможете повернутись на цю сторінку.')) location.href = FunHost.home; };
 $('bFs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
 $('bSound').onclick = () => { sound = !sound; $('bSound').textContent = sound ? '🔊' : '🔇'; audio(); };
 addEventListener('keydown', (e) => {

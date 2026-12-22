@@ -20,6 +20,7 @@
   const client = FunHost.player({ game: '<id>', room: roomId, onJoined, onMe, onError });
   client.join(name); client.send({ t: 'tap' });
   ```
+- Демо для замовника (сторінка ведучого `/p/…`): гра має запускатися без акаунта. Якщо їй потрібні дані ведучого з бази, додайте в `game.js` метод `prepareDemo(m)`, а в `host.html` готовий приклад для `FunHost.demo` (див. `evening-quiz` і `ceremony`). Для кнопки виходу беріть адресу `FunHost.home`.
 - Зразок: `loud-races/host.html` і `play.html`.
 
 ## 3. Вітрина

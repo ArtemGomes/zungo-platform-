@@ -5,6 +5,8 @@ module.exports = {
   id: "ceremony",
   maxPlayers: 0,
 
+  // Демо для замовника: приклад церемонії вбудований у host.html, перевіряти в базі нічого.
+  prepareDemo: () => ({}),
   async prepare(m, userId, services) {
     const id = String(m.ceremony || "");
     if (!id) return { error: "Оберіть церемонію для запуску." };

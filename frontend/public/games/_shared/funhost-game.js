@@ -5,7 +5,11 @@
 //   FunHost.player({ game, room, onJoined, onMe, onError }) — телефон гравця: вебсокет, перепідключення.
 //     Повертає { join(name), send(obj), get joined() }.
 // Потрібні на сторінці ведучого елементи #qr і #link (для QR-коду) — решту елементів додає цей скрипт.
+// Демо для замовника: ?demo=<адреса сторінки ведучого>. Акаунт не потрібен, усі виходи ведуть назад на сторінку /p/<адреса>.
+//   FunHost.demo — адреса сторінки або '', FunHost.home — куди веде кнопка «вийти».
 (function () {
+  var demoSlug = (new URLSearchParams(location.search).get('demo') || '').replace(/[^a-z0-9-]/g, '');
+  var home = demoSlug ? '/p/' + demoSlug : '/';
   var WS = function (game) { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/' + game; };
   var el = function (html) { var d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
   var css = '#fh-gate{position:fixed;inset:0;z-index:50;background:var(--asphalt,#0e1016);color:var(--text,#f2f0ea);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;padding:5vw;font-family:var(--body,system-ui,Arial,sans-serif)}' +
@@ -18,20 +22,25 @@
     '#fh-status{position:fixed;right:1vw;bottom:.8vh;z-index:5;font:12px system-ui,Arial,sans-serif;color:var(--muted,#8e93a6)}';
 
   function host(opts) {
-    var game = opts.game, ws, noReconnect = false, saveKey = 'funhost_host_' + game;
-    var helloNow = function () { return (typeof opts.hello === 'function' ? opts.hello() : opts.hello) || {}; };
+    var game = opts.game, ws, noReconnect = false, saveKey = 'funhost_host_' + game + (demoSlug ? '_demo' : '');
+    var helloNow = function () { return Object.assign({}, typeof opts.hello === 'function' ? opts.hello() : opts.hello); };
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     var gate = el('<div id="fh-gate" hidden role="alert"><h1 id="fh-gate-title"></h1><p id="fh-gate-msg"></p><div class="row">' +
       '<a class="go" id="fh-login" href="/#account">Увійти в FunHost</a><a class="go" id="fh-pricing" href="/#tariffs" hidden>Відкрити доступ</a><a class="go" id="fh-setup" href="/" hidden></a><a href="/">← На головну</a></div></div>');
+    if (demoSlug) document.addEventListener('click', function (e) { // жодних виходів на сайт FunHost: замовник бачить послугу ведучого
+      var a = e.target.closest && e.target.closest('a[href="/"]'); if (a) a.href = home;
+    }, true);
     var demo = el('<div id="fh-demo" hidden></div>'), status = el('<div id="fh-status">з’єднання…</div>');
     document.body.append(gate, demo, status);
+    var homeBtn = document.getElementById('bHome'); if (demoSlug && homeBtn) homeBtn.textContent = '← До всіх ігор';
+    if (demoSlug) document.querySelectorAll('a[href="/"]').forEach(function (a) { if (a.id !== 'fh-setup') { a.href = home; a.textContent = '← До всіх ігор'; } });
     document.getElementById('fh-gate-title').textContent = opts.title || '';
 
     function showGate(m) {
       noReconnect = true;
       document.getElementById('fh-gate-msg').textContent = m.msg || 'Запуск гри недоступний.';
       document.getElementById('fh-login').style.display = m.code === 'auth' ? '' : 'none';
-      document.getElementById('fh-pricing').hidden = !(m.code === 'forbidden' || m.code === 'demo_end');
+      document.getElementById('fh-pricing').hidden = !!demoSlug || !(m.code === 'forbidden' || m.code === 'demo_end');
       var setup = document.getElementById('fh-setup');
       setup.hidden = !(m.code === 'setup' && opts.setupLink);
       if (!setup.hidden) { setup.href = opts.setupLink.href; setup.textContent = opts.setupLink.text; }
@@ -42,7 +51,7 @@
       ws = new WebSocket(WS(game));
       ws.onopen = function () {
         status.textContent = 'підключено';
-        var hello = helloNow(); saveKey = 'funhost_host_' + game + (hello.quiz ? '_' + hello.quiz : '');
+        var hello = helloNow(); if (demoSlug) hello.guestDemo = true; else saveKey = 'funhost_host_' + game + (hello.quiz ? '_' + hello.quiz : '');
         var saved = {}; try { saved = JSON.parse(localStorage.getItem(saveKey) || '{}'); } catch (e) { /* ignore */ }
         ws.send(JSON.stringify(Object.assign({ t: 'host', room: saved.id, key: saved.key }, hello)));
       };
@@ -104,5 +113,5 @@
     };
   }
 
-  window.FunHost = { host: host, player: player };
+  window.FunHost = { host: host, player: player, demo: demoSlug, home: home };
 })();

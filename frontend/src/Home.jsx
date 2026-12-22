@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { GameArt } from './GameArt'
 import { JoinForm } from './Join'
+import { OfferShowcase } from './HostPage'
+import { hasPaidAccess } from './access'
 import { ContactButtons } from './Legal'
 import { T, gameText, DEFAULT_PALETTE } from './homeText'
 
@@ -232,11 +234,12 @@ export function Home({ lang, user, authPending, games, catalogStatus, onRetry })
         </div>
       </section>
 
-      {/* Поки лише укр. текст — ще сирий розділ, картки порожні, наповнимо й перекладемо пізніше. */}
+      {/* Поки лише укр. текст. Перша картка працює (HostPage.jsx), решта — заглушки. */}
       {t.helpers && <section id="helpers" className="home-section stage">
         <div className="section-inner">
           <h2>{t.helpers.title}</h2>
           <p className="page-intro">{t.helpers.intro}</p>
+          <OfferShowcase text={t.helpers.offer} games={list} href={authPending || hasPaidAccess(user) ? '#my-page' : '#tariffs'} />
           <div className="helper-grid">
             {t.helpers.items.map((item) => (
               <div className="helper-card" key={item}>

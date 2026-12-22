@@ -85,6 +85,7 @@ model User {
   emailTokens        EmailToken[]
   quizzes            Quiz[]
   ceremonies         Ceremony[]
+  hostPage           HostPage?
 }
 
 model Device {
@@ -302,4 +303,22 @@ model Ceremony {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, updatedAt])
+}
+
+// Сторінка ведучого для замовника (/p/<slug>): ім'я, контакти й усі ігри з живим демо.
+// slug створюється один раз і не змінюється, щоб надіслане замовнику посилання працювало завжди.
+model HostPage {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  slug        String   @unique
+  name        String
+  about       String   @default("")
+  phone       String   @default("")
+  telegram    String   @default("")
+  instagram   String   @default("")
+  hiddenGames String[] @default([])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

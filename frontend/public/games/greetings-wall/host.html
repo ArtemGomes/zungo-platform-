@@ -286,7 +286,7 @@ window.addEventListener('resize', fit);
 
 /* ---- кнопки ---- */
 const drawer = (on) => { $('drawer').classList.toggle('open', on); document.body.classList.toggle('dr', on); setTimeout(fit, 300); };
-$('bHome').onclick = () => { if (confirm('Вийти на головну? Кімната лишиться відкритою, і ви зможете повернутись на цю сторінку.')) location.href = '/'; };
+$('bHome').onclick = () => { if (FunHost.demo || confirm('Вийти на головну? Кімната лишиться відкритою, і ви зможете повернутись на цю сторінку.')) location.href = FunHost.home; };
 $('bMod').onclick = () => drawer(!$('drawer').classList.contains('open'));
 $('bClose').onclick = () => drawer(false);
 $('bSet').onclick = () => openSetup(false);
