@@ -16,6 +16,7 @@ test("catalog maps game slug and presentation from the latest version", () => {
     category: "Гра",
     color: "violet",
     symbol: "⚑",
+    palette: { bg: "#242771", deep: "#0C0E32", ac: "#1DEAEA", ink: "#0F1231" },
   });
 });
 

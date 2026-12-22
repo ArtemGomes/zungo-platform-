@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import './fonts.css'
 import './App.css'
 import { api } from './api'
 import { AccountPage, ConfirmEmailChangePage, ResetPasswordPage, VerifyEmailPage } from './Account'
@@ -403,12 +404,12 @@ function App() {
             <span className="brand-mark">F<i className="santa-hat" aria-hidden="true" /></span> FunHost
           </a>
           <nav className="main-actions" aria-label="Основна навігація">
-            <a className="act act-play" href="#games" aria-current={hashPath === 'games' ? 'page' : undefined}><span aria-hidden="true">▶</span>{nav.play}</a>
-            <a className="act act-join" href="#join" aria-current={inJoin ? 'page' : undefined}><span aria-hidden="true">#</span>{nav.join}</a>
-          </nav>
-          <nav className="side-links" aria-label="Додаткова навігація">
+            <a href="#games" aria-current={hashPath === 'games' ? 'page' : undefined}>{nav.play}</a>
+            <a href="#join" aria-current={inJoin ? 'page' : undefined}>{nav.join}</a>
             <a href="#tariffs">{nav.prices}</a>
             <a href="#faq">{nav.faq}</a>
+          </nav>
+          <nav className="side-links" aria-label="Додаткова навігація">
             {user ? <>
               {user.isAdmin && <a href="#admin" aria-current={inAdmin ? 'page' : undefined}>{nav.admin}</a>}
               <a className="cabinet-link" href="#cabinet" aria-current={inCabinet ? 'page' : undefined}>{nav.cabinet}</a>
@@ -433,7 +434,7 @@ function App() {
         user ? <main className="cabinet"><p className="page-intro">Ви вже увійшли як {user.email}. <a className="text-button" href="#cabinet">Перейти до кабінету →</a></p></main>
           : <AccountPage onAuth={handleAuth} />
       ) : !inCatalog ? (
-        <Home lang={lang} user={user} authReady={authStatus === 'ready'} games={games} catalogStatus={catalogStatus} onRetry={retryCatalog} query={query} onQuery={setQuery} />
+        <Home lang={lang} user={user} authReady={authStatus === 'ready'} games={games} catalogStatus={catalogStatus} onRetry={retryCatalog} />
       ) : <main id="top">
         {!inCatalog && <section className="hero-section">
           <div className="hero-copy">
