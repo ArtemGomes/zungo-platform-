@@ -233,7 +233,7 @@ body[data-phase=reveal] .opt.yes .cnt{margin-right:2em}
 <script>
 const $ = id => document.getElementById(id);
 const letters = ['А', 'Б', 'В', 'Г'];
-let chosen = new URLSearchParams(location.search).get('quiz') || '';
+let chosen = FunHost.demo ? 'demo' : new URLSearchParams(location.search).get('quiz') || '';
 let apiLast = null;
 
 const host = FunHost.host({
@@ -335,6 +335,7 @@ $('tabMine').onclick = () => setTab('mine'); $('tabPub').onclick = () => setTab(
 $('pickSearch').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => (tab === 'pub' ? loadPub() : drawPick()), 250); };
 
 async function init() {
+  if (FunHost.demo) return launch(chosen); // демо для замовника: одразу готова вікторина
   if (chosen) { let saved = false; try { saved = !!JSON.parse(localStorage.getItem('funhost_host_evening-quiz_' + chosen) || '{}').id; } catch (e) {} return saved ? host.connect() : askSettings(chosen); }
   let res;
   try { res = await fetch('/api/quizzes', { credentials: 'include' }); } catch (e) { $('pickMsg').textContent = 'Немає зв’язку із сервером. Оновіть сторінку.'; return; }

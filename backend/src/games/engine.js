@@ -7,6 +7,7 @@ const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 const { WebSocketServer } = require("ws");
 const { COOKIE_NAME } = require("../middleware/requireAuth");
+const { DEMO_COOKIE, demoUntil: guestDemoUntil } = require("../lib/guestDemo");
 
 const TICK_MS = 33;
 const HOST_EVERY = 2;     // стан ведучому: кожен 2-й тік
@@ -15,6 +16,7 @@ const IDLE_ROOM_MS = 6 * 3600 * 1000;
 const HOST_GONE_MS = 20 * 1000; // скільки чекати після закриття сторінки ведучого, перш ніж вважати гру завершеною
 
 // Код кімнати: 6 цифр (як PIN), легко вписати з телефона на сторінці «Приєднатися».
+const GUEST_DEMO_END = "Демо на 5 хвилин завершено. Сподобалась гра? Скажіть про це своєму ведучому.";
 const rid = () => String(Math.floor(100000 + Math.random() * 900000));
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 
@@ -33,6 +35,7 @@ function readCookie(header, name) {
  *   id                      — id гри (збігається з id у каталозі, шлях /ws/<id>)
  *   maxPlayers              — ліміт гравців у кімнаті
  *   prepare(m, userId, services) — (необов'язково) async: підготовка перед створенням кімнати, може повернути { error }
+ *   prepareDemo(m)          — (необов'язково) замість prepare для демо замовника без акаунта (сторінка ведучого /p/…)
  *   createState(extra)      — початковий стан кімнати (об'єкт, додається до кімнати)
  *   createPlayer(room, m)   — додаткові поля нового гравця
  *   joinedInfo(room)        — що додати у відповідь "joined" (наприклад { phase })
@@ -72,7 +75,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
       return socket.destroy();
     }
     const userId = userIdFrom(req);
-    wss.handleUpgrade(req, socket, head, (ws) => { ws.userId = userId; wss.emit("connection", ws, req); });
+    wss.handleUpgrade(req, socket, head, (ws) => { ws.userId = userId; ws.guestDemo = readCookie(req.headers.cookie, DEMO_COOKIE); wss.emit("connection", ws, req); });
   });
 
   const api = {
@@ -99,26 +102,31 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
     const ctx = ws.ctx;
 
     if (m.t === "host") {
-      if (!ws.userId) {
+      // Демо зі сторінки ведучого: дозвіл дає підписаний cookie, акаунт не потрібен.
+      const guest = m.guestDemo === true;
+      const guestUntil = guest ? guestDemoUntil(ws.guestDemo, jwtSecret, game.id) : 0;
+      if (guest && !guestUntil) return send(ws, { t: "err", code: "demo_end", msg: GUEST_DEMO_END });
+      if (!guest && !ws.userId) {
         return send(ws, { t: "err", code: "auth", msg: "Щоб запустити гру, увійдіть у свій акаунт FunHost." });
       }
-      let allowed = false;
-      try { allowed = await canHost(ws.userId); } catch { /* вважаємо, що не можна */ }
+      let allowed = guest ? { demoUntil: guestUntil } : false;
+      if (!guest) try { allowed = await canHost(ws.userId); } catch { /* вважаємо, що не можна */ }
       if (!allowed) {
         return send(ws, { t: "err", code: "forbidden", msg: "Для запуску гри потрібен активний доступ і підтверджена пошта. Тарифи — на головній сторінці, питання — support@funhost.app." });
       }
       let r = m.room && rooms.get(String(m.room));
       if (!(r && r.key === m.key)) {
         let extra = {};
-        if (game.prepare) {
+        if (guest && game.prepareDemo) extra = game.prepareDemo(m);
+        else if (game.prepare) {
           try { extra = await game.prepare(m, ws.userId, services || {}); } catch { extra = { error: "Не вдалося підготувати гру. Спробуйте ще раз." }; }
           if (extra && extra.error) return send(ws, { t: "err", code: "setup", msg: extra.error });
         }
         let id; do { id = rid(); } while (rooms.has(id) || (codeTaken && codeTaken(id)));
         r = { id, key: crypto.randomBytes(8).toString("hex"), host: null, players: new Map(), touched: Date.now(),
-          hostUserId: ws.userId, demoUntil: 0, ...game.createState(extra) };
+          hostUserId: guest ? null : ws.userId, guest, demoUntil: 0, ...game.createState(extra) };
         rooms.set(id, r);
-        emit({ type: "room_created", userId: ws.userId, room: id, demo: Boolean(allowed && allowed.demoUntil) });
+        emit({ type: "room_created", userId: guest ? null : ws.userId, room: id, demo: Boolean(allowed && allowed.demoUntil) });
       }
       r.demoUntil = allowed && allowed.demoUntil ? allowed.demoUntil : 0;
       r.host = ws; r.touched = Date.now(); r.hostLeftAt = null; // повернувся (перезавантажив сторінку) — «завершено» більше не спрацює
@@ -179,7 +187,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
     }
     for (const r of rooms.values()) {
       if (r.demoUntil && now >= r.demoUntil) {
-        if (r.host) send(r.host, { t: "err", code: "demo_end", msg: "Демо на 5 хвилин завершено. Щоб продовжити, відкрийте доступ — тарифи на головній сторінці." });
+        if (r.host) send(r.host, { t: "err", code: "demo_end", msg: r.guest ? GUEST_DEMO_END : "Демо на 5 хвилин завершено. Щоб продовжити, відкрийте доступ — тарифи на головній сторінці." });
         for (const p of r.players.values()) if (p.ws) send(p.ws, { t: "err", msg: "Демо-гру завершено ведучим." });
         rooms.delete(r.id);
         continue;

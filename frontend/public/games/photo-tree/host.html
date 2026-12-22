@@ -389,7 +389,7 @@ const drawer = (on) => {
 $('bMod').onclick = () => { if (!started) return; drawer(!$('drawer').classList.contains('open')); };
 $('bSet').onclick = () => { if (!started) { drawer(true); return; } drawer(!$('drawer').classList.contains('open')); };
 $('dClose').onclick = () => { if (!started) start(); drawer(false); };
-$('bHome').onclick = () => { if (confirm('Вийти на головну? Кімната лишиться відкритою, і ви зможете повернутись на цю сторінку.')) location.href = '/'; };
+$('bHome').onclick = () => { if (FunHost.demo || confirm('Вийти на головну? Кімната лишиться відкритою, і ви зможете повернутись на цю сторінку.')) location.href = FunHost.home; };
 $('bFs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(fit, 300); };
 $('bSound').onclick = () => { sound = !sound; $('bSound').textContent = sound ? '🔊' : '🔇'; audio(); };
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1600); }

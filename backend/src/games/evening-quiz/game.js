@@ -1,6 +1,7 @@
 // Вікторина вечора: питання на екрані, чотири варіанти, гості відповідають з телефонів.
 // Швидка правильна відповідь дає більше очок. Вікторину ведучий складає заздалегідь (таблиця Quiz).
 const crypto = require("crypto");
+const demoQuiz = require("../../lib/demoQuiz");
 
 const MAX_SCORE = 1000;
 const REVEAL_MIN_MS = 800;      // коротка пауза перед відповіддю, щоб остання відповідь встигла прийти
@@ -91,6 +92,11 @@ module.exports = {
   maxPlayers: 200,
 
   // Завантажує вікторину ведучого перед створенням кімнати.
+  // Демо для замовника (без акаунта): готова коротка вікторина.
+  prepareDemo(m) {
+    const settings = cleanSettings(m.settings);
+    return { settings, quiz: { ...demoQuiz, questions: applyShuffle(demoQuiz.questions, settings) } };
+  },
   async prepare(m, userId, services) {
     const id = String(m.quiz || "");
     if (!id) return { error: "Оберіть вікторину для гри." };

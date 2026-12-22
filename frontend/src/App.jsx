@@ -11,6 +11,7 @@ import { GameArt } from './GameArt'
 import { Home } from './Home'
 import { navText, footText } from './homeText'
 import { JoinPage } from './Join'
+import { HostPageEditor } from './HostPage'
 import { readLang, saveLang } from './lang'
 
 const allGames = 'Усі ігри'
@@ -183,7 +184,7 @@ function Cabinet({ name, email, access, onNameChange }) {
       <div className="cabinet-heading">
         <span className="eyebrow">Ваш простір</span>
         <h1>Особистий кабінет</h1>
-        <p>Доступ, покупки, історія ваших ігор і профіль.</p>
+        <p>Доступ, покупки, історія ваших ігор і профіль. <a className="text-button" href="#my-page">Моя сторінка для замовників →</a></p>
       </div>
       {tgLinked === false && <div className="telegram-reminder" role="alert">
         <span>📲 Привʼяжіть Telegram, щоб керувати іграми («Стіна вітань», «Ялинка гостей») прямо з Telegram-бота — пульт модератора прийде туди автоматично.</span>
@@ -344,6 +345,7 @@ function App() {
   const inReset = hashPath === 'reset-password'
   const inAdmin = hashPath === 'admin'
   const inQuizzes = hashPath === 'quizzes'
+  const inMyPage = hashPath === 'my-page'
   const inJoin = hashPath === 'join'
   const inInfo = hashPath === 'support' || hashPath === 'terms' || hashPath === 'privacy'
 
@@ -370,7 +372,8 @@ function App() {
 
   function handleAuth(nextUser) {
     setUser(nextUser)
-    window.location.hash = '#cabinet'
+    // Прийшли по власну сторінку — після входу лишаємось у конструкторі.
+    if (hashPath !== 'my-page') window.location.hash = '#cabinet'
   }
 
   async function logout() {
@@ -433,6 +436,9 @@ function App() {
       ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} /> : inConfirmEmail ? <ConfirmEmailChangePage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} /> : inQuizzes ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
           : user ? <QuizzesPage /> : <AccountPage notice="Увійдіть, щоб складати вікторини." onAuth={handleAuth} />
+      ) : inMyPage ? (
+        authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
+          : user ? <HostPageEditor user={user} games={games} /> : <AccountPage notice="Увійдіть або зареєструйтесь, щоб отримати свою сторінку для замовників." onAuth={handleAuth} />
       ) : inJoin ? <JoinPage lang={lang} /> : (inAdmin || inAccount) && authPending ? (
         <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
       ) : inAdmin ? (
