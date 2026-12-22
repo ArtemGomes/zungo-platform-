@@ -88,6 +88,7 @@ model User {
   hostPage           HostPage?
   timings            Timing[]
   questionPresets    QuestionPreset[]
+  djPage             DjPage?
 }
 
 model Device {
@@ -388,4 +389,73 @@ model QuestionPreset {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+// Розділ «Для діджея»: постійна сторінка гостя за QR-кодом (/q/<code>). code не змінюється, щоб надрукований QR працював завжди.
+model DjPage {
+  id         String    @id @default(cuid())
+  userId     String    @unique
+  code       String    @unique
+  name       String
+  phone      String    @default("")
+  telegram   String    @default("")
+  instagram  String    @default("")
+  tipUrl     String    @default("")
+  ban        String[]  @default([]) // пісні та виконавці, яких сьогодні не ставимо
+  eveningAt  DateTime? // коли почався вечір; null — вечір не йде
+  eventTitle String    @default("") // назва свята з таймінгу, якщо вечір прив'язали до нього
+  shown      Json? // присвята, яку діджей щойно вивів на великий екран
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  songs    SongRequest[]
+  feedback DjFeedback[]
+}
+
+// Замовлені пісні живуть, доки йде вечір (src/lib/dj.js).
+model SongRequest {
+  id         String   @id @default(cuid())
+  pageId     String
+  key        String // однакові пісні складаються в голоси
+  title      String
+  artist     String   @default("") // порожньо — гість вписав пісню своїми словами
+  cover      String   @default("")
+  by         String
+  dedication String   @default("")
+  votes      Int      @default(1)
+  status     String   @default("new") // new | take | done | no
+  guest      String // хеш випадкового ключа з телефона гостя
+  createdAt  DateTime @default(now())
+
+  page     DjPage     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  voteList SongVote[]
+
+  @@index([pageId, status])
+}
+
+model SongVote {
+  requestId String
+  guest     String
+
+  request SongRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@id([requestId, guest])
+}
+
+// Відгуки гостей і заявки на нові свята.
+model DjFeedback {
+  id        String   @id @default(cuid())
+  pageId    String
+  kind      String // review | lead
+  name      String
+  text      String   @default("")
+  stars     Int?
+  phone     String   @default("")
+  date      String   @default("")
+  createdAt DateTime @default(now())
+
+  page DjPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId, createdAt])
 }

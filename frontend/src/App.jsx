@@ -13,6 +13,7 @@ import { navText, footText } from './homeText'
 import { JoinPage } from './Join'
 import { HostPageEditor } from './HostPage'
 import { TimingsPage } from './Timing'
+import { DjPage } from './Dj'
 import { hasPaidAccess } from './access'
 import { readLang, saveLang } from './lang'
 
@@ -142,7 +143,7 @@ function TelegramLinkForm({ onDone, onLinkChange }) {
         </>
       ) : (
         <>
-          <p className="page-intro">Привʼяжіть Telegram, щоб отримувати пульт модератора («Стіна вітань», «Ялинка гостей») прямо в боті — додатково до пульта за QR-кодом.</p>
+          <p className="page-intro">Привʼяжіть Telegram, щоб отримувати в боті пульт модератора («Стіна вітань», «Ялинка гостей»), а також відгуки й заявки гостей із розділу «Для діджея».</p>
           <div className="profile-form-actions">
             <button className="primary-button" type="button" onClick={getCode} disabled={busy}>{busy ? 'Зачекайте…' : 'Привʼязати Telegram'}</button>
             <button className="small-button" type="button" onClick={onDone}>Закрити</button>
@@ -186,7 +187,7 @@ function Cabinet({ name, email, access, onNameChange }) {
       <div className="cabinet-heading">
         <span className="eyebrow">Ваш простір</span>
         <h1>Особистий кабінет</h1>
-        <p>Доступ, покупки, історія ваших ігор і профіль. <a className="text-button" href="#my-page">Моя сторінка для замовників →</a> <a className="text-button" href="#timings">Мої таймінги →</a></p>
+        <p>Доступ, покупки, історія ваших ігор і профіль. <a className="text-button" href="#my-page">Моя сторінка для замовників →</a> <a className="text-button" href="#timings">Мої таймінги →</a> <a className="text-button" href="#dj">Для діджея →</a></p>
       </div>
       {tgLinked === false && <div className="telegram-reminder" role="alert">
         <span>📲 Привʼяжіть Telegram, щоб керувати іграми («Стіна вітань», «Ялинка гостей») прямо з Telegram-бота — пульт модератора прийде туди автоматично.</span>
@@ -278,7 +279,7 @@ function Cabinet({ name, email, access, onNameChange }) {
   )
 }
 
-const paidPages = ['my-page', 'timings']
+const paidPages = ['my-page', 'timings', 'dj']
 
 function App() {
   const [games, setGames] = useState(readCachedGames)
@@ -351,6 +352,7 @@ function App() {
   const inQuizzes = hashPath === 'quizzes'
   const inMyPage = hashPath === 'my-page'
   const inTimings = hashPath === 'timings'
+  const inDj = hashPath === 'dj'
   const timingId = new URLSearchParams(hash.split('?')[1] || '').get('id') || ''
   const inJoin = hashPath === 'join'
   const inInfo = hashPath === 'support' || hashPath === 'terms' || hashPath === 'privacy'
@@ -370,7 +372,7 @@ function App() {
     else window.scrollTo(0, 0)
   }, [hashPath])
 
-  // Сторінка для замовника й таймінги лише для оплаченого доступу, решту ведемо до тарифів.
+  // Сторінка для замовника, таймінги й розділ діджея лише для оплаченого доступу, решту ведемо до тарифів.
   useEffect(() => {
     if (paidPages.includes(hashPath) && user && !hasPaidAccess(user)) window.location.replace('#tariffs')
   }, [hashPath, user])
@@ -427,6 +429,7 @@ function App() {
             <a href="#games" aria-current={hashPath === 'games' ? 'page' : undefined}>{nav.play}</a>
             <a href="#join" aria-current={inJoin ? 'page' : undefined}>{nav.join}</a>
             {nav.helpers && <a href="#helpers">{nav.helpers}</a>}
+            {nav.dj && <a href="#for-dj" aria-current={inDj ? 'page' : undefined}>{nav.dj}</a>}
             <a href="#tariffs">{nav.prices}</a>
             <a href="#faq">{nav.faq}</a>
           </nav>
@@ -453,6 +456,9 @@ function App() {
       ) : inTimings ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
           : user ? hasPaidAccess(user) && <TimingsPage user={user} id={timingId} /> : <AccountPage notice="Увійдіть, щоб складати таймінги." onAuth={handleAuth} />
+      ) : inDj ? (
+        authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
+          : user ? hasPaidAccess(user) && <DjPage user={user} /> : <AccountPage notice="Увійдіть, щоб відкрити розділ для діджея." onAuth={handleAuth} />
       ) : inJoin ? <JoinPage lang={lang} /> : (inAdmin || inAccount) && authPending ? (
         <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
       ) : inAdmin ? (

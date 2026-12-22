@@ -3,6 +3,7 @@ import { GameArt } from './GameArt'
 import { JoinForm } from './Join'
 import { OfferShowcase } from './HostPage'
 import { TimingShowcase } from './Timing'
+import { DjShowcase } from './Dj'
 import { hasPaidAccess } from './access'
 import { ContactButtons } from './Legal'
 import { T, gameText, DEFAULT_PALETTE } from './homeText'
@@ -250,6 +251,14 @@ export function Home({ lang, user, authPending, games, catalogStatus, onRetry })
               </div>
             ))}
           </div>
+        </div>
+      </section>}
+
+      {t.dj && <section id="for-dj" className="home-section stage">
+        <div className="section-inner">
+          <h2>{t.dj.title}</h2>
+          <p className="page-intro">{t.dj.intro}</p>
+          <DjShowcase text={t.dj.screen} href={authPending || hasPaidAccess(user) ? '#dj' : '#tariffs'} />
         </div>
       </section>}
 
