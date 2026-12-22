@@ -324,17 +324,22 @@ model HostPage {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-// Таймінг свята. blocks — JSON (див. src/lib/timing.js). Три окремі посилання /t/<token>:
-// замовнику (лише програма), діджею (з робочими примітками), співведучому (з правом редагувати).
+// Таймінг свята. days — JSON: по одному списку блоків на кожну дату від date до endDate (див. src/lib/timing.js).
+// Три окремі посилання /t/<token>: замовнику (лише програма), діджею (з примітками для команди), співведучому (з правом редагувати).
 model Timing {
   id          String   @id @default(cuid())
   userId      String
   title       String   @default("")
-  date        String // РРРР-ММ-ДД, місцева дата свята
+  date        String // РРРР-ММ-ДД, перший день
+  endDate     String // останній день; для одного дня збігається з date
   format      String
   city        String   @default("")
-  startMin    Int // початок, хвилин від півночі
-  blocks      Json
+  venue       String   @default("")
+  guests      String   @default("")
+  style       String   @default("") // «фуршет і банкет» тощо
+  teamNote    String   @default("") // для команди: замовник не бачить
+  myNote      String   @default("") // лише для власника
+  days        Json
   version     Int      @default(1) // зростає з кожним збереженням: захист від одночасних правок
   clientToken String   @unique
   djToken     String   @unique

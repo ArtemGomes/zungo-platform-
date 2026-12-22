@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { GameArt } from './GameArt'
 import { JoinForm } from './Join'
 import { OfferShowcase } from './HostPage'
+import { TimingShowcase } from './Timing'
 import { hasPaidAccess } from './access'
 import { ContactButtons } from './Legal'
 import { T, gameText, DEFAULT_PALETTE } from './homeText'
@@ -240,6 +241,7 @@ export function Home({ lang, user, authPending, games, catalogStatus, onRetry })
           <h2>{t.helpers.title}</h2>
           <p className="page-intro">{t.helpers.intro}</p>
           <OfferShowcase text={t.helpers.offer} games={list} href={authPending || hasPaidAccess(user) ? '#my-page' : '#tariffs'} />
+          <TimingShowcase text={t.helpers.timing} href={authPending || hasPaidAccess(user) ? '#timings' : '#tariffs'} />
           <div className="helper-grid">
             {t.helpers.items.map((item) => (
               <div className="helper-card" key={item}>

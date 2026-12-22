@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const jwt = require("jsonwebtoken");
 const { createApp } = require("../src/app");
-const { TEMPLATES, freshBlocks, updateSchema } = require("../src/lib/timing");
+const { TEMPLATES, templateDays, updateSchema } = require("../src/lib/timing");
 const catalog = require("../src/modules/catalog/games.json").map((g) => g.id);
 
 const SECRET = "x".repeat(40);
@@ -29,12 +29,17 @@ function fakePrisma() {
 }
 
 test("timing templates are valid and use real games", () => {
-  for (const [format, t] of Object.entries(TEMPLATES)) {
-    const blocks = freshBlocks(t.blocks);
-    assert.equal(updateSchema.safeParse({ date: "2027-02-28", format, startMin: t.startMin, blocks, version: 1 }).success, true, format);
-    for (const i of blocks.flatMap((b) => b.items)) if (i.game) assert.ok(catalog.includes(i.game), i.game);
+  const ok = (d) => updateSchema.safeParse({ date: "2027-02-28", endDate: "2027-02-28", format: "other", version: 1, ...d }).success;
+  for (const format of Object.keys(TEMPLATES)) {
+    const days = templateDays(format, 2);
+    assert.equal(ok({ endDate: "2027-03-01", format, days }), true, format);
+    for (const i of days.flatMap((d) => d.blocks).flatMap((b) => b.items)) if (i.game) assert.ok(catalog.includes(i.game), i.game);
   }
-  assert.equal(updateSchema.safeParse({ date: "2027-02-30", format: "wedding", startMin: 0, blocks: [], version: 1 }).success, false);
+  const one = templateDays("other", 1);
+  assert.equal(ok({ days: one }), true);
+  assert.equal(ok({ date: "2027-02-30", days: one }), false, "такої дати немає");
+  assert.equal(ok({ endDate: "2027-03-01", days: one }), false, "днів має бути стільки, скільки дат");
+  assert.equal(ok({ endDate: "2027-02-27", days: one }), false);
 });
 
 test("timings API: owner CRUD, three links, conflicts, freeze", async () => {
@@ -54,7 +59,7 @@ test("timings API: owner CRUD, three links, conflicts, freeze", async () => {
     const made = await call("/", "u1", "POST", { date: "2027-09-12", format: "wedding", city: "Львів" });
     assert.equal(made.status, 201);
     const t = made.json.timing;
-    assert.equal(t.startMin, 960); assert.equal(new Set(Object.values(t.links)).size, 3);
+    assert.equal(t.days.length, 1); assert.equal(t.endDate, t.date); assert.equal(new Set(Object.values(t.links)).size, 3);
     assert.equal((await call(`/${t.id}`, "u2")).status, 404, "чужий таймінг");
     assert.equal((await call(`/${t.id}`, "u2", "DELETE")).status, 404);
     assert.equal("links" in (await call("/", "u1")).json.timings[0], false);
@@ -65,15 +70,25 @@ test("timings API: owner CRUD, three links, conflicts, freeze", async () => {
     for (const r of [client, dj, edit]) for (const token of Object.values(t.links)) assert.equal(r.text.includes(token), false, "посилання не видають одне одного");
 
     const { links: _l, id: _i, ...body } = t;
+    // Особиста примітка власника: не видно нікому й не губиться, коли зберігає співведучий.
+    body.days[0].blocks[0].items[0].me = "СЮРПРИЗ"; body.myNote = "МОЄ";
+    assert.equal((await call(`/${t.id}`, "u1", "PUT", body)).json.version, 2);
+    for (const token of Object.values(t.links)) assert.doesNotMatch((await call(link(token))).text, /СЮРПРИЗ|МОЄ/);
+    const theirs = (await call(link(t.links.edit))).json.timing;
+    theirs.days[0].blocks.reverse();
+    assert.equal((await call(link(t.links.edit), null, "PUT", theirs)).json.version, 3);
+    const after = (await call(`/${t.id}`, "u1")).json.timing;
+    assert.equal(after.myNote, "МОЄ"); assert.equal(after.days[0].blocks.at(-1).items[0].me, "СЮРПРИЗ");
+    Object.assign(body, { version: 3 });
     assert.equal((await call(link(t.links.client), null, "PUT", body)).status, 403);
     assert.equal((await call(link(t.links.dj), null, "PUT", body)).status, 403);
-    assert.equal((await call(link(t.links.edit), null, "PUT", { ...body, city: "Київ" })).json.version, 2);
+    assert.equal((await call(link(t.links.edit), null, "PUT", { ...body, city: "Київ" })).json.version, 4);
     const clash = await call(`/${t.id}`, "u1", "PUT", { ...body, city: "Одеса" });
     assert.equal(clash.status, 409); assert.equal(clash.json.timing.city, "Київ");
-    assert.equal((await call(`/${t.id}`, "u1", "PUT", { ...body, city: "Одеса", version: 2 })).json.version, 3);
+    assert.equal((await call(`/${t.id}`, "u1", "PUT", { ...body, city: "Одеса", version: 4 })).json.version, 5);
 
-    const copy = await call("/", "u1", "POST", { date: "2027-10-01", format: "wedding", base: t.id });
-    assert.equal(copy.json.timing.blocks.length, t.blocks.length); assert.notEqual(copy.json.timing.links.edit, t.links.edit);
+    const copy = await call("/", "u1", "POST", { date: "2027-10-01", endDate: "2027-10-02", format: "wedding", base: t.id, start: 840 });
+    assert.deepEqual(copy.json.timing.days.map((d) => d.blocks.length), [t.days[0].blocks.length, 0]); assert.equal(copy.json.timing.days[0].blocks[0].start, 840); assert.notEqual(copy.json.timing.links.edit, t.links.edit);
     assert.equal((await call("/", "u2", "POST", { date: "2027-10-01", format: "wedding", base: t.id })).status, 404, "копіювати можна лише своє");
 
     const fresh = (await call(`/${t.id}/links/edit`, "u1", "POST")).json.token;
@@ -81,7 +96,7 @@ test("timings API: owner CRUD, three links, conflicts, freeze", async () => {
     assert.equal((await call(`/${t.id}/links/constructor`, "u1", "POST")).status, 404);
 
     prisma.db.subs[0].endsAt = new Date(1);
-    assert.equal((await call(link(t.links.client))).json.code, "frozen"); assert.equal((await call(link(fresh), null, "PUT", { ...body, version: 3 })).status, 403);
+    assert.equal((await call(link(t.links.client))).json.code, "frozen"); assert.equal((await call(link(fresh), null, "PUT", { ...body, version: 5 })).status, 403);
     assert.equal(prisma.db.items.length, 2);
     prisma.db.subs[0].endsAt = new Date(Date.now() + 1e9);
     assert.equal((await call(link(t.links.client))).json.timing.city, "Одеса");

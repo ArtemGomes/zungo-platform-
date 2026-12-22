@@ -12,6 +12,7 @@ import { Home } from './Home'
 import { navText, footText } from './homeText'
 import { JoinPage } from './Join'
 import { HostPageEditor } from './HostPage'
+import { TimingsPage } from './Timing'
 import { hasPaidAccess } from './access'
 import { readLang, saveLang } from './lang'
 
@@ -185,7 +186,7 @@ function Cabinet({ name, email, access, onNameChange }) {
       <div className="cabinet-heading">
         <span className="eyebrow">Ваш простір</span>
         <h1>Особистий кабінет</h1>
-        <p>Доступ, покупки, історія ваших ігор і профіль. <a className="text-button" href="#my-page">Моя сторінка для замовників →</a></p>
+        <p>Доступ, покупки, історія ваших ігор і профіль. <a className="text-button" href="#my-page">Моя сторінка для замовників →</a> <a className="text-button" href="#timings">Мої таймінги →</a></p>
       </div>
       {tgLinked === false && <div className="telegram-reminder" role="alert">
         <span>📲 Привʼяжіть Telegram, щоб керувати іграми («Стіна вітань», «Ялинка гостей») прямо з Telegram-бота — пульт модератора прийде туди автоматично.</span>
@@ -277,6 +278,8 @@ function Cabinet({ name, email, access, onNameChange }) {
   )
 }
 
+const paidPages = ['my-page', 'timings']
+
 function App() {
   const [games, setGames] = useState(readCachedGames)
   const [catalogStatus, setCatalogStatus] = useState(() => (games.length ? 'ready' : 'loading'))
@@ -347,6 +350,8 @@ function App() {
   const inAdmin = hashPath === 'admin'
   const inQuizzes = hashPath === 'quizzes'
   const inMyPage = hashPath === 'my-page'
+  const inTimings = hashPath === 'timings'
+  const timingId = new URLSearchParams(hash.split('?')[1] || '').get('id') || ''
   const inJoin = hashPath === 'join'
   const inInfo = hashPath === 'support' || hashPath === 'terms' || hashPath === 'privacy'
 
@@ -365,9 +370,9 @@ function App() {
     else window.scrollTo(0, 0)
   }, [hashPath])
 
-  // Конструктор сторінки лише для оплаченого доступу, решту ведемо до тарифів.
+  // Сторінка для замовника й таймінги лише для оплаченого доступу, решту ведемо до тарифів.
   useEffect(() => {
-    if (hashPath === 'my-page' && user && !hasPaidAccess(user)) window.location.replace('#tariffs')
+    if (paidPages.includes(hashPath) && user && !hasPaidAccess(user)) window.location.replace('#tariffs')
   }, [hashPath, user])
 
   async function saveName(value) {
@@ -379,7 +384,7 @@ function App() {
   function handleAuth(nextUser) {
     setUser(nextUser)
     // Прийшли по власну сторінку — після входу лишаємось у конструкторі.
-    if (hashPath !== 'my-page') window.location.hash = '#cabinet'
+    if (!paidPages.includes(hashPath)) window.location.hash = '#cabinet'
   }
 
   async function logout() {
@@ -445,6 +450,9 @@ function App() {
       ) : inMyPage ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
           : user ? hasPaidAccess(user) && <HostPageEditor user={user} games={games} /> : <AccountPage notice="Увійдіть або зареєструйтесь, щоб отримати свою сторінку для замовників." onAuth={handleAuth} />
+      ) : inTimings ? (
+        authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
+          : user ? hasPaidAccess(user) && <TimingsPage user={user} id={timingId} /> : <AccountPage notice="Увійдіть, щоб складати таймінги." onAuth={handleAuth} />
       ) : inJoin ? <JoinPage lang={lang} /> : (inAdmin || inAccount) && authPending ? (
         <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
       ) : inAdmin ? (
