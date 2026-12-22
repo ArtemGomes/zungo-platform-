@@ -26,7 +26,7 @@ function fakePrisma() {
   const pages = [];
   const find = (where) => pages.find((p) => Object.entries(where).every(([k, v]) => p[k] === v)) ?? null;
   return {
-    users, pages,
+    users, pages, subs,
     user: { findUnique: async ({ where }) => users.find((u) => (where.id ? u.id === where.id : u.email === where.email)) ?? null },
     subscription: { findMany: async ({ where }) => subs.filter((s) => s.userId === where.userId) },
     hostPage: {
@@ -139,6 +139,18 @@ test("host page API: permanent link, owner edits, public view, demo launches eve
     }
     assert.ok(s.events.filter((e) => e.type === "room_created").every((e) => e.demo && e.userId === null));
     assert.equal((await s.host("loud-races", ck, {})).code, "auth", "демо не замінює вхід");
+
+    // Доступ закінчився: сторінка замерзає, дані лишаються; з новим доступом відкривається та сама.
+    assert.equal((await s.call("/api/host-pages/mine", { method: "PUT", ck: cookie("u2"), data: { name: "Марко Рудий" } })).status, 200);
+    const sub = prisma.subs[0];
+    Object.assign(sub, { status: "ACTIVE", startsAt: new Date(Date.now() - 2000), endsAt: new Date(Date.now() - 1000) });
+    const frozen = await s.call("/api/host-pages/murovan-2");
+    assert.equal(frozen.status, 403); assert.equal(frozen.json.code, "frozen"); assert.doesNotMatch(frozen.text, /Марко/);
+    assert.equal((await demo("ceremony", "")).status, 403);
+    const fh = await s.call("/p/murovan-2"); assert.equal(fh.status, 404); assert.doesNotMatch(fh.text, /Марко/);
+    assert.equal(prisma.pages.length, 2, "дані збережено");
+    sub.endsAt = new Date(Date.now() + 86400000);
+    assert.equal((await s.call("/api/host-pages/murovan-2")).json.page.name, "Марко Рудий");
 
     prisma.users[0].status = "SUSPENDED";
     assert.equal((await s.call("/api/host-pages/murovan")).status, 404);

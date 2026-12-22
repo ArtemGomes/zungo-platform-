@@ -119,7 +119,8 @@ export function PublicHostPage({ slug }) {
       if (!alive) return
       if (r.ok) setPage(r.data.page)
       else if (sample) { setPage(samplePage); setInert(true) }
-      else setError(r.status === 404 ? 'Такої сторінки немає. Перевірте посилання або попросіть ведучого надіслати його ще раз.' : 'Не вдалося завантажити сторінку. Оновіть її за хвилину.')
+      else if (r.data.code === 'frozen') setError({ title: 'Сторінка тимчасово недоступна', text: 'Зв’яжіться з ведучим напряму: він розповість про ігри й відкриє сторінку знову.' })
+      else setError(r.status === 404 ? { title: 'Сторінку не знайдено', text: 'Такої сторінки немає. Перевірте посилання або попросіть ведучого надіслати його ще раз.' } : { title: 'Не вдалося завантажити сторінку', text: 'Оновіть її за хвилину.' })
     })
     return () => { alive = false }
   }, [slug, sample])
@@ -142,7 +143,7 @@ export function PublicHostPage({ slug }) {
     setBusy(''); setNotes({ [game.id]: r.data.error || 'Не вдалося запустити гру. Спробуйте ще раз.' })
   }
 
-  if (error) return <main className="offer-page"><div className="offer offer-missing"><h1 className="offer-h2">Сторінку не знайдено</h1><p>{error}</p></div></main>
+  if (error) return <main className="offer-page"><div className="offer offer-missing"><h1 className="offer-h2">{error.title}</h1><p>{error.text}</p></div></main>
   if (!page) return <main className="offer-page"><p className="offer-loading" role="status">Завантаження…</p></main>
   return (
     <main className="offer-page">
@@ -230,7 +231,7 @@ export function HostPageEditor({ user, games }) {
   return (
     <main id="my-page" className="cabinet offer-editor">
       <h1>Моя сторінка для замовників</h1>
-      <p className="page-intro">Надішліть посилання замовнику або відкрийте сторінку на зустрічі. Посилання постійне й не зміниться, навіть якщо ви щось відредагуєте.</p>
+      <p className="page-intro">Надішліть посилання замовнику або відкрийте сторінку на зустрічі. Посилання постійне й не зміниться, навіть якщо ви щось відредагуєте. Сторінка відкрита, поки діє ваш доступ. Коли він закінчиться, усе збережеться й відкриється знову після продовження.</p>
       <div className="offer-link">
         <input ref={linkRef} readOnly value={url} aria-label="Посилання на вашу сторінку" onFocus={(e) => e.target.select()} />
         <button className="primary-button" type="button" onClick={copy}>Скопіювати</button>

@@ -1,6 +1,6 @@
 // Сторінка ведучого для замовника: перевірка полів і постійна адреса.
 const { z } = require("zod");
-const { isAdmin } = require("./access");
+const { isAdmin, hasPaidAccess } = require("./access");
 
 const MAP = { а: "a", б: "b", в: "v", г: "h", ґ: "g", д: "d", е: "e", є: "ie", ж: "zh", з: "z", и: "y", і: "i", ї: "i", й: "i", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "kh", ц: "ts", ч: "ch", ш: "sh", щ: "shch", ь: "", ю: "iu", я: "ia", ы: "y", э: "e", ё: "io", ъ: "" };
 // Приклад для ведучих (/p/pryklad) — це сторінка адміністратора сайту: він заповнює її у своєму конструкторі.
@@ -59,11 +59,14 @@ async function findSamplePage(prisma, admins) {
   return null;
 }
 
+// Повертає сторінку, null (немає) або { frozen: true }: доступ ведучого закінчився. Дані при цьому лишаються
+// в базі, і сторінка сама відкриється за тією ж адресою, щойно доступ з'явиться знову.
 async function findPublicPage(prisma, slug, admins = []) {
   if (slug === SAMPLE_SLUG) return findSamplePage(prisma, admins);
   if (!/^[a-z0-9-]{1,60}$/.test(String(slug))) return null;
-  const p = await prisma.hostPage.findUnique({ where: { slug: String(slug) }, include: { user: { select: { status: true } } } });
-  return p && p.user?.status === "ACTIVE" ? p : null;
+  const p = await prisma.hostPage.findUnique({ where: { slug: String(slug) }, include: { user: { select: { id: true, email: true, status: true, emailVerifiedAt: true } } } });
+  if (!p || p.user?.status !== "ACTIVE") return null;
+  return (await hasPaidAccess(prisma, p.user, admins)) ? p : { frozen: true };
 }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

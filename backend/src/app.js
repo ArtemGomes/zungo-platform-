@@ -110,7 +110,8 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
     // Сторінка ведучого для замовника: той самий сайт, але з ім'ям ведучого в попередньому перегляді посилання.
     app.get("/p/:slug", async (req, res) => {
       const html = await fs.promises.readFile(path.join(dist, "index.html"), "utf8");
-      const page = await findPublicPage(prisma, req.params.slug, admins);
+      const found = await findPublicPage(prisma, req.params.slug, admins);
+      const page = found?.frozen ? null : found; // заморожену сторінку в попередньому перегляді не показуємо
       res.status(page || req.params.slug === SAMPLE_SLUG ? 200 : 404).set("Cache-Control", "no-cache").type("html").send(page ? withMeta(html, page, frontendUrl) : html);
     });
   }

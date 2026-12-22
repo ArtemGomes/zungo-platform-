@@ -39,6 +39,13 @@ async function getAccess(prisma, userId, now = new Date()) {
   return summarize(await listSubscriptions(prisma, userId), now);
 }
 
+// Чи має людина оплачений доступ зараз (зокрема ще не початий «день»). Нічого не активує.
+async function hasPaidAccess(prisma, user, admins = [], now = new Date()) {
+  if (isAdmin(user, admins)) return true;
+  const a = await getAccess(prisma, user.id, now);
+  return a.active || a.pendingDayPasses > 0;
+}
+
 // Перевірка при запуску гри. Якщо активного доступу немає, але є невикористаний «день», він активується зараз.
 async function ensureHostAccess(prisma, userId, now = new Date()) {
   const subs = await listSubscriptions(prisma, userId);
@@ -106,4 +113,4 @@ async function revoke(prisma, { subscriptionId, by }) {
   return updated;
 }
 
-module.exports = { DEMO_MS, getDemo, claimDemo, PLANS, adminEmails, isAdmin, getAccess, ensureHostAccess, grant, revoke, summarize, listSubscriptions };
+module.exports = { DEMO_MS, getDemo, claimDemo, PLANS, adminEmails, isAdmin, getAccess, hasPaidAccess, ensureHostAccess, grant, revoke, summarize, listSubscriptions };
