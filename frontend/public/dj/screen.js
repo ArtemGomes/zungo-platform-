@@ -1,13 +1,15 @@
 /* Великий екран діджея: фон рухається під музику, внизу QR-код для гостей. Звук ніде не записується. */
 const HEAD=`#version 300 es
 precision highp float; out vec4 o;
-uniform vec2 R; uniform float T,t,B,M,H,K,E,A; uniform vec3 c0,c1,c2,c3; uniform sampler2D S,V;
+uniform vec2 R; uniform float T,t,B,M,H,K,E,A; uniform vec3 c0,c1,c2,c3; uniform sampler2D S,V,W; uniform float wm;
 float h1(float n){return fract(sin(n*127.1)*43758.5453);}
 float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*ns(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
 float sp(float x){return texture(S,vec2(clamp(x,0.,1.),.5)).r;}
-void fin(vec3 c){vec2 q=gl_FragCoord.xy/R;c*=mix(.5,1.,pow(16.*q.x*q.y*(1.-q.x)*(1.-q.y),.28));c=1.-exp(-c*1.35);c+=(h2(gl_FragCoord.xy+fract(t)*91.)-.5)*.018;o=vec4(c,1.);}
+/* написи FunHost у пробному перегляді: частина самої картинки, повільно пливуть у різні боки */
+vec3 mk(vec3 c){if(wm<.5)return c;vec2 p=gl_FragCoord.xy/R.y;p=vec2(p.x*.927+p.y*.375,p.y*.927-p.x*.375);float r=floor(p.y/.18);p.x+=r*.21+t*.02*(mod(r,2.)<1.?1.:-1.);vec2 a=texture(W,vec2(fract(p.x/.56),fract(p.y/.18))).ra;return mix(c*(1.-.4*a.y),vec3(1),a.x*.36);}
+void fin(vec3 c){vec2 q=gl_FragCoord.xy/R;c*=mix(.5,1.,pow(16.*q.x*q.y*(1.-q.x)*(1.-q.y),.28));c=1.-exp(-c*1.35);c+=(h2(gl_FragCoord.xy+fract(t)*91.)-.5)*.018;o=vec4(mk(c),1.);}
 `
 const SCENES={
 silk:HEAD+`
@@ -47,7 +49,7 @@ video:HEAD+`
 void main(){vec2 q=gl_FragCoord.xy/R;float s=R.x/R.y;vec2 u=q-.5;u*=s>A?vec2(1.,A/s):vec2(s/A,1.);u*=.97-.055*K-.02*B;float d=.0035*K+.0015*B;
 vec3 c=vec3(texture(V,u*(1.+d)+.5).r,texture(V,u+.5).g,texture(V,u*(1.-d)+.5).b);c=pow(c,vec3(1.08))*(.82+.3*E+.16*K);
 vec2 p=(gl_FragCoord.xy*2.-R)/R.y;c+=c1*.4*(.15+B)*exp(-length(p-vec2(-s,.3+.4*sin(T*.3)))*1.5)+c3*.32*(.15+M)*exp(-length(p-vec2(s,-.2+.4*cos(T*.25)))*1.5);
-c*=mix(.6,1.,pow(16.*q.x*q.y*(1.-q.x)*(1.-q.y),.25));o=vec4(c,1.);}`}
+c*=mix(.6,1.,pow(16.*q.x*q.y*(1.-q.x)*(1.-q.y),.25));o=vec4(mk(c),1.);}`}
 
 const $=s=>document.querySelector(s),cv=$('#c'),gl=cv.getContext('webgl2',{antialias:false,powerPreference:'high-performance'})
 const PAL={'Неон':['#120a2c','#7b2cff','#1deaea','#ff4fa3'],'Золото':['#1a0d08','#b4531c','#ffc45e','#ffe9bd'],'Троянда':['#22061a','#c2185b','#ff9fb8','#ffd9a8'],'Океан':['#041226','#1457c8','#3fd8d0','#d6f6ff'],
@@ -69,8 +71,11 @@ const prog={}
 if(!gl)$('#err').hidden=false
 else{
  const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))console.error('SHADER',gl.getShaderInfoLog(x));return x}
- for(const k in SCENES){const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}'));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,SCENES[k]));gl.linkProgram(p);const u={};for(const n of 'R T t B M H K E A c0 c1 c2 c3 S V'.split(' '))u[n]=gl.getUniformLocation(p,n);prog[k]={p,u}}
- gl.bindVertexArray(gl.createVertexArray());for(let i=0;i<2;i++){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());for(const w of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE);for(const f of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,f,gl.LINEAR);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))}
+ for(const k in SCENES){const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}'));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,SCENES[k]));gl.linkProgram(p);const u={};for(const n of 'R T t B M H K E A c0 c1 c2 c3 S V W wm'.split(' '))u[n]=gl.getUniformLocation(p,n);prog[k]={p,u}}
+ gl.bindVertexArray(gl.createVertexArray());for(let i=0;i<3;i++){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());for(const w of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE);for(const f of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,f,gl.LINEAR);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))}
+ const c=document.createElement('canvas'),x=c.getContext('2d');c.width=1024;c.height=330;x.font="800 190px 'Fira Sans Extra Condensed','Arial Narrow',Arial,sans-serif"
+ const mark=()=>{x.clearRect(0,0,1024,330);x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';x.lineWidth=16;x.strokeStyle='#000';x.strokeText('FunHost',512,165);x.fillStyle='#fff';x.fillText('FunHost',512,165);gl.activeTexture(gl.TEXTURE2);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c)}
+ mark();document.fonts.load("800 190px 'Fira Sans Extra Condensed'",'FunHost').then(mark).catch(()=>{})
 }
 /* звук: нічого не записується, береться лише гучність частот */
 let ac,an,an2,ff,low=0,pl=0,ac2=0,fd,src,stream,demo,peak=.25,avg=0,lv={B:0,M:0,H:0,K:0,E:0},bands=new Float32Array(64),bytes=new Uint8Array(64)
@@ -102,13 +107,21 @@ function beat(now){if(st.autoPal&&now-lastPal>9)nextPal(now);if(autoScene&&now-l
 function go(s,auto){if(s===scene)return;scene=s;lastSwitch=performance.now()/1000;cv.style.opacity=0;setTimeout(()=>{shown=s;cv.style.opacity=1},350);if(!auto){autoScene=false}sync()}
 let shown=scene,T=0,last=0,scale=.75,slowN=0,fastN=0;const vid=$('#v')
 function size(){const w=Math.round(innerWidth*scale),h=Math.round(innerHeight*scale);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}}
-function frame(ms){requestAnimationFrame(frame);const now=ms/1000,raw=now-last,dt=Math.min(.05,raw);last=now;listen(dt,now);T+=dt*(.35+1.5*lv.E+1.1*lv.K);if(st.autoPal&&now-lastPal>14)nextPal(now);if(prog_<1)blend(Math.min(1,prog_+dt/(st.autoPal?4.5:.7)));
+function frame(ms){if(trial.over)return;requestAnimationFrame(frame);const now=ms/1000,raw=now-last,dt=Math.min(.05,raw);last=now;listen(dt,now);T+=dt*(.35+1.5*lv.E+1.1*lv.K);if(st.autoPal&&now-lastPal>14)nextPal(now);if(prog_<1)blend(Math.min(1,prog_+dt/(st.autoPal?4.5:.7)));
  if(raw>.03&&raw<.5){if(++slowN>40&&scale>.35){scale*=.8;slowN=0}}else slowN=Math.max(0,slowN-1)
  size();const {p,u}=prog[shown];gl.viewport(0,0,cv.width,cv.height);gl.useProgram(p);gl.activeTexture(gl.TEXTURE0);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,64,1,0,gl.RED,gl.UNSIGNED_BYTE,bytes)
  if(shown==='video'&&vid.readyState>1){gl.activeTexture(gl.TEXTURE1);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,vid);vid.playbackRate=Math.min(1.5,.75+.6*lv.E)}
- gl.uniform2f(u.R,cv.width,cv.height);gl.uniform1f(u.T,T);gl.uniform1f(u.t,now%1000);for(const k of'BMHKE')gl.uniform1f(u[k],lv[k]);gl.uniform1f(u.A,(vid.videoWidth||16)/(vid.videoHeight||9));col.forEach((c,i)=>gl.uniform3fv(u['c'+i],c));gl.uniform1i(u.S,0);gl.uniform1i(u.V,1);gl.drawArrays(gl.TRIANGLES,0,3)
+ gl.uniform2f(u.R,cv.width,cv.height);gl.uniform1f(u.T,T);gl.uniform1f(u.t,now%1000);for(const k of'BMHKE')gl.uniform1f(u[k],lv[k]);gl.uniform1f(u.A,(vid.videoWidth||16)/(vid.videoHeight||9));col.forEach((c,i)=>gl.uniform3fv(u['c'+i],c));gl.uniform1i(u.S,0);gl.uniform1i(u.V,1);gl.uniform1i(u.W,2);gl.uniform1f(u.wm,trial.on?1:0);gl.drawArrays(gl.TRIANGLES,0,3)
  document.body.style.setProperty('--k',lv.K.toFixed(3))}
 
+/* пробний перегляд без підписки: написи FunHost, без свого логотипа, відео й повного екрана, 5 хвилин на добу */
+const trial={paid:false,on:false,over:false,end:0,asked:false}
+const locked=what=>{if(trial.paid)return false;note(`${what}: відкриється з будь-яким тарифом.`,'Відкрити доступ','/#tariffs');return true}
+function startTrial(ms){if(trial.over)return;trial.end=performance.now()+ms;if(trial.on)return;trial.on=true;document.body.classList.add('trial');im.removeAttribute('src');drawLogo();if(document.fullscreenElement)document.exitFullscreen();if(scene==='video')go('beams');tickTrial()}
+function tickTrial(){if(!trial.on)return;const left=Math.ceil((trial.end-performance.now())/1000);if(left<=0)return endTrial();$('#left').textContent=`${left/60|0}:${String(left%60).padStart(2,'0')}`;setTimeout(tickTrial,500)}
+function endTrial(){trial.on=true;trial.over=true;stopSrc();mark('');vid.pause();cv.remove();document.body.classList.add('trial');$('#end').hidden=false;$('#end a').focus()}
+async function askTrial(){if(trial.asked)return;trial.asked=true;try{const r=await fetch('/api/dj/trial',{method:'POST',credentials:'same-origin'}),d=await r.json();if(r.ok)startTrial(d.leftMs);else if(d.code==='used')endTrial();else throw 0}catch{trial.asked=false;startTrial(300000)}}
+function unlock(){if(trial.paid)return;const was=trial.on;trial.paid=true;trial.on=false;document.body.classList.remove('trial');if(trial.over)return location.reload();if(was)note('');let u;try{u=localStorage.getItem(LKEY)}catch{}if(u)show(u).catch(()=>{});else drawLogo()}
 /* логотип */
 const PRESET=[['Клуб','beams','Неон'],['Весілля','gold','Золото'],['Глянець','silk','Кармін'],['Майбутнє','tunnel','Океан'],['Романтика','beams','Троянда'],['Вогонь','beams','Жар'],['Оксамит','silk','Слива'],['Гра','tunnel','М’ята'],['Преміум','silk','Чорне золото'],['Вулиця','beams','Ліс і лайм'],['Казка','gold','Нічне небо'],['Диско','gold','Слива']]
 const st={size:55,pos:'mid',glow:true,white:false,pal:'Неон',scene:'beams',own:null,autoPal:false}
@@ -118,7 +131,7 @@ const lg=$('#logo'),im=$('#logo img');let ratio=1
 function drawLogo(){lg.hidden=!im.src;$('#haslogo').hidden=!im.src;$('#up').textContent=im.src?'Замінити логотип':'Завантажити логотип (PNG)';if(!im.src)return
  const W=innerWidth*.92,H=innerHeight*(st.pos==='mid'?.64:.42),k=st.size/100,w=Math.min(W,H*ratio)*k;im.style.width=w+'px';lg.className=`at-${st.pos}${st.glow?' glow':''}${st.white?' white':''}`;lg.style.setProperty('--g',Math.max(4,w*.03)+'px')}
 const show=u=>new Promise((ok,no)=>{im.onload=()=>{ratio=im.naturalWidth/im.naturalHeight;drawLogo();ok()};im.onerror=()=>{im.removeAttribute('src');drawLogo();no()};im.src=u})
-async function loadLogo(f){if(!f)return;if(f.type!=='image/png')return say('Потрібен файл PNG. Збережіть логотип у цьому форматі й спробуйте ще раз.')
+async function loadLogo(f){if(!f||locked('Свій логотип'))return;if(f.type!=='image/png')return say('Потрібен файл PNG. Збережіть логотип у цьому форматі й спробуйте ще раз.')
  let b;try{b=await createImageBitmap(f)}catch{return say('Не вдалося відкрити цей файл. Спробуйте інший PNG.')}
  /* зменшуємо великий файл і зрізаємо порожні прозорі краї, щоб розмір був справжнім */
  const s=Math.min(1,1600/Math.max(b.width,b.height)),w=Math.max(1,Math.round(b.width*s)),h=Math.max(1,Math.round(b.height*s)),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(b,0,0,w,h)
@@ -140,36 +153,37 @@ const pick=(sc,p)=>{st.scene=sc;st.pal=p;st.autoPal=false;go(sc);autoScene=false
 $('#presets').append(...PRESET.map(([n,s,p])=>{const b=btn(n,()=>pick(s,p),{pre:n});b.className='pre';b.style.cssText=`background:linear-gradient(120deg,${PAL[p][0]},${PAL[p][1]} 70%,${PAL[p][2]} 135%)`;return b}))
 $('#any').onclick=()=>{const l=['beams','silk','gold','tunnel'].filter(x=>x!==scene);st.scene=l[Math.random()*l.length|0];autoScene=false;go(st.scene);randomPal();save();sync()}
 function panel(){document.body.classList.toggle('closed',!!st.closed);$('#tog').setAttribute('aria-expanded',!st.closed);$('#tog span').textContent=st.closed?'Налаштування':'Сховати налаштування'}
-$('#tog').onclick=()=>{st.closed=!st.closed;panel();save()};panel()
-$('#up').onclick=()=>$('#lfile').click();$('#lfile').onchange=e=>{loadLogo(e.target.files[0]);e.target.value=''}
+$('#tog').onclick=()=>{if(trial.on&&innerWidth>=1000)return;st.closed=!st.closed;panel();save()};panel()
+$('#up').onclick=()=>{if(!locked('Свій логотип'))$('#lfile').click()};$('#lfile').onchange=e=>{loadLogo(e.target.files[0]);e.target.value=''}
 $('#size').value=st.size;$('#size').oninput=e=>{st.size=+e.target.value;drawLogo();save()}
 $('#pos').append(btn('По центру',()=>{st.pos='mid';drawLogo()},{o:'mid'}),btn('Угорі',()=>{st.pos='top';drawLogo()},{o:'top'}))
 $('#look').append(btn('Світіння',()=>{st.glow=!st.glow;drawLogo()},{l:'glow'}),btn('Зробити білим',()=>{st.white=!st.white;drawLogo()},{l:'white'}))
 $('#del').onclick=()=>{im.removeAttribute('src');try{localStorage.removeItem(LKEY)}catch{}drawLogo();say('Логотип прибрано.')}
-$('#scenes').append(btn('Міняти самі',()=>{autoScene=!autoScene;lastSwitch=performance.now()/1000;if(scene==='video')go('beams',true)},{auto:1}),...Object.keys(NAME).map(k=>btn(NAME[k],()=>{if(k==='video')$('#file').click();else{go(k);st.scene=k;autoScene=false}},{s:k})))
+$('#scenes').append(btn('Міняти самі',()=>{autoScene=!autoScene;lastSwitch=performance.now()/1000;if(scene==='video')go('beams',true)},{auto:1}),...Object.keys(NAME).map(k=>btn(NAME[k],()=>{if(k==='video'){if(!locked('Своє відео'))$('#file').click()}else{go(k);st.scene=k;autoScene=false}},{s:k})))
 $('#pals').append(btn('Авто',()=>{st.autoPal=!st.autoPal;if(st.autoPal)nextPal(performance.now()/1000)},{ap:1}),...Object.keys(PAL).map(k=>{const b=btn(k,()=>{setPal(k);st.pal=k;st.autoPal=false},{p:k}),i=document.createElement('i');i.style.background=`linear-gradient(90deg,${PAL[k][1]} 33%,${PAL[k][2]} 33% 66%,${PAL[k][3]} 66%)`;b.prepend(i);return b}))
 $('#rnd').onclick=()=>{randomPal();save();sync()}
 for(const i of[1,2,3])$('#own'+i).oninput=()=>{const v=[1,2,3].map(j=>$('#own'+j).value);own([dark(v[0]),...v]);save();sync()}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('.tab').forEach(t=>t.hidden=t.id!=='t-'+b.dataset.tab);$('#body').scrollTop=0})
 function sync(){const p=(k,v)=>document.querySelectorAll(`[data-${k}]`).forEach(b=>b.setAttribute('aria-pressed',b.dataset[k]===v));p('s',scene);p('p',st.pal);p('o',st.pos);document.querySelectorAll('[data-l]').forEach(b=>b.setAttribute('aria-pressed',st[b.dataset.l]));const m=PRESET.find(x=>x[1]===scene&&x[2]===st.pal);p('pre',m&&!st.autoPal?m[0]:'');$('[data-ap]').setAttribute('aria-pressed',st.autoPal);$('[data-auto]').setAttribute('aria-pressed',autoScene)}
-$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;if(vid.src)URL.revokeObjectURL(vid.src);vid.src=URL.createObjectURL(f);vid.play();vid.onerror=()=>say('Це відео браузер не відкриває. Візьміть файл MP4.');autoScene=false;go('video');sync();e.target.value=''}
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f||locked('Своє відео'))return;if(vid.src)URL.revokeObjectURL(vid.src);vid.src=URL.createObjectURL(f);vid.play();vid.onerror=()=>say('Це відео браузер не відкриває. Візьміть файл MP4.');autoScene=false;go('video');sync();e.target.value=''}
 $('[data-src=mic]').onclick=()=>useStream(()=>navigator.mediaDevices.getUserMedia({audio:FILT}),'mic','Слухаю музику в залі через мікрофон.')
 $('[data-src=tab]').onclick=()=>useStream(()=>navigator.mediaDevices.getDisplayMedia({video:true,audio:{...FILT,suppressLocalAudioPlayback:false},systemAudio:'include'}),'tab','Беру звук напряму з комп’ютера.')
 $('[data-src=demo]').onclick=()=>{if(demo){stopSrc();mark('');say('Демо вимкнено.')}else playDemo()}
 const mode={big:false,final:false},setMode=()=>{document.body.classList.toggle('big',mode.big||mode.final);$('#big').setAttribute('aria-pressed',mode.big);$('#final').setAttribute('aria-pressed',mode.final);caption()}
 $('#big').onclick=()=>{mode.big=!mode.big;setMode()};$('#final').onclick=()=>{mode.final=!mode.final;setMode()}
 /* зв'язок із сайтом: код QR, чи йде вечір, присвята на екран */
-const sample=new URLSearchParams(location.search).has('demo'),live={on:false,tips:false,code:''};let qrUrl='',shownAt=0,hideT
+const live={on:false,tips:false,code:''};let misses=0,qrUrl='',shownAt=0,hideT
 function drawQr(url){if(url===qrUrl)return;qrUrl=url;const q=window.qrcode(0,'M');q.addData(url);q.make();$('#qr').innerHTML=q.createSvgTag({cellSize:8,margin:16,scalable:true})}
-function caption(){const[t,s]=mode.final?['Сподобалось? Залиш відгук',live.tips?'І подякуй діджею чайовими':'Діджей прочитає кожен']:live.on||sample?['Замов свою пісню',live.tips||sample?'Відгук і чайові діджею теж тут':'Відгук діджею теж тут']:['Запроси діджея на своє свято','Відгук теж тут'];$('#card h1').textContent=t;$('#card p').textContent=s}
+function caption(){const[t,s]=mode.final?['Сподобалось? Залиш відгук',live.tips?'І подякуй діджею чайовими':'Діджей прочитає кожен']:live.on||trial.on?['Замов свою пісню',live.tips||trial.on?'Відгук і чайові діджею теж тут':'Відгук діджею теж тут']:['Запроси діджея на своє свято','Відгук теж тут'];$('#card h1').textContent=t;$('#card p').textContent=s}
 function dedication(d){if(!d||d.at===shownAt)return;shownAt=d.at;const e=$('#ded');e.querySelector('b').textContent=d.text;e.querySelector('span').textContent=`${d.by}, «${d.title}»`;document.body.classList.add('ded');clearTimeout(hideT);hideT=setTimeout(()=>document.body.classList.remove('ded'),10000)}
 /* плашка «Зараз грає»: сервер віддає її 3 хвилини */
 let nowAt=0;function playing(p){const n=$('#now');if(!p){n.hidden=true;nowAt=0;return}if(p.at===nowAt)return;nowAt=p.at;const i=n.querySelector('img');i.hidden=!p.cover;if(p.cover)i.src=p.cover;i.onerror=()=>i.hidden=true;n.querySelector('b').textContent=p.title;n.querySelector('span').textContent=[p.artist,p.by&&`замовлення: ${p.by}`].filter(Boolean).join(', ');n.hidden=true;void n.offsetWidth;n.hidden=false}
 /* екран не гасне, доки відкрита сторінка */
 async function awake(){try{if(!document.hidden)await navigator.wakeLock?.request('screen')}catch{/* браузер не дозволив: лишаються налаштування ноутбука */}}awake();document.addEventListener('visibilitychange',awake);addEventListener('pointerdown',awake,{once:true})
-async function poll(){try{const res=await fetch('/api/dj/mine/screen',{credentials:'same-origin'}),d=await res.json().catch(()=>({}));if(res.ok){Object.assign(live,d);drawQr(`${location.origin}/q/${d.code}`);caption();dedication(d.shown);playing(d.playing);note('')}else if(res.status===401||res.status===403)note(res.status===401?'Увійдіть у свій акаунт FunHost, щоб QR вів на вашу сторінку.':d.error||'Немає доступу.')}catch{/* немає зв'язку: показуємо останній стан */}setTimeout(poll,document.hidden?8000:2500)}
-const note=t=>{const n=$('#note');n.hidden=!t;n.querySelector('span').textContent=t}
-drawQr(location.origin);caption();if(sample)note('Це приклад: QR веде на головну FunHost.');else poll()
-$('#fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>say('На цьому пристрої повний екран недоступний.'))
-let hide;const wake=()=>{document.body.classList.remove('idle');clearTimeout(hide);hide=setTimeout(()=>{if(!$('#panel').matches(':hover'))document.body.classList.add('idle')},src||demo?3500:7000)};['pointermove','pointerdown','keydown'].forEach(e=>addEventListener(e,wake));wake()
-if(st.own){const x=st.autoPal;own(st.own);st.autoPal=x}{const p=JSON.parse((()=>{try{return localStorage.getItem(KEY)}catch{}})()||'{}').pal;st.pal=PAL[p]?p:'Неон'}setPal(st.pal);if(SCENES[st.scene])scene=shown=st.scene;{let u;try{u=localStorage.getItem(LKEY)}catch{}if(u)show(u).catch(()=>{});else drawLogo()}sync();if(gl)requestAnimationFrame(frame)
+async function poll(){try{const res=await fetch('/api/dj/mine/screen',{credentials:'same-origin'}),d=await res.json().catch(()=>({}));if(res.ok){unlock();Object.assign(live,d);drawQr(`${location.origin}/q/${d.code}`);caption();dedication(d.shown);playing(d.playing);note('')}else if(res.status===401||res.status===403){/* вхід міг закінчитися посеред вечора: оплачений екран не чіпаємо, доки сервер не скаже, що доступу немає */
+ if(!trial.paid||d.code==='payment'){trial.paid=false;await askTrial();drawQr(location.origin);caption();playing(null)}else note('Вхід закінчився: нові присвяти не приходять.','Увійти','/#account')}else throw 0}catch{/* немає зв'язку: оплачений екран показує останній стан, новий чекає на відповідь і вмикає пробний режим */if(!trial.paid&&++misses>3)askTrial()}if(!trial.over)setTimeout(poll,document.hidden?8000:trial.on?15000:2500)}
+const note=(t,a='',u='/#dj')=>{const n=$('#note'),l=n.querySelector('a');n.hidden=!t;n.querySelector('span').textContent=t;l.textContent=a;l.href=u}
+drawQr(location.origin);caption();poll()
+$('#fs').onclick=()=>locked('Повний екран')?0:document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>say('На цьому пристрої повний екран недоступний.'))
+let hide;const wake=()=>{document.body.classList.remove('idle');clearTimeout(hide);hide=setTimeout(()=>{if(!$('#panel').matches(':hover')&&!(trial.on&&innerWidth>=1000))document.body.classList.add('idle')},src||demo?3500:7000)};['pointermove','pointerdown','keydown'].forEach(e=>addEventListener(e,wake));wake()
+if(st.own){const x=st.autoPal;own(st.own);st.autoPal=x}{const p=JSON.parse((()=>{try{return localStorage.getItem(KEY)}catch{}})()||'{}').pal;st.pal=PAL[p]?p:'Неон'}setPal(st.pal);if(SCENES[st.scene])scene=shown=st.scene;drawLogo();sync();if(gl)requestAnimationFrame(frame)

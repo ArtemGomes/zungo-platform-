@@ -50,7 +50,7 @@ async function start(prisma) {
     const res = await fetch(`http://localhost:${server.address().port}/api/dj${path}`, { method: method || (body ? "POST" : "GET"), headers: { ...(ck && { cookie: cookie(ck) }), ...(guest && { "x-guest-key": guest.padEnd(20, "0") }), ...(body && { "content-type": "application/json" }) }, body: body && JSON.stringify(body) });
     return { status: res.status, data: await res.json() };
   };
-  return { call, close: () => server.close() };
+  return { call, url: `http://localhost:${server.address().port}/api/dj`, close: () => server.close() };
 }
 
 test("dj: evening, requests, votes, ban list and dedication", async (t) => {
@@ -141,6 +141,19 @@ test("dj: feedback, contacts after access ends, tip links, purge", async (t) => 
   await prisma.songRequest.create({ data: { pageId: "r1", title: "x", guest: "g", createdAt: new Date(Date.now() - D.EVENING_MS - 1000), voteList: { create: { guest: "g" } } } });
   await D.purge(prisma);
   assert.equal(prisma.djPage.rows[0].eveningAt, null); assert.equal(prisma.songRequest.rows.length, 0); assert.equal(prisma.djFeedback.rows.length, 2);
+});
+
+test("dj: trial screen lasts 5 minutes a day per browser", async (t) => {
+  const s = await start(fakePrisma()); t.after(s.close);
+  const trial = async (cookie) => { const r = await fetch(s.url + "/trial", { method: "POST", headers: cookie ? { cookie } : {} }); return { status: r.status, data: await r.json(), cookie: (r.headers.get("set-cookie") || "").split(";")[0] }; };
+  const a = await trial();
+  assert.ok(a.data.leftMs > 290000 && a.data.leftMs <= 300000);
+  const b = await trial(a.cookie);
+  assert.equal(b.status, 200, "оновлення сторінки продовжує той самий час"); assert.ok(b.data.leftMs <= a.data.leftMs);
+  const old = `funhost_guest_demo=${jwt.sign({ typ: "guest-demo", games: { "dj-screen": Date.now() - 6 * 60 * 1000 } }, SECRET)}`;
+  assert.equal((await trial(old)).data.code, "used");
+  for (let i = 0; i < 9; i++) assert.equal((await trial()).status, 200);
+  assert.equal((await trial()).status, 429, "нові вікна інкогніто не дають безкінечного часу");
 });
 
 test("music: cache, fallback catalogue and outage", async () => {

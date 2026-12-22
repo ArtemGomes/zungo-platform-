@@ -17,7 +17,7 @@ export function DjShowcase({ text, href }) {
         <ul>{text.points.map((p) => <li key={p}>{p}</li>)}</ul>
         <div className="offer-show-ctas">
           <a className="gold-button" href={href}>{text.cta}</a>
-          <a className="text-link" href={`${SCREEN}?demo`}>{text.sample}</a>
+          <a className="text-link" href={SCREEN}>{text.sample}</a>
         </div>
       </div>
       <img className="dj-shot" src="/dj/preview.jpg" width="1280" height="720" alt={text.shot} loading="lazy" />

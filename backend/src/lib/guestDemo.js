@@ -2,6 +2,7 @@
 // не частіше ніж раз на добу з одного браузера. Не пов'язане з одноразовим демо акаунта (access.js).
 // Що вже дивились, зберігаємо в підписаному httpOnly-cookie, тож у базі нічого не з'являється.
 const jwt = require("jsonwebtoken");
+const { ipKeyGenerator } = require("express-rate-limit");
 const { DEMO_MS } = require("./access");
 
 const DEMO_COOKIE = "funhost_guest_demo";
@@ -31,6 +32,10 @@ function claim(token, jwtSecret, game, now = Date.now()) {
   return { fresh, token: jwt.sign({ typ: "guest-demo", games }, jwtSecret, { expiresIn: COOLDOWN_MS / 1000 }) };
 }
 
+// Railway записує справжню адресу відвідувача в X-Real-IP (підробити не можна: край перезаписує заголовок).
+// req.ip там може виявитися спільним для всіх, а з лімітом на мережу це заблокувало б усіх одразу.
+const networkKey = (req) => ipKeyGenerator((req.app.get("trust proxy") && req.get("x-real-ip")) || req.ip);
+
 // Лічильник нових демо за мережею. Живе в пам'яті сервера: після перезапуску починається спочатку.
 function createNetworkLimit(max = MAX_PER_NETWORK, windowMs = COOLDOWN_MS) {
   const used = new Map();
@@ -45,4 +50,4 @@ function createNetworkLimit(max = MAX_PER_NETWORK, windowMs = COOLDOWN_MS) {
   };
 }
 
-module.exports = { DEMO_COOKIE, COOLDOWN_MS, MAX_PER_NETWORK, createNetworkLimit, demoUntil, claim };
+module.exports = { DEMO_COOKIE, COOLDOWN_MS, MAX_PER_NETWORK, createNetworkLimit, networkKey, demoUntil, claim };

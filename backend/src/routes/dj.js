@@ -3,6 +3,7 @@ const { rateLimit } = require("express-rate-limit");
 const { createRequireAuth } = require("../middleware/requireAuth");
 const { ensureHostAccess, isAdmin } = require("../lib/access");
 const { createMusic, trackKey } = require("../lib/music");
+const { DEMO_COOKIE, COOLDOWN_MS, claim, demoUntil, createNetworkLimit, networkKey } = require("../lib/guestDemo");
 const D = require("../lib/dj");
 
 const LIVE = ["new", "take"];
@@ -13,7 +14,7 @@ const isPublic = (r) => LIVE.includes(r.status) && Boolean(r.artist || r.status 
 const byVotes = (a, b) => b.votes - a.votes || new Date(a.createdAt) - new Date(b.createdAt);
 
 // /mine — діджей (власник акаунта), /q/:code — гість за QR-кодом, без акаунта.
-function createDjRouter({ prisma, jwtSecret, admins = [], bot, music = createMusic() }) {
+function createDjRouter({ prisma, jwtSecret, admins = [], bot, music = createMusic(), isProduction = false }) {
   const router = express.Router();
   const requireAuth = createRequireAuth({ prisma, jwtSecret });
   const bad = (res, parsed) => res.status(400).json({ error: parsed.error.issues[0]?.message || "Перевірте поля" });
@@ -94,6 +95,15 @@ function createDjRouter({ prisma, jwtSecret, admins = [], bot, music = createMus
   router.delete("/mine/feedback/:id", own, async (req, res) => {
     await prisma.djFeedback.deleteMany({ where: { id: String(req.params.id), pageId: req.page.id } });
     res.json({ state: await state(req.page) });
+  });
+
+  // Пробний екран без підписки: 5 хвилин на добу (той самий підписаний cookie, що й у демо ігор) і до 10 нових на мережу.
+  const trialNetwork = createNetworkLimit(10);
+  router.post("/trial", rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, keyGenerator: networkKey, standardHeaders: true, legacyHeaders: false, message: { error: "Забагато спроб. Спробуйте пізніше." } }), (req, res) => {
+    const r = claim(req.cookies?.[DEMO_COOKIE], jwtSecret, "dj-screen");
+    if (!r.token || (r.fresh && !trialNetwork.take(networkKey(req)))) return res.status(429).json({ error: "Пробний перегляд на сьогодні вичерпано.", code: "used" });
+    res.cookie(DEMO_COOKIE, r.token, { httpOnly: true, sameSite: "lax", secure: isProduction, maxAge: COOLDOWN_MS, path: "/" });
+    res.json({ leftMs: Math.max(0, demoUntil(r.token, jwtSecret, "dj-screen") - Date.now()) });
   });
 
   // ---- Гість. Увесь зал зазвичай в одній мережі Wi-Fi, тож ліміт рахуємо на сторінку, а не на IP. ----
