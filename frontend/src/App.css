@@ -10,7 +10,9 @@ nav a:hover { color: var(--ac); }
 @media (prefers-reduced-motion: reduce) { .site-header { transition: none; } }
 .hero-section { margin-top: 32px; padding: clamp(28px, 5vw, 68px); min-height: 390px; border: 1px solid #34304e; border-radius: 28px; background: radial-gradient(ellipse at 85% 25%, #38265c 0%, transparent 52%), #1b192e; display: grid; grid-template-columns: 1.25fr .8fr; align-items: center; gap: 28px; overflow: hidden; }
 .eyebrow { color: #bda4ff; text-transform: uppercase; letter-spacing: .12em; font-size: 12px; font-weight: 750; }
-.hero-copy .eyebrow { display: inline-flex; align-items: center; gap: 9px; border: 1px solid #4b3b70; background: #2b2244; border-radius: 99px; padding: 8px 12px; }
+.hero-copy .eyebrow { display: inline-flex; align-items: center; gap: 9px; border: 1px solid #4b3b70; background: #2b2244; border-radius: 99px; padding: 8px 12px; flex-wrap: wrap; row-gap: 2px; }
+.eyebrow-sep { opacity: .5; }
+.eyebrow-until { text-transform: none; letter-spacing: 0; font-weight: 600; color: #e7e1ff; }
 .dot { width: 8px; height: 8px; background: #ac86ff; border-radius: 50%; }
 h1 { font-size: clamp(34px, 4.7vw, 64px); line-height: 1.07; letter-spacing: -.055em; margin: 19px 0 16px; font-weight: 800; }
 h1 span { color: #b696ff; }

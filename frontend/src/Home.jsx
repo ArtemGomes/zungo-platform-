@@ -22,8 +22,10 @@ function heroContent(t, lang, user, authReady) {
   const goTariffs = { href: '#tariffs', label: t.btn.tariffs }
   if (user.emailVerified === false) return { eyebrow: s.label, title, lead: s.verify[1], primary: null, secondary: null }
   if (a.active || user.isAdmin) {
-    const lead = a.until ? s.active(fmtDate(a.until, lang))[1] : ''
-    return { eyebrow: s.label, title, lead, primary: { href: '#games', label: t.btn.play }, secondary: null }
+    // Статус і дату закінчення показуємо одним бейджем зверху (не окремим рядком під заголовком).
+    const badge = a.until ? s.active(fmtDate(a.until, lang)) : null
+    const eyebrow = badge ? { label: badge[0], until: badge[2] } : s.label
+    return { eyebrow, title, lead: '', primary: { href: '#games', label: t.btn.play }, secondary: null }
   }
   if (a.pendingDayPasses > 0) return { eyebrow: s.label, title, lead: s.pending(a.pendingDayPasses)[1], primary: { href: '#games', label: t.btn.play }, secondary: null }
   if (demo.active) return { eyebrow: s.label, title, lead: s.demoRunning(fmtDate(demo.until, lang))[1], primary: goTariffs, secondary: null }
@@ -169,7 +171,9 @@ export function Home({ lang, user, authReady, games, catalogStatus, onRetry }) {
     <main id="top">
       <section className="hero">
         <div className="hero-copy">
-          <span className="eyebrow"><span className="dot" /> {hero.eyebrow}</span>
+          <span className="eyebrow"><span className="dot" /> {typeof hero.eyebrow === 'string'
+            ? hero.eyebrow
+            : <>{hero.eyebrow.label} <span className="eyebrow-sep">·</span> <span className="eyebrow-until">{hero.eyebrow.until}</span></>}</span>
           <h1>{hero.title}</h1>
           {hero.lead && <p>{hero.lead}</p>}
           {(hero.primary || hero.secondary) && <div className="hero-ctas">
