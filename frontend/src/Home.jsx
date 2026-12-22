@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { GameArt } from './GameArt'
 import { JoinForm } from './Join'
 import { ContactButtons } from './Legal'
@@ -10,10 +10,11 @@ const howtoKey = { 'loud-races': 'loud', 'evening-quiz': 'quiz', 'greetings-wall
 
 // Текст заголовка/підпису й кнопки в геро-блоці — залежить від стану доступу користувача,
 // так само як раніше StatusCard, лише вписано в єдиний рядок тексту нового дизайну.
-function heroContent(t, lang, user, authReady) {
+function heroContent(t, lang, user, authPending) {
   const s = t.status
   const prices = { href: '#tariffs', label: t.btn.prices }
-  if (!authReady) return { eyebrow: 'FunHost', title: t.guestTitle, lead: '', primary: null, secondary: null }
+  // Невидима заготовка тієї ж висоти, що й готовий блок, щоб сторінка не стрибала.
+  if (authPending) return { eyebrow: s.label, title: t.hello('…'), lead: '', primary: { href: '#games', label: t.btn.play }, secondary: null }
   if (!user) return { eyebrow: 'FunHost', title: t.guestTitle, lead: t.lead, primary: { href: '#account', label: t.btn.login }, secondary: prices }
   const a = user.access || {}
   const demo = a.demo || {}
@@ -146,7 +147,7 @@ function Faq({ t }) {
   )
 }
 
-export function Home({ lang, user, authReady, games, catalogStatus, onRetry }) {
+export function Home({ lang, user, authPending, games, catalogStatus, onRetry }) {
   const t = T[lang]
   const list = useMemo(() => games.map((g) => localize(g, lang)), [games, lang])
   const [active, setActive] = useState(0)
@@ -154,14 +155,15 @@ export function Home({ lang, user, authReady, games, catalogStatus, onRetry }) {
   const activeGame = list[active] || list[0]
 
   // Колір сторінки (шапка + геро + ціни + питання) змінюється разом з обраною грою.
-  useEffect(() => {
+  // Layout-ефект: колір стає на місце ще до першого кадру, без переливу із запасного.
+  useLayoutEffect(() => {
     const p = activeGame?.palette || DEFAULT_PALETTE
     const root = document.documentElement.style
     root.setProperty('--bg', p.bg); root.setProperty('--deep', p.deep); root.setProperty('--ac', p.ac); root.setProperty('--ink', p.ink)
     return () => { for (const k of ['--bg', '--deep', '--ac', '--ink']) root.removeProperty(k) }
   }, [activeGame])
 
-  const hero = heroContent(t, lang, user, authReady)
+  const hero = heroContent(t, lang, user, authPending)
   const a = user?.access || {}
   const showDemoHint = user && !(a.active || a.pendingDayPasses > 0 || user.isAdmin) && a.demo?.available
   const steps = activeGame ? (t.howto[howtoKey[activeGame.id] || 'generic']) : []
@@ -170,7 +172,7 @@ export function Home({ lang, user, authReady, games, catalogStatus, onRetry }) {
   return (
     <main id="top">
       <section className="hero">
-        <div className="hero-copy">
+        <div className="hero-copy" style={authPending ? { visibility: 'hidden' } : undefined}>
           <span className="eyebrow"><span className="dot" /> {typeof hero.eyebrow === 'string'
             ? hero.eyebrow
             : <>{hero.eyebrow.label} <span className="eyebrow-sep">·</span> <span className="eyebrow-until">{hero.eyebrow.until}</span></>}</span>
@@ -203,7 +205,7 @@ export function Home({ lang, user, authReady, games, catalogStatus, onRetry }) {
               <div className="info-copy">
                 <h3>{activeGame.name}</h3>
                 <p>{activeGame.description}</p>
-                {action && <a className="gold-button" href={action.href}>{action.label}</a>}
+                {action && <a className="gold-button" style={authPending ? { visibility: 'hidden' } : undefined} href={action.href}>{action.label}</a>}
               </div>
               <div>
                 <h4>{t.games.how}</h4>
