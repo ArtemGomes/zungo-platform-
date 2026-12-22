@@ -1,82 +1,136 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameArt } from './GameArt'
+import { JoinForm } from './Join'
 import { ContactButtons } from './Legal'
-import { T, gameText } from './homeText'
+import { T, gameText, DEFAULT_PALETTE } from './homeText'
 
 const localize = (game, lang) => ({ ...game, ...(gameText[lang]?.[game.id] || {}) })
 const fmtDate = (value, lang) => new Date(value).toLocaleString(lang === 'en' ? 'en-GB' : 'uk-UA', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+const howtoKey = { 'loud-races': 'loud', 'evening-quiz': 'quiz', 'greetings-wall': 'wall', ceremony: 'ceremony', 'catch-moment': 'moment', 'photo-tree': 'tree' }
 
-function StatusCard({ t, lang, user, authReady }) {
+// Текст заголовка/підпису й кнопки в геро-блоці — залежить від стану доступу користувача,
+// так само як раніше StatusCard, лише вписано в єдиний рядок тексту нового дизайну.
+function heroContent(t, lang, user, authReady) {
   const s = t.status
-  let title, text, actions
-  if (!authReady) {
-    title = '…'; text = ''; actions = null
-  } else if (!user) {
-    [title, text] = s.guest
-    actions = <a className="primary-button" href="#account">{t.btn.login}</a>
-  } else {
-    const a = user.access || {}
-    const demo = a.demo || {}
-    const goTariffs = <a className="small-button" href="#tariffs">{t.btn.tariffs}</a>
-    if (user.emailVerified === false) {
-      [title, text] = s.verify; actions = null
-    } else if (a.active || user.isAdmin) {
-      [title, text] = a.until ? s.active(fmtDate(a.until, lang)) : s.active('—')
-      if (!a.until) text = ''
-      actions = <a className="primary-button" href="#games">{t.btn.play}</a>
-    } else if (a.pendingDayPasses > 0) {
-      [title, text] = s.pending(a.pendingDayPasses)
-      actions = <a className="primary-button" href="#games">{t.btn.play}</a>
-    } else if (demo.active) {
-      [title, text] = s.demoRunning(fmtDate(demo.until, lang))
-      actions = <>{goTariffs}</>
-    } else if (demo.available) {
-      [title, text] = s.none
-      actions = <><a className="primary-button" href="#games">{t.btn.demo}</a>{goTariffs}</>
-    } else {
-      [title, text] = s.noneUsed
-      actions = <a className="primary-button" href="#tariffs">{t.btn.tariffs}</a>
-    }
+  const prices = { href: '#tariffs', label: t.btn.prices }
+  if (!authReady) return { eyebrow: 'FunHost', title: t.guestTitle, lead: '', primary: null, secondary: null }
+  if (!user) return { eyebrow: 'FunHost', title: t.guestTitle, lead: t.lead, primary: { href: '#account', label: t.btn.login }, secondary: prices }
+  const a = user.access || {}
+  const demo = a.demo || {}
+  const firstName = user.name || user.email.split('@')[0]
+  const title = t.hello(firstName)
+  const goTariffs = { href: '#tariffs', label: t.btn.tariffs }
+  if (user.emailVerified === false) return { eyebrow: s.label, title, lead: s.verify[1], primary: null, secondary: null }
+  if (a.active || user.isAdmin) {
+    const lead = a.until ? s.active(fmtDate(a.until, lang))[1] : ''
+    return { eyebrow: s.label, title, lead, primary: { href: '#games', label: t.btn.play }, secondary: null }
   }
-  return (
-    <aside className="status-card" aria-live="polite">
-      <span className="eyebrow">{s.label}</span>
-      <h2>{title}</h2>
-      {text && <p>{text}</p>}
-      {actions && <div className="status-actions">{actions}</div>}
-    </aside>
-  )
+  if (a.pendingDayPasses > 0) return { eyebrow: s.label, title, lead: s.pending(a.pendingDayPasses)[1], primary: { href: '#games', label: t.btn.play }, secondary: null }
+  if (demo.active) return { eyebrow: s.label, title, lead: s.demoRunning(fmtDate(demo.until, lang))[1], primary: goTariffs, secondary: null }
+  if (demo.available) return { eyebrow: s.label, title, lead: s.none[1], primary: { href: '#games', label: t.btn.demo }, secondary: goTariffs }
+  return { eyebrow: s.label, title, lead: s.noneUsed[1], primary: goTariffs, secondary: null }
 }
 
-function GameCard({ game, t, user, onHow }) {
+// Яку дію показати для обраної гри — та сама логіка доступу, що й у GameCard раніше.
+function gameAction(game, user, t) {
   const a = user?.access || {}
   const demo = a.demo || {}
   const hasAccess = a.active || a.pendingDayPasses > 0 || user?.isAdmin
   const href = `/games/${game.id}/host.html`
-  let action
-  if (!user) action = <a className="card-action primary" href="#account">{t.games.login}</a>
-  else if (hasAccess) action = <a className="card-action primary" href={href}>{t.games.launch}</a>
-  else if (demo.available || demo.active) action = <a className="card-action primary" href={href}>{t.games.demo}</a>
-  else action = <a className="card-action primary" href="#tariffs">{t.games.access}</a>
+  if (!user) return { href: '#account', label: t.games.login }
+  if (hasAccess) return { href, label: t.games.launch }
+  if (demo.available || demo.active) return { href, label: t.games.demo }
+  return { href: '#tariffs', label: t.games.access }
+}
+
+function GameThumbs({ list, active, setActive, t }) {
+  const scrollerRef = useRef(null)
+  const [showArrows, setShowArrows] = useState(false)
+  const [atStart, setAtStart] = useState(true)
+  const [atEnd, setAtEnd] = useState(true)
+
+  const sync = () => {
+    const el = scrollerRef.current
+    if (!el) return
+    setShowArrows(el.scrollWidth > el.clientWidth + 8)
+    setAtStart(el.scrollLeft < 8)
+    setAtEnd(el.scrollLeft + el.clientWidth > el.scrollWidth - 8)
+  }
+  useEffect(() => {
+    sync()
+    const el = scrollerRef.current
+    if (!el) return undefined
+    const onResize = () => sync()
+    el.addEventListener('scroll', sync)
+    window.addEventListener('resize', onResize)
+    return () => { el.removeEventListener('scroll', sync); window.removeEventListener('resize', onResize) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list.length])
+
+  const go = (dir) => {
+    const el = scrollerRef.current
+    if (!el) return
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollBy({ left: dir * (el.clientWidth - 24), behavior: reduced ? 'auto' : 'smooth' })
+  }
+
   return (
-    <article className="game-card">
-      <GameArt game={game} />
-      <div className="card-body">
-        <span className="category">{game.category}</span>
-        <h3>{game.name}</h3>
-        <p className="game-meta">{game.description}</p>
-        <div className="card-actions">
-          <button className="card-action" type="button" onClick={() => onHow(game)}>{t.games.how}</button>
-          {action}
-        </div>
+    <>
+      <div className="section-heading">
+        <div><span className="eyebrow">{t.games.eyebrow}</span><h2>{t.games.title}</h2></div>
+        {showArrows && <div className="arrows">
+          <button className="arr" type="button" aria-label={t.games.prevArrow} disabled={atStart} onClick={() => go(-1)}>
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </button>
+          <button className="arr" type="button" aria-label={t.games.nextArrow} disabled={atEnd} onClick={() => go(1)}>
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20"><path d="m7.5 4 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </button>
+        </div>}
       </div>
-    </article>
+      <div className="thumbs" ref={scrollerRef}>
+        {list.map((g, i) => (
+          <button key={g.id} className="thumb" type="button" aria-pressed={i === active} onClick={() => setActive(i)}>
+            <GameArt game={g} outline={i === active} />
+            <span>{g.name}</span>
+          </button>
+        ))}
+      </div>
+    </>
+  )
+}
+
+function JoinDemo({ t, lang }) {
+  const j = t.join
+  const [picked, setPicked] = useState(null)
+  const letters = lang === 'en' ? ['A', 'B', 'C', 'D'] : ['А', 'Б', 'В', 'Г']
+  return (
+    <div className="duo">
+      <div className="screen-mock">
+        <span className="mock-label">{j.bigScreen}</span>
+        <p className="mock-q">{j.question}</p>
+        {picked === null ? <p className="mock-waiting">{j.waiting}</p> : (
+          <div className="res">
+            <p className="mock-result">{picked === j.correctIdx ? j.correctMsg : j.wrongMsg(`${letters[j.correctIdx]}, ${j.options[j.correctIdx]}`)}</p>
+            <a className="gold-button" href="#account">{j.tryDemo}</a>
+          </div>
+        )}
+      </div>
+      <div className="phone-mock">
+        <span className="phone-label">{j.yourAnswer}</span>
+        {j.options.map((opt, i) => (
+          <button key={opt} className={`ans ans-${i}`} type="button" aria-pressed={picked === i} style={{ opacity: picked === null || picked === i || i === 1 ? 1 : .4 }} onClick={() => setPicked(i)}>
+            <span>{letters[i]}</span>{opt}
+          </button>
+        ))}
+        <button type="button" className="again-button" style={{ visibility: picked === null ? 'hidden' : 'visible' }} onClick={() => setPicked(null)}>{j.again}</button>
+      </div>
+    </div>
   )
 }
 
 function Faq({ t }) {
   return (
-    <section id="faq" className="home-section">
+    <section id="faq" className="home-section stage">
       <span className="eyebrow">{t.faq.eyebrow}</span>
       <h2>{t.faq.title}</h2>
       <div className="faq-list">
@@ -88,88 +142,107 @@ function Faq({ t }) {
   )
 }
 
-export function Home({ lang, user, authReady, games, catalogStatus, onRetry, query, onQuery }) {
+export function Home({ lang, user, authReady, games, catalogStatus, onRetry }) {
   const t = T[lang]
-  const [how, setHow] = useState(null)
-  const list = games.map((g) => localize(g, lang))
-  const shown = list.filter((g) => g.name.toLocaleLowerCase(lang).includes(query.trim().toLocaleLowerCase(lang)))
-  const popular = list.length > 2 ? list.slice(0, 2) : []
-  const steps = how ? (t.howto[({ 'loud-races': 'loud', 'evening-quiz': 'quiz', 'greetings-wall': 'wall', ceremony: 'ceremony', 'catch-moment': 'moment', 'photo-tree': 'tree' })[how.id] || 'generic']) : []
+  const list = useMemo(() => games.map((g) => localize(g, lang)), [games, lang])
+  const [active, setActive] = useState(0)
+  useEffect(() => { if (active >= list.length) setActive(0) }, [list.length, active])
+  const activeGame = list[active] || list[0]
+
+  // Колір сторінки (шапка + геро + ціни + питання) змінюється разом з обраною грою.
+  useEffect(() => {
+    const p = activeGame?.palette || DEFAULT_PALETTE
+    const root = document.documentElement.style
+    root.setProperty('--bg', p.bg); root.setProperty('--deep', p.deep); root.setProperty('--ac', p.ac); root.setProperty('--ink', p.ink)
+    return () => { for (const k of ['--bg', '--deep', '--ac', '--ink']) root.removeProperty(k) }
+  }, [activeGame])
+
+  const hero = heroContent(t, lang, user, authReady)
   const a = user?.access || {}
-  const canPlay = a.active || a.pendingDayPasses > 0 || user?.isAdmin
-  const firstName = user ? (user.name || user.email.split('@')[0]) : ''
+  const showDemoHint = user && !(a.active || a.pendingDayPasses > 0 || user.isAdmin) && a.demo?.available
+  const steps = activeGame ? (t.howto[howtoKey[activeGame.id] || 'generic']) : []
+  const action = activeGame ? gameAction(activeGame, user, t) : null
+
   return (
     <main id="top">
-      <section className="home-hero">
+      <section className="hero">
         <div className="hero-copy">
-          <span className="eyebrow"><span className="dot" /> FunHost</span>
-          <h1>{user ? t.hello(firstName) : <>{t.guestTitle.replace('.', '')}<span>.</span></>}</h1>
-          <p>{t.lead}</p>
+          <span className="eyebrow"><span className="dot" /> {hero.eyebrow}</span>
+          <h1>{hero.title}</h1>
+          {hero.lead && <p>{hero.lead}</p>}
+          {(hero.primary || hero.secondary) && <div className="hero-ctas">
+            {hero.primary && <a className="gold-button" href={hero.primary.href}>{hero.primary.label}</a>}
+            {hero.secondary && <a className="text-link" href={hero.secondary.href}>{hero.secondary.label}</a>}
+          </div>}
         </div>
-        <StatusCard t={t} lang={lang} user={user} authReady={authReady} />
+        <div className="hero-shot">
+          {list.map((g, i) => (
+            <img key={g.id} className="shot" alt="" style={{ opacity: i === active ? 1 : 0 }} src={`/games/${g.id}/cover.jpg`} />
+          ))}
+        </div>
       </section>
 
-      <section id="games" className="home-section">
-        <div className="section-heading">
-          <div><span className="eyebrow">{t.games.eyebrow}</span><h2>{t.games.title}</h2></div>
-          {list.length > 3 && <label className="search">
-            <span aria-hidden="true">⌕</span>
-            <input value={query} onChange={(e) => onQuery(e.target.value)} placeholder={t.games.search} aria-label={t.games.search} />
-          </label>}
-        </div>
-        {user && !canPlay && a.demo?.available && <p className="demo-hint">{t.games.demoHint}</p>}
+      <section id="games" className="home-section stage">
         {catalogStatus === 'loading' && <p className="empty" role="status">{t.games.loading}</p>}
         {catalogStatus === 'error' && <div className="empty-panel" role="status">
           <strong>{t.games.error}</strong>
           <button className="small-button" type="button" onClick={onRetry}>{t.games.retry}</button>
         </div>}
-        {popular.length > 0 && <>
-          <h3 className="sub-title">{t.games.popular}</h3>
-          <div className="game-grid">{popular.map((g) => <GameCard key={g.id} game={g} t={t} user={user} onHow={setHow} />)}</div>
-          <h3 className="sub-title">{t.games.all}</h3>
+        {catalogStatus === 'ready' && list.length === 0 && <p className="empty">{t.games.none}</p>}
+        {list.length > 0 && <>
+          {showDemoHint && <p className="demo-hint">{t.games.demoHint}</p>}
+          <GameThumbs list={list} active={active} setActive={setActive} t={t} />
+          {activeGame && <div className="info">
+            <div className="info-copy">
+              <h3>{activeGame.name}</h3>
+              <p>{activeGame.description}</p>
+              {action && <a className="gold-button" href={action.href}>{action.label}</a>}
+            </div>
+            <div>
+              <h4>{t.games.how}</h4>
+              <ol className="howto">{steps.map((s) => <li key={s}>{s}</li>)}</ol>
+            </div>
+          </div>}
         </>}
-        <div className="game-grid">{shown.map((g) => <GameCard key={g.id} game={g} t={t} user={user} onHow={setHow} />)}</div>
-        {catalogStatus === 'ready' && shown.length === 0 && <p className="empty">{t.games.none}</p>}
       </section>
 
-      <section id="tariffs" className="home-section">
-        <span className="eyebrow">{t.tariffs.eyebrow}</span>
+      <section id="join" className="home-section light">
+        <div className="join-grid">
+          <div>
+            <h2>{t.join.title}</h2>
+            <p>{t.join.intro}</p>
+            <div className="join-code-block">
+              <JoinForm lang={lang} compact />
+            </div>
+          </div>
+          <div>
+            <p className="try-label">{t.join.tryLabel}</p>
+            <JoinDemo t={t} lang={lang} />
+          </div>
+        </div>
+      </section>
+
+      <section id="tariffs" className="home-section light stage">
         <h2>{t.tariffs.title}</h2>
         <p className="page-intro">{t.tariffs.intro}</p>
-        <div className="plan-grid">
+        <div className="price-rows">
           {t.tariffs.plans.map((p) => (
-            <article className="plan-card" key={p.name}>
-              <h3>{p.name}</h3>
-              <p className="plan-price">{p.price}</p>
-              <p>{p.text}</p>
-            </article>
+            <div className="price-row" key={p.name}><h3>{p.name}</h3><p className="plan-price">{p.price}</p><p>{p.text}</p></div>
           ))}
         </div>
-        <div className="plan-how">
-          <h3>{t.tariffs.how}</h3>
-          <ol>{t.tariffs.steps.map((s) => <li key={s}>{s}</li>)}</ol>
-          <ContactButtons lang={lang} subject={t.tariffs.subject} />
-          <p className="plan-note">{t.tariffs.note} <a href="#terms">{t.tariffs.terms}</a>.</p>
+        <div className="tariffs-how">
+          <div>
+            <h3>{t.tariffs.how}</h3>
+            <ol>{t.tariffs.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+          </div>
+          <div>
+            <ContactButtons lang={lang} subject={t.tariffs.subject} />
+            <p className="plan-note">{t.tariffs.note} <a href="#terms">{t.tariffs.terms}</a>.</p>
+          </div>
         </div>
       </section>
 
       <Faq t={t} />
-
-      {how && (
-        <div className="modal-backdrop" onClick={() => setHow(null)}>
-          <section className="modal" role="dialog" aria-modal="true" aria-labelledby="how-title" onClick={(e) => e.stopPropagation()}>
-            <button className="close" type="button" autoFocus onClick={() => setHow(null)} aria-label={t.games.close}>×</button>
-            <GameArt game={how} />
-            <div className="modal-body">
-              <span className="category">{how.category}</span>
-              <h2 id="how-title">{how.name}</h2>
-              <p>{how.description}</p>
-              <h3 className="sub-title">{t.games.how}</h3>
-              <ol className="howto">{steps.map((s) => <li key={s}>{s}</li>)}</ol>
-            </div>
-          </section>
-        </div>
-      )}
     </main>
   )
 }
