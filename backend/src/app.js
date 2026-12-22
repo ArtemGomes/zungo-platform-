@@ -38,7 +38,7 @@ const gameHelmet = helmet({
 const covers = ["https://*.dzcdn.net", "https://*.mzstatic.com"];
 const siteHelmet = helmet({ contentSecurityPolicy: { directives: { imgSrc: ["'self'", "data:", ...covers] } } });
 // Великий екран діджея: власне відео з комп'ютера відкривається як blob:.
-const djHelmet = helmet({ contentSecurityPolicy: { directives: { imgSrc: ["'self'", "data:", "blob:"], mediaSrc: ["'self'", "blob:"] } } });
+const djHelmet = helmet({ contentSecurityPolicy: { directives: { imgSrc: ["'self'", "data:", "blob:", ...covers], mediaSrc: ["'self'", "blob:"] } } });
 
 function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false, staticDir, admins = [], telegramToken, telegramWebhookSecret, telegramApi, music }) {
   const app = express();

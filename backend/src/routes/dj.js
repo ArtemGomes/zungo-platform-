@@ -8,6 +8,8 @@ const D = require("../lib/dj");
 const LIVE = ["new", "take"];
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 const song = (r) => ({ id: r.id, title: r.title, artist: r.artist, cover: r.cover, votes: r.votes, status: r.status });
+// Пісню, вписану своїми словами, решта гостей бачить лише після «Беру»: так у черзі не з'явиться чужий жарт.
+const isPublic = (r) => LIVE.includes(r.status) && Boolean(r.artist || r.status === "take");
 const byVotes = (a, b) => b.votes - a.votes || new Date(a.createdAt) - new Date(b.createdAt);
 
 // /mine — діджей (власник акаунта), /q/:code — гість за QR-кодом, без акаунта.
@@ -28,18 +30,20 @@ function createDjRouter({ prisma, jwtSecret, admins = [], bot, music = createMus
   const settings = (p) => ({ code: p.code, name: p.name, phone: p.phone, telegram: p.telegram, instagram: p.instagram, tipUrl: p.tipUrl, ban: p.ban });
   async function state(p) {
     const on = D.isOn(p);
-    const [songs, feedback] = await Promise.all([
-      on ? prisma.songRequest.findMany({ where: { pageId: p.id, status: { in: LIVE } } }) : [],
+    const [all, feedback] = await Promise.all([
+      on ? prisma.songRequest.findMany({ where: { pageId: p.id } }) : [],
       prisma.djFeedback.findMany({ where: { pageId: p.id }, orderBy: { createdAt: "desc" }, take: 200 }),
     ]);
-    return { on, eventTitle: on ? p.eventTitle : "", songs: songs.sort(byVotes).map((r) => ({ ...song(r), by: r.by, dedication: r.dedication })),
+    const full = (r) => ({ ...song(r), by: r.by, dedication: r.dedication });
+    const closed = all.filter((r) => !LIVE.includes(r.status)).sort((a, b) => new Date(b.closedAt || b.createdAt) - new Date(a.closedAt || a.createdAt)).slice(0, 10);
+    return { on, eventTitle: on ? p.eventTitle : "", playing: D.playingNow(p), songs: all.filter((r) => LIVE.includes(r.status)).sort(byVotes).map(full), closed: closed.map(full),
       feedback: feedback.map(({ id, kind, name, text, stars, phone, date, createdAt }) => ({ id, kind, name, text, stars, phone, date, createdAt })) };
   }
 
   router.get("/mine", own, async (req, res) => res.json({ page: settings(req.page), state: await state(req.page), telegram: Boolean(req.user.telegramChatId) }));
   router.get("/mine/state", own, async (req, res) => res.json({ state: await state(req.page) }));
   // Великий екран: лише те, що потрібно йому, раз на кілька секунд.
-  router.get("/mine/screen", own, (req, res) => res.json({ code: req.page.code, on: D.isOn(req.page), tips: Boolean(req.page.tipUrl), shown: D.shownNow(req.page) }));
+  router.get("/mine/screen", own, (req, res) => res.json({ code: req.page.code, on: D.isOn(req.page), tips: Boolean(req.page.tipUrl), shown: D.shownNow(req.page), playing: D.playingNow(req.page) }));
 
   router.put("/mine", own, async (req, res) => {
     const parsed = D.settingsSchema.safeParse(req.body ?? {});
@@ -51,7 +55,7 @@ function createDjRouter({ prisma, jwtSecret, admins = [], bot, music = createMus
     const id = req.page.id;
     if (!req.body?.on) {
       await prisma.songRequest.deleteMany({ where: { pageId: id } });
-      const p = await prisma.djPage.update({ where: { id }, data: { eveningAt: null, eventTitle: "", shown: null } });
+      const p = await prisma.djPage.update({ where: { id }, data: { eveningAt: null, eventTitle: "", shown: null, playing: null } });
       return res.json({ state: await state(p) });
     }
     if (D.isOn(req.page)) return res.json({ state: await state(req.page) });
@@ -64,16 +68,23 @@ function createDjRouter({ prisma, jwtSecret, admins = [], bot, music = createMus
     // Невикористаний «день» починає відлік саме тут, як і при запуску гри.
     if (!isAdmin(req.user, admins) && !(await ensureHostAccess(prisma, req.user.id))) return res.status(403).json({ error: "Доступ закінчився. Оберіть тариф, щоб почати вечір.", code: "payment" });
     await prisma.songRequest.deleteMany({ where: { pageId: id } });
-    const p = await prisma.djPage.update({ where: { id }, data: { eveningAt: new Date(), eventTitle, shown: null } });
+    const p = await prisma.djPage.update({ where: { id }, data: { eveningAt: new Date(), eventTitle, shown: null, playing: null } });
     res.json({ state: await state(p) });
   });
 
   router.post("/mine/songs/:id", own, async (req, res) => {
     const status = String(req.body?.status);
     if (!["new", "take", "done", "no"].includes(status)) return res.status(400).json({ error: "Некоректний запит" });
-    await prisma.songRequest.updateMany({ where: { id: String(req.params.id), pageId: req.page.id }, data: { status } });
-    res.json({ state: await state(req.page) });
+    const where = { id: String(req.params.id), pageId: req.page.id }, live = LIVE.includes(status);
+    await prisma.songRequest.updateMany({ where, data: { status, closedAt: live ? null : new Date() } });
+    const r = await prisma.songRequest.findFirst({ where });
+    let page = req.page;
+    // «Зараз грає» виводить плашку на екран; повернули пісню в чергу — плашка зникає.
+    if (r && status === "done") page = await prisma.djPage.update({ where: { id: page.id }, data: { playing: { id: r.id, title: r.title, artist: r.artist, cover: r.cover, by: r.by, dedication: r.dedication, at: Date.now() } } });
+    else if (r && page.playing && page.playing.id === r.id) page = await prisma.djPage.update({ where: { id: page.id }, data: { playing: null } });
+    res.json({ state: await state(page) });
   });
+  router.delete("/mine/playing", own, async (req, res) => res.json({ state: await state(await prisma.djPage.update({ where: { id: req.page.id }, data: { playing: null } })) }));
   router.post("/mine/songs/:id/show", own, async (req, res) => {
     const r = await prisma.songRequest.findFirst({ where: { id: String(req.params.id), pageId: req.page.id } });
     if (!r || !r.dedication) return res.status(404).json({ error: "Присвяти вже немає" });
@@ -101,12 +112,14 @@ function createDjRouter({ prisma, jwtSecret, admins = [], bot, music = createMus
     if (p.frozen) return { name: p.name, frozen: true, on: false };
     const on = D.isOn(p);
     const songs = on ? await prisma.songRequest.findMany({ where: { pageId: p.id }, include: { voteList: { where: { guest: guest || "" } } } }) : [];
+    const playing = D.playingNow(p), mark = (r) => ({ ...song(r), status: playing && playing.id === r.id ? "playing" : r.status });
     const recent = songs.filter((r) => r.guest === guest && Date.now() - new Date(r.createdAt) < D.SONG_WINDOW_MS);
     return {
       name: p.name, phone: p.phone, telegram: p.telegram, instagram: p.instagram, frozen: false, on, eventTitle: on ? p.eventTitle : "", tipUrl: p.tipUrl,
       left: Math.max(0, D.SONGS_PER_GUEST - recent.length),
-      songs: songs.filter((r) => LIVE.includes(r.status)).sort(byVotes).slice(0, 50).map((r) => ({ ...song(r), voted: r.voteList.length > 0 })),
-      mine: guest ? songs.filter((r) => r.guest === guest).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 10).map(song) : [],
+      playing: playing && { title: playing.title, artist: playing.artist, cover: playing.cover },
+      songs: songs.filter(isPublic).sort(byVotes).slice(0, 50).map((r) => ({ ...song(r), voted: r.voteList.length > 0 })),
+      mine: guest ? songs.filter((r) => r.guest === guest).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 10).map(mark) : [],
     };
   }
   router.get("/q/:code", limit(6000), guestPage, async (req, res) => res.json(await guestState(req.page, req.guest)));

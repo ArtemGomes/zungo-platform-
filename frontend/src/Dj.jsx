@@ -40,6 +40,28 @@ function useQr(url) {
 
 const Art = ({ s }) => (s.cover ? <img className="dj-art" src={s.cover} alt="" loading="lazy" /> : <span className="dj-art" aria-hidden="true">{(s.artist || s.title).slice(0, 1).toUpperCase()}</span>)
 
+function NowPlaying({ playing, show, hide }) {
+  return (
+    <div className="dj-now">
+      <Art s={playing} />
+      <div className="dj-song"><p>Зараз грає, на екрані 3 хвилини</p><h3>{playing.title}</h3><p>{[playing.artist, playing.by].filter(Boolean).join(', ')}</p></div>
+      <div className="dj-row">
+        {playing.dedication && <button type="button" onClick={show}>Присвята на екран</button>}
+        <button type="button" onClick={hide}>Прибрати з екрана</button>
+      </div>
+    </div>
+  )
+}
+
+function Closed({ songs, act }) {
+  return (
+    <details className="dj-closed">
+      <summary>Прибрані з черги: {songs.length}</summary>
+      <ul>{songs.map((s) => <li key={s.id}><span><b>{s.title}</b>{s.artist && `, ${s.artist}`} ({s.status === 'done' ? 'зіграно' : 'відхилено'})</span><button type="button" onClick={() => act(s, 'take')}>Повернути</button></li>)}</ul>
+    </details>
+  )
+}
+
 function Queue({ songs, on, act }) {
   if (!songs.length) return <p className="dj-empty">{on ? 'Черга порожня. Щойно гість замовить пісню, вона з’явиться тут.' : 'Почніть вечір, і гості зможуть замовляти пісні за QR-кодом.'}</p>
   return (
@@ -49,7 +71,7 @@ function Queue({ songs, on, act }) {
           <Art s={s} />
           <div className="dj-song">
             <h3>{s.title}</h3>
-            <p>{s.artist || 'Вписано своїми словами'}</p>
+            <p>{s.artist || (s.status === 'new' ? 'Вписано своїми словами. Гості побачать після «Беру»' : 'Вписано своїми словами')}</p>
             <p>{s.by}, {votes(s.votes)}{s.status === 'take' && <b>, взято</b>}</p>
             {s.dedication && <blockquote>{s.dedication}</blockquote>}
           </div>
@@ -57,7 +79,7 @@ function Queue({ songs, on, act }) {
             <a className="dj-spotify" href={spotify(s)} target="_blank" rel="noopener noreferrer">Відкрити в Spotify</a>
             <div>
               {s.status === 'new' && <button type="button" onClick={() => act(s, 'take')}>Беру</button>}
-              <button type="button" onClick={() => act(s, 'done')}>Зіграно</button>
+              <button type="button" onClick={() => act(s, 'done')}>Зараз грає</button>
               <button type="button" onClick={() => act(s, 'no')}>Ні</button>
               {s.dedication && <button type="button" onClick={() => act(s, 'show')}>Присвята на екран</button>}
             </div>
@@ -153,6 +175,41 @@ function GuestPage({ page, save }) {
   )
 }
 
+// Нове замовлення видно й з іншої вкладки: лічильник у назві та, за бажанням, тихий сигнал.
+const SOUND = 'fh-dj-sound'
+function ping(ctx) {
+  const at = ctx.currentTime
+  for (const [f, d] of [[880, 0], [1320, 0.12]]) {
+    const o = ctx.createOscillator(), g = ctx.createGain()
+    o.frequency.value = f; g.gain.setValueAtTime(0, at + d); g.gain.linearRampToValueAtTime(0.08, at + d + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, at + d + 0.35)
+    o.connect(g).connect(ctx.destination); o.start(at + d); o.stop(at + d + 0.4)
+  }
+}
+function useNews(state) {
+  const [sound, setSound] = useState(() => { try { return localStorage.getItem(SOUND) === '1' } catch { return false } })
+  const ctx = useRef(null), known = useRef(null), missed = useRef(0), title = useRef(document.title)
+  const wake = useCallback(() => { try { ctx.current ??= new AudioContext(); ctx.current.resume() } catch { /* звук недоступний */ } }, [])
+  useEffect(() => {
+    if (!sound) return undefined
+    window.addEventListener('pointerdown', wake); return () => window.removeEventListener('pointerdown', wake) // звук дозволений лише після дотику до сторінки
+  }, [sound, wake])
+  useEffect(() => {
+    if (!state) return
+    const ids = [...state.songs, ...state.feedback].map((x) => x.id), old = known.current
+    known.current = new Set([...(old || []), ...ids, ...(state.closed || []).map((x) => x.id)])
+    const fresh = old ? ids.filter((id) => !old.has(id)).length : 0
+    if (!fresh) return
+    if (sound && ctx.current) ping(ctx.current)
+    if (document.hidden) { missed.current += fresh; document.title = `(${missed.current}) ${title.current}` }
+  }, [state, sound])
+  useEffect(() => {
+    const base = title.current, seen = () => { if (!document.hidden) { missed.current = 0; document.title = base } }
+    document.addEventListener('visibilitychange', seen); return () => { document.removeEventListener('visibilitychange', seen); document.title = base }
+  }, [])
+  const toggle = () => { const next = !sound; setSound(next); try { localStorage.setItem(SOUND, next ? '1' : '0') } catch { /* сховище недоступне */ } if (next) { wake(); if (ctx.current) ping(ctx.current) } }
+  return [sound, toggle]
+}
+
 const iso = (shift) => { const d = new Date(); d.setDate(d.getDate() + shift); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 function StartEvening({ user, onStart, busy }) {
@@ -180,6 +237,7 @@ export function DjPage({ user }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [sound, toggleSound] = useNews(state)
   const turn = useRef(0) // відповідь на старий запит не має перекрити свіжу дію
 
   const load = useCallback(async () => {
@@ -192,7 +250,6 @@ export function DjPage({ user }) {
   useEffect(() => {
     if (!page) return undefined
     const id = setInterval(async () => {
-      if (document.hidden) return
       const n = turn.current, r = await api('/api/dj/mine/state')
       if (r.ok && n === turn.current) setState(r.data.state)
     }, 3000)
@@ -213,8 +270,9 @@ export function DjPage({ user }) {
     if (r.ok && on) setTab('queue')
   }
   async function act(s, what) {
+    if (what === 'hide') { await send('/playing', { method: 'DELETE' }); return }
     if (what === 'show') { const r = await send(`/songs/${s.id}/show`, { method: 'POST' }); if (r.ok) setNotice('Присвята на екрані на 10 секунд.'); return }
-    if (what !== 'take') setState((v) => ({ ...v, songs: v.songs.filter((x) => x.id !== s.id) }))
+    if (what === 'done' || what === 'no') setState((v) => ({ ...v, songs: v.songs.filter((x) => x.id !== s.id) }))
     await send(`/songs/${s.id}`, { method: 'POST', body: { status: what } })
   }
   async function save(next) {
@@ -235,6 +293,7 @@ export function DjPage({ user }) {
         </div>
         <div className="dj-row">
           <a href={SCREEN} target="_blank" rel="noopener noreferrer">Відкрити великий екран</a>
+          <button type="button" aria-pressed={sound} onClick={toggleSound}>{sound ? 'Сигнал увімкнено' : 'Сигнал вимкнено'}</button>
           {state.on && <button type="button" disabled={busy} onClick={() => { if (window.confirm('Завершити вечір? Черга пісень очиститься, відгуки й заявки залишаться.')) evening(false) }}>Завершити вечір</button>}
         </div>
       </div>
@@ -243,7 +302,9 @@ export function DjPage({ user }) {
       <div className="dj-tabs" role="group" aria-label="Розділи">
         {tabs.map(([id, label, n]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}{n > 0 && ` ${n}`}</button>)}
       </div>
+      {tab === 'queue' && state.playing && <NowPlaying playing={state.playing} show={() => act(state.playing, 'show')} hide={() => act(state.playing, 'hide')} />}
       {tab === 'queue' && <Queue songs={state.songs} on={state.on} act={act} />}
+      {tab === 'queue' && state.closed?.length > 0 && <Closed songs={state.closed} act={act} />}
       {tab === 'ban' && <Ban page={page} save={save} />}
       {tab === 'feedback' && <Feedback items={state.feedback} telegram={telegram} onDelete={(f) => send(`/feedback/${f.id}`, { method: 'DELETE' })} />}
       {tab === 'guest' && <GuestPage page={page} save={save} />}
