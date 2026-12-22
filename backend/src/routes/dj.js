@@ -1,7 +1,7 @@
 const express = require("express");
 const { rateLimit } = require("express-rate-limit");
 const { createRequireAuth } = require("../middleware/requireAuth");
-const { hasPaidAccess, ensureHostAccess, isAdmin } = require("../lib/access");
+const { ensureHostAccess, isAdmin } = require("../lib/access");
 const { createMusic, trackKey } = require("../lib/music");
 const D = require("../lib/dj");
 
@@ -20,8 +20,9 @@ function createDjRouter({ prisma, jwtSecret, admins = [], bot, music = createMus
   // ---- Діджей ----
   const own = [requireAuth, async (req, res, next) => {
     if (!req.user.emailVerifiedAt) return res.status(403).json({ error: "Спершу підтвердьте пошту — лист уже у вашій скриньці.", code: "unverified" });
-    if (!(await hasPaidAccess(prisma, req.user, admins))) return res.status(403).json({ error: "Розділ для діджея доступний з будь-яким тарифом.", code: "payment" });
-    req.page = await D.ensureDjPage(prisma, req.user);
+    const page = await prisma.djPage.findUnique({ where: { userId: req.user.id } });
+    if (!(await D.canUse(prisma, req.user, admins, page))) return res.status(403).json({ error: "Розділ для діджея доступний з будь-яким тарифом.", code: "payment" });
+    req.page = page || (await D.ensureDjPage(prisma, req.user));
     next();
   }];
   const settings = (p) => ({ code: p.code, name: p.name, phone: p.phone, telegram: p.telegram, instagram: p.instagram, tipUrl: p.tipUrl, ban: p.ban });
@@ -93,15 +94,16 @@ function createDjRouter({ prisma, jwtSecret, admins = [], bot, music = createMus
     req.guest = /^[A-Za-z0-9_-]{16,64}$/.test(key) ? D.hashGuest(key) : null;
     next();
   }
-  const open = (req, res, next) => (req.page.frozen ? res.status(403).json({ error: "Зараз це недоступно. Напишіть діджею напряму." }) : req.guest ? next() : res.status(400).json({ error: "Оновіть сторінку й спробуйте ще раз." }));
+  const open = (req, res, next) => (req.page.frozen ? res.status(403).json({ error: "Ця сторінка зараз недоступна." }) : req.guest ? next() : res.status(400).json({ error: "Оновіть сторінку й спробуйте ще раз." }));
   const evening = (req, res, next) => (D.isOn(req.page) ? next() : res.status(409).json({ error: "Вечір уже завершено, пісні більше не приймають.", code: "off" }));
 
   async function guestState(p, guest) {
-    const on = !p.frozen && D.isOn(p);
+    if (p.frozen) return { name: p.name, frozen: true, on: false };
+    const on = D.isOn(p);
     const songs = on ? await prisma.songRequest.findMany({ where: { pageId: p.id }, include: { voteList: { where: { guest: guest || "" } } } }) : [];
     const recent = songs.filter((r) => r.guest === guest && Date.now() - new Date(r.createdAt) < D.SONG_WINDOW_MS);
     return {
-      name: p.name, phone: p.phone, telegram: p.telegram, instagram: p.instagram, frozen: p.frozen, on, eventTitle: on ? p.eventTitle : "", tipUrl: p.frozen ? "" : p.tipUrl,
+      name: p.name, phone: p.phone, telegram: p.telegram, instagram: p.instagram, frozen: false, on, eventTitle: on ? p.eventTitle : "", tipUrl: p.tipUrl,
       left: Math.max(0, D.SONGS_PER_GUEST - recent.length),
       songs: songs.filter((r) => LIVE.includes(r.status)).sort(byVotes).slice(0, 50).map((r) => ({ ...song(r), voted: r.voteList.length > 0 })),
       mine: guest ? songs.filter((r) => r.guest === guest).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 10).map(song) : [],

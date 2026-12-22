@@ -184,7 +184,8 @@ export function DjPage({ user }) {
 
   const load = useCallback(async () => {
     const r = await api('/api/dj/mine')
-    if (r.ok) { setPage(r.data.page); setState(r.data.state); setTelegram(r.data.telegram); setError('') } else setError(r.data.error || 'Не вдалося завантажити. Спробуйте ще раз.')
+    if (r.ok) { setPage(r.data.page); setState(r.data.state); setTelegram(r.data.telegram); setError('') } else if (r.data.code === 'payment') window.location.replace('#tariffs')
+    else setError(r.data.error || 'Не вдалося завантажити. Спробуйте ще раз.')
   }, [])
   // eslint-disable-next-line react-hooks/set-state-in-effect -- перше завантаження з сервера
   useEffect(() => { load() }, [load])

@@ -27,8 +27,8 @@
   const V = {
     home: (d) => {
       const tip = d.tipUrl ? `<a href="${esc(d.tipUrl)}" target="_blank" rel="noopener">Подякувати чайовими</a>` : ''
+      if (d.frozen) return `<header class="who"><h1>${esc(d.name)}</h1></header><p class="info">Ця сторінка зараз недоступна.</p>`
       const head = `<header class="who"><h1>${esc(d.name)}</h1><p>${d.eventTitle ? esc(d.eventTitle) : d.on ? 'Діджей вашого вечора' : 'Діджей на ваше свято'}</p></header>`
-      if (d.frozen) return `${head}<div class="acts">${contacts(d) || '<p class="hint">Контактів поки немає.</p>'}</div>`
       if (d.on) return `${head}<button class="main" data-go="song">Замовити пісню</button><div class="acts">${tip}<button data-go="review">Залишити відгук</button><button data-go="lead">Запросити діджея на своє свято</button></div>${mine(d)}<h2>Що замовляють</h2>${queue(d)}`
       return `${head}<p class="info">Зараз вечір не йде, тому пісні замовити не можна.</p><button class="main" data-go="lead">Запросити діджея на своє свято</button><div class="acts"><button data-go="review">Залишити відгук</button>${tip}${contacts(d)}</div>`
     },
@@ -63,7 +63,7 @@
   }
   async function load() {
     const r = await call('')
-    if (r.ok) { const was = S.d; S.d = r.data; document.title = r.data.name; if (was && was.on && !r.data.on && ['song', 'send', 'sent'].includes(S.view)) return go('home'); if (!was || S.view === 'home' || S.view === 'sent') { if (!was || JSON.stringify(was) !== JSON.stringify(r.data)) draw() } }
+    if (r.ok) { const was = S.d; S.d = r.data; document.title = r.data.name; if (was && ((r.data.frozen && S.view !== 'home') || (was.on && !r.data.on && ['song', 'send', 'sent'].includes(S.view)))) return go('home'); if (!was || S.view === 'home' || S.view === 'sent') { if (!was || JSON.stringify(was) !== JSON.stringify(r.data)) draw() } }
     else if (!S.d) root.innerHTML = `<h1>${r.status === 404 ? 'QR-код не працює' : 'Не вдалося відкрити'}</h1><p>${esc(r.data.error || 'Спробуйте ще раз за хвилину.')}</p>${r.status === 404 ? '' : '<button class="main" data-retry>Спробувати ще раз</button>'}`
   }
 

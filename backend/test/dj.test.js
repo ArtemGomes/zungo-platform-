@@ -114,7 +114,7 @@ test("dj: feedback, contacts after access ends, tip links, purge", async (t) => 
 
   prisma.subscription.rows[0].status = "CANCELED";
   const frozen = (await s.call(q, { guest: "g1" })).data;
-  assert.deepEqual([frozen.frozen, frozen.telegram, frozen.tipUrl], [true, "dj_andrii", ""], "лишаються тільки контакти");
+  assert.deepEqual(frozen, { name: "DJ", frozen: true, on: false }, "закрита сторінка не показує контактів");
   assert.equal((await s.call(`${q}/lead`, { guest: "g1", body: { name: "Ігор", phone: "+380671234567" } })).status, 403);
   assert.equal((await s.call("/q/zzzzzzzz")).status, 404);
 
@@ -132,4 +132,17 @@ test("music: cache, fallback catalogue and outage", async () => {
   assert.equal(n, 1, "повторний запит береться з кешу"); assert.equal(m.get("i1").title, "обійми");
   assert.equal(await createMusic({ providers: [async () => { throw new Error("x"); }] }).search("щось"), null);
   assert.equal(D.isBanned(["ABBA"], "Dancing Queen", "ABBA"), true); assert.equal(D.isBanned(["мир"], "Тимур", "Мирослава"), false);
+});
+
+test("dj: after access ends the page works till the end of the day or of the running evening", async () => {
+  const prisma = fakePrisma(), user = prisma.user.rows[0], sub = prisma.subscription.rows[0];
+  Object.assign(sub, { status: "ACTIVE", endsAt: new Date("2026-12-22T18:00:00Z") }); // 20:00 за Києвом
+  const at = (iso, eveningAt = null) => D.canUse(prisma, user, [], { eveningAt: eveningAt && new Date(eveningAt) }, new Date(iso));
+  assert.equal(await at("2026-12-22T21:59:00Z"), true, "23:59 того ж дня");
+  assert.equal(await at("2026-12-22T22:01:00Z"), false, "00:01 наступного дня");
+  assert.equal(await at("2026-12-22T23:30:00Z", "2026-12-22T17:00:00Z"), true, "вечір ще йде");
+  assert.equal(await at("2026-12-22T23:30:00Z", "2026-12-22T19:00:00Z"), false, "вечір почали вже без доступу");
+  assert.equal(await at("2026-12-23T17:30:00Z", "2026-12-22T17:00:00Z"), false, "забутий вечір не подовжує доступ");
+  sub.status = "CANCELED";
+  assert.equal(await at("2026-12-22T19:00:00Z"), false, "скасований доступ без відстрочки");
 });

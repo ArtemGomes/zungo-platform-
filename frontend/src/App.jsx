@@ -374,7 +374,8 @@ function App() {
 
   // Сторінка для замовника, таймінги й розділ діджея лише для оплаченого доступу, решту ведемо до тарифів.
   useEffect(() => {
-    if (paidPages.includes(hashPath) && user && !hasPaidAccess(user)) window.location.replace('#tariffs')
+    // Розділ діджея перевіряє сервер: після кінця доступу він працює ще до кінця доби.
+    if (paidPages.includes(hashPath) && hashPath !== 'dj' && user && !hasPaidAccess(user)) window.location.replace('#tariffs')
   }, [hashPath, user])
 
   async function saveName(value) {
@@ -458,7 +459,7 @@ function App() {
           : user ? hasPaidAccess(user) && <TimingsPage user={user} id={timingId} /> : <AccountPage notice="Увійдіть, щоб складати таймінги." onAuth={handleAuth} />
       ) : inDj ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
-          : user ? hasPaidAccess(user) && <DjPage user={user} /> : <AccountPage notice="Увійдіть, щоб відкрити розділ для діджея." onAuth={handleAuth} />
+          : user ? <DjPage user={user} /> : <AccountPage notice="Увійдіть, щоб відкрити розділ для діджея." onAuth={handleAuth} />
       ) : inJoin ? <JoinPage lang={lang} /> : (inAdmin || inAccount) && authPending ? (
         <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
       ) : inAdmin ? (

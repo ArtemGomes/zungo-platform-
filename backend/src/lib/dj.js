@@ -2,7 +2,7 @@
 const crypto = require("crypto");
 const { z } = require("zod");
 const { hostPageSchema } = require("./hostPage");
-const { hasPaidAccess } = require("./access");
+const { hasPaidAccess, listSubscriptions } = require("./access");
 const { norm } = require("./music");
 
 const EVENING_MS = 16 * 60 * 60 * 1000; // забутий вечір закривається сам
@@ -56,12 +56,23 @@ const isOn = (p, now = Date.now()) => Boolean(p.eveningAt && now - new Date(p.ev
 const shownNow = (p, now = Date.now()) => (isOn(p, now) && p.shown && now - p.shown.at < SHOW_MS ? p.shown : null);
 const isBanned = (ban, title, artist) => { const h = ` ${norm(`${title} ${artist}`)} `; return ban.some((b) => h.includes(` ${norm(b)} `)); };
 
-// null — такого коду немає. frozen: доступ закінчився, гість бачить лише ім'я та контакти (QR на картках не стає «мертвим»).
+// Доступ закінчився посеред свята: QR і черга працюють до кінця цієї доби (за Києвом),
+// а якщо вечір почали ще з доступом і він досі йде — до його завершення.
+const kyivDay = (d) => new Date(d).toLocaleDateString("sv-SE", { timeZone: "Europe/Kyiv" });
+async function canUse(prisma, user, admins, page, now = new Date()) {
+  if (await hasPaidAccess(prisma, user, admins, now)) return true;
+  const ended = (await listSubscriptions(prisma, user.id)).filter((s) => s.status === "ACTIVE" && s.endsAt && s.endsAt <= now).map((s) => s.endsAt.getTime());
+  if (!ended.length) return false;
+  const last = Math.max(...ended);
+  return kyivDay(last) === kyivDay(now) || Boolean(page && isOn(page, now.getTime()) && new Date(page.eveningAt).getTime() < last);
+}
+
+// null — такого коду немає. frozen: доступ закінчився, сторінка закрита й сама відкриється за тим самим кодом, щойно доступ з'явиться.
 async function findGuestPage(prisma, code, admins = []) {
   if (!/^[a-z0-9]{8}$/.test(String(code))) return null;
   const p = await prisma.djPage.findUnique({ where: { code: String(code) }, include: { user: { select: { id: true, email: true, status: true, emailVerifiedAt: true, telegramChatId: true } } } });
   if (!p || p.user?.status !== "ACTIVE") return null;
-  return { ...p, frozen: !(await hasPaidAccess(prisma, p.user, admins)) };
+  return { ...p, frozen: !(await canUse(prisma, p.user, admins, p)) };
 }
 
 async function purge(prisma, now = Date.now()) {
@@ -76,4 +87,4 @@ function startPurge(prisma) {
   setInterval(run, 60 * 60 * 1000).unref();
 }
 
-module.exports = { SONGS_PER_GUEST, SONG_WINDOW_MS, MAX_QUEUE, MAX_FEEDBACK, SHOW_MS, EVENING_MS, settingsSchema, songSchema, reviewSchema, leadSchema, hashGuest, ensureDjPage, isOn, shownNow, isBanned, findGuestPage, purge, startPurge };
+module.exports = { SONGS_PER_GUEST, SONG_WINDOW_MS, MAX_QUEUE, MAX_FEEDBACK, SHOW_MS, EVENING_MS, settingsSchema, songSchema, reviewSchema, leadSchema, hashGuest, ensureDjPage, isOn, shownNow, isBanned, canUse, findGuestPage, purge, startPurge };
