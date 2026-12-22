@@ -6,6 +6,8 @@ const { createApp } = require("../src/app");
 const { createMusic } = require("../src/lib/music");
 const D = require("../src/lib/dj");
 const F = require("../src/lib/djForm");
+const { createStorage, presign } = require("../src/lib/storage");
+const { createDjFiles } = require("../src/lib/djFiles");
 
 const SECRET = "x".repeat(40);
 const cookie = (id) => `funhost_token=${jwt.sign({ sub: id }, SECRET)}`;
@@ -14,7 +16,7 @@ const cookie = (id) => `funhost_token=${jwt.sign({ sub: id }, SECRET)}`;
 function table(defaults = {}, unique = []) {
   const rows = []; let n = 0;
   const ok = (r, w = {}) => Object.entries(w).every(([k, v]) => (v && typeof v === "object" && !(v instanceof Date)
-    ? ("not" in v ? r[k] !== v.not && r[k] !== undefined : v.in ? v.in.includes(r[k]) : v.gt ? r[k] > v.gt : r[k] != null && r[k] < v.lt) : r[k] === v));
+    ? ("not" in v ? r[k] !== v.not && r[k] !== undefined && (!("lt" in v) || r[k] < v.lt) : v.in ? v.in.includes(r[k]) : v.gt ? r[k] > v.gt : r[k] != null && r[k] < v.lt) : r[k] === v));
   const set = (r, data) => { for (const [k, v] of Object.entries(data)) r[k] = v && v.increment !== undefined ? r[k] + v.increment : v; return r; };
   return {
     rows,
@@ -45,10 +47,10 @@ function fakePrisma() {
 }
 const CATALOG = [["d1", "Обійми", "Океан Ельзи"], ["d2", "Despacito", "Luis Fonsi"], ["d3", "Perfect", "Ed Sheeran"], ["d4", "September", "Earth, Wind & Fire"], ["d5", "Hello", "Adele"]].map(([id, title, artist]) => ({ id, title, artist, cover: "" }));
 
-async function start(prisma) {
+async function start(prisma, extra = {}) {
   delete process.env.DATABASE_URL;
   const music = createMusic({ providers: [async (q) => CATALOG.filter((t) => `${t.title} ${t.artist}`.toLowerCase().includes(q))] });
-  const server = http.createServer(createApp({ prisma, mailer: {}, jwtSecret: SECRET, frontendUrl: "https://funhost.app", admins: [], staticDir: "/nonexistent", music }));
+  const server = http.createServer(createApp({ prisma, mailer: {}, jwtSecret: SECRET, frontendUrl: "https://funhost.app", admins: [], staticDir: "/nonexistent", music, ...extra }));
   await new Promise((r) => server.listen(0, r));
   const call = async (path, { method, ck, body, guest } = {}) => {
     const res = await fetch(`http://localhost:${server.address().port}/api/dj${path}`, { method: method || (body ? "POST" : "GET"), headers: { ...(ck && { cookie: cookie(ck) }), ...(guest && { "x-guest-key": guest.padEnd(20, "0") }), ...(body && { "content-type": "application/json" }) }, body: body && JSON.stringify(body) });
@@ -243,4 +245,49 @@ test("dj form: customer fills it by link, the DJ sees one summary of changes", a
   prisma.subscription.rows[0].status = "PENDING";
   assert.equal((await s.call(`/mine/forms/${form.id}`, { ck: "u1", method: "DELETE" })).data.forms.length, 0);
   assert.equal((await s.call(a)).status, 404);
+});
+
+test("storage: signature matches the published AWS example", () => {
+  const url = presign({ host: "examplebucket.s3.amazonaws.com", path: "/test.txt", region: "us-east-1", accessKeyId: "AKIAIOSFODNN7EXAMPLE", secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", expires: 86400, now: new Date("2013-05-24T00:00:00Z") });
+  assert.match(url, /X-Amz-Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404$/);
+  assert.equal(createStorage({}).enabled, false);
+});
+
+test("dj form: customer's own track goes to storage, only the DJ gets a link, leftovers are removed", async (t) => {
+  const objects = new Map(), at = new Date(Date.now() - 3 * 24 * 3600 * 1000);
+  const storage = createStorage({ R2_ACCOUNT_ID: "acc", R2_ACCESS_KEY_ID: "k", R2_SECRET_ACCESS_KEY: "s", R2_BUCKET: "b" }, { fetch: async (url, { method }) => {
+    const u = new URL(url), key = u.pathname.split("/").slice(2).join("/");
+    if (method === "HEAD") return new Response(null, objects.has(key) ? { status: 200, headers: { "content-length": String(objects.get(key)) } } : { status: 404 });
+    if (method === "DELETE") { objects.delete(key); return new Response(null, { status: 204 }); }
+    return new Response(`<R><IsTruncated>false</IsTruncated>${[...objects.keys()].map((k) => `<Contents><Key>${k}</Key><LastModified>${at.toISOString()}</LastModified></Contents>`).join("")}</R>`);
+  } });
+  const prisma = fakePrisma(), s = await start(prisma, { storage }); t.after(s.close);
+  const { form } = (await s.call("/mine/forms", { ck: "u1", body: { names: "Оля", date: "2027-02-13" } })).data, a = `/a/${form.code}`;
+  await s.call(a, { body: { op: "type", type: "wedding" } });
+  assert.equal((await s.call(a)).data.files, true);
+  for (const bad of [{ name: "x.exe", size: 5 }, { name: "x.mp3", size: 60e6 }]) assert.equal((await s.call(`${a}/upload`, { body: bad })).status, 400);
+  const upload = async (name, size = 1000) => { const r = (await s.call(`${a}/upload`, { body: { name, size: 1000 } })).data; const key = new URL(r.url).pathname.slice(3); if (size) objects.set(key, size); return { ticket: r.ticket, key }; };
+
+  const lost = await upload("нарізка.mp3", 0);
+  assert.equal((await s.call(a, { body: { op: "song", mom: "first", song: { file: lost.ticket } } })).status, 400, "файл не долетів");
+  const huge = await upload("велике.wav", 60e6);
+  assert.equal((await s.call(a, { body: { op: "song", mom: "first", song: { file: huge.ticket } } })).status, 400); assert.equal(objects.has(huge.key), false);
+  const one = await upload("Наша нарізка.mp3"), r = await s.call(a, { body: { op: "song", mom: "first", song: { file: one.ticket } } });
+  const song = r.data.form.mom.first.song;
+  assert.equal(song.title, "Наша нарізка"); assert.deepEqual(song.file, { ext: "mp3", size: 1000 }, "ключ файлу не видно");
+  assert.equal((await s.call(a, { body: { op: "add", list: "want", song: { file: one.ticket } } })).status, 400, "той самий файл двічі");
+
+  const get = (id, ck) => fetch(`${s.url}/mine/forms/${form.id}/file/${id}?download=1`, { redirect: "manual", headers: ck ? { cookie: cookie(ck) } : {} });
+  assert.equal((await get(song.id)).status, 401);
+  const link = await get(song.id, "u1"); assert.equal(link.status, 302); assert.match(link.headers.get("location"), /^https:\/\/acc\.r2\.cloudflarestorage\.com\/b\/forms\/.*attachment/);
+
+  const two = await upload("друга.wav");
+  await s.call(a, { body: { op: "song", mom: "first", song: { file: two.ticket } } }); await new Promise((x) => setTimeout(x, 20));
+  assert.equal(objects.has(one.key), false, "замінений файл видалено"); assert.equal(prisma.djForm.rows[0].hasFiles, true);
+
+  objects.set("forms/gone/x.mp3", 5); await upload("кинуте.mp3");
+  const files = createDjFiles({ prisma, storage, jwtSecret: SECRET });
+  await files.purge(); assert.deepEqual([...objects.keys()], [two.key], "лишився тільки потрібний файл");
+  await files.purge(Date.parse("2027-03-20")); assert.equal(objects.size, 0, "30 днів після свята");
+  assert.equal(prisma.djForm.rows[0].data.mom.first.song.expired, true); assert.equal(prisma.djForm.rows[0].data.mom.first.song.title, "друга");
 });

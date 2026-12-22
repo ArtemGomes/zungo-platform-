@@ -2,14 +2,18 @@ const express = require("express");
 const { createRequireAuth } = require("../middleware/requireAuth");
 const D = require("../lib/dj");
 const F = require("../lib/djForm");
+const Files = require("../lib/djFiles");
 
 // /mine/forms — діджей, /a/:code — замовник за посиланням, без акаунта.
-function createDjFormsRouter({ prisma, jwtSecret, admins = [], music, notifier }) {
+function createDjFormsRouter({ prisma, jwtSecret, admins = [], music, notifier, files }) {
   const router = express.Router();
   const bad = (res, parsed) => res.status(400).json({ error: parsed.error.issues[0]?.message || "Перевірте поля" });
   router.use((req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
 
-  const view = (f) => ({ type: f.type, names: f.names, date: f.date, ...f.data, groups: F.groups(f), exits: F.EXITS });
+  // Назовні йде лише розмір файлу, а не його місце у сховищі.
+  const open = (s) => (s?.file ? { ...s, file: { ext: s.file.ext, size: s.file.size } } : s);
+  const data = (d) => ({ ...d, want: d.want.map(open), stop: d.stop.map(open), mom: Object.fromEntries(Object.entries(d.mom).map(([k, m]) => [k, m.song ? { ...m, song: open(m.song) } : m])) });
+  const view = (f) => ({ type: f.type, names: f.names, date: f.date, ...data(f.data), groups: F.groups(f), exits: F.EXITS });
 
   // ---- Діджей ----
   const own = D.ownPage({ prisma, requireAuth: createRequireAuth({ prisma, jwtSecret }), admins });
@@ -43,7 +47,14 @@ function createDjFormsRouter({ prisma, jwtSecret, admins = [], music, notifier }
   });
   router.delete("/mine/forms/:id", mine, async (req, res) => {
     await prisma.djForm.deleteMany({ where: { id: req.form.id } });
+    files.cleanup(req.form.data);
     res.json({ forms: await rows(req.page.id) });
+  });
+
+  router.get("/mine/forms/:id/file/:song", mine, (req, res) => {
+    const d = req.form.data, s = [...d.want, ...Object.values(d.mom).map((m) => m.song)].find((x) => x?.id === req.params.song);
+    if (!s?.file || !files.enabled) return res.status(404).json({ error: "Файл уже видалено." });
+    res.redirect(302, files.link(s, req.query.download === "1"));
   });
 
   // ---- Замовник. Анкета працює й тоді, коли тариф діджея закінчився: відповіді не мають губитися. ----
@@ -53,13 +64,21 @@ function createDjFormsRouter({ prisma, jwtSecret, admins = [], music, notifier }
     return f && f.page.user?.status === "ACTIVE" ? f : null;
   };
   const gone = (res) => res.status(404).json({ error: "Ця анкета більше не працює. Напишіть своєму діджею.", code: "gone" });
-  const forGuest = (f) => ({ dj: f.page.name, form: view(f) });
+  const forGuest = (f) => ({ dj: f.page.name, files: files.enabled, form: view(f) });
 
   router.get("/a/:code", D.perPage(300), async (req, res) => { const f = await find(req.params.code); return f ? res.json(forGuest(f)) : gone(res); });
   router.get("/a/:code/search", D.perPage(120), async (req, res) => {
     if (!(await find(req.params.code))) return gone(res);
     const found = await music.search(String(req.query.q || "").slice(0, 80));
     res.json({ off: found === null, tracks: found || [] });
+  });
+  router.post("/a/:code/upload", D.perPage(20), async (req, res) => {
+    const f = await find(req.params.code);
+    if (!f) return gone(res);
+    if (!files.enabled) return res.status(503).json({ error: "Завантаження зараз не працює. Спробуйте пізніше." });
+    const parsed = Files.uploadSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return bad(res, parsed);
+    try { res.json(files.ticket(f, parsed.data)); } catch (e) { if (!e.user) throw e; res.status(400).json({ error: e.message, code: e.code }); }
   });
   router.post("/a/:code", D.perPage(120), async (req, res) => {
     const parsed = F.opSchema.safeParse(req.body ?? {});
@@ -68,10 +87,16 @@ function createDjFormsRouter({ prisma, jwtSecret, admins = [], music, notifier }
       const f = await find(req.params.code);
       if (!f) return gone(res);
       let r;
-      try { r = F.apply(f, parsed.data, { music }); } catch (e) { if (!e.user) throw e; return res.status(400).json({ error: e.message, code: e.code }); }
+      try {
+        const ticket = parsed.data.song?.file;
+        if (ticket && parsed.data.list === "stop") return res.status(400).json({ error: "Не вийшло. Спробуйте ще раз." });
+        r = F.apply(f, parsed.data, { music, file: ticket && (await files.accept(f, ticket)) });
+        r.data.hasFiles = Files.keys(r.data.data).length > 0;
+      } catch (e) { if (!e.user) throw e; return res.status(400).json({ error: e.message, code: e.code }); }
       if (r.touched) {
         const { count } = await prisma.djForm.updateMany({ where: { id: f.id, version: f.version }, data: r.data });
         if (!count) continue; // наречена й наречений зберегли одночасно — повторюємо на свіжих даних
+        files.cleanup(f.data, r.data.data);
         if (r.data.notifyAt) notifier.arm(r.data.notifyAt);
       }
       return res.json({ ...forGuest({ ...f, ...(r.touched && r.data) }), added: r.added });

@@ -26,7 +26,7 @@ const names = line(80);
 const text = (max) => z.string().transform((s) => s.replace(/\r/g, "").trim()).pipe(z.string().max(max));
 const FIELDS = { names, date, place: line(120), style: text(1500), text: text(1500) };
 const mom = z.string().max(24);
-const pick = z.object({ track: z.string().max(40).optional(), own: line(120).optional() });
+const pick = z.object({ track: z.string().max(40).optional(), own: line(120).optional(), file: z.string().max(1500).optional() });
 const list = z.enum(["want", "stop"]);
 const opSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("type"), type: z.enum(Object.keys(TYPES)) }),
@@ -47,8 +47,9 @@ const groups = (f) => (f.type !== "wedding" ? [] : [...WEDDING, ...(f.data.own.l
 const momName = (f, m) => groups(f).flatMap(([, l]) => l).find(([x]) => x === m)?.[1];
 const atOf = (v) => v.at || Object.keys(PLACES);
 const atText = (m, v) => (EXITS.includes(m) ? atOf(v).map((p, i) => (i ? PLACES[p].toLowerCase() : PLACES[p])).join(" і ") : "");
-const songText = (s) => (s.link ? `${s.title} ${s.link}` : `«${s.title}»${s.artist ? `, ${s.artist}` : ""}`);
-const same = (a, b) => (a.link || "") === (b.link || "") && trackKey(a) === trackKey(b);
+const songText = (s) => (s.file ? `свій файл «${s.title}»` : s.link ? `${s.title} ${s.link}` : `«${s.title}»${s.artist ? `, ${s.artist}` : ""}`);
+const keyOf = (s) => s.link || (s.file && s.file.key) || trackKey(s);
+const same = (a, b) => keyOf(a) === keyOf(b);
 const fail = (error, code) => { throw Object.assign(new Error(error), { user: true, code }); };
 
 const SITES = { "spotify.com": "Spotify", "deezer.com": "Deezer", "youtube.com": "YouTube", "youtu.be": "YouTube", "apple.com": "Apple Music", "soundcloud.com": "SoundCloud" };
@@ -66,7 +67,7 @@ function parseList(raw) {
 }
 
 // Застосовує одну дію замовника до копії анкети й записує, що саме змінилося. Повертає нові поля запису.
-function apply(form, op, { music, now = Date.now() }) {
+function apply(form, op, { music, file, now = Date.now() }) {
   const f = structuredClone({ type: form.type, names: form.names, date: form.date, data: form.data, changes: form.changes }), d = f.data, v = form.version + 1;
   // Повторна правка того самого місця замінює попередній запис: діджею важливий підсумок. Скасоване до надсилання зникає.
   const log = (k, t, undo) => {
@@ -76,6 +77,7 @@ function apply(form, op, { music, now = Date.now() }) {
     f.changes = f.changes.slice(-MAX.changes);
   };
   const song = (s) => {
+    if (file) return { id: id(8), ...file };
     const t = s.track ? music.get(s.track) : s.own ? { title: s.own, artist: "" } : null;
     if (!t) fail("Знайдіть пісню ще раз і виберіть її зі списку.", "search");
     return { id: id(8), title: t.title, artist: t.artist, ...(t.cover && { cover: t.cover }) };
@@ -84,7 +86,7 @@ function apply(form, op, { music, now = Date.now() }) {
   const add = (k, items) => {
     const fresh = items.filter((x, i) => ![...d[k], ...items.slice(0, i)].some((y) => same(x, y)));
     if (d[k].length + fresh.length > MAX[k]) fail(`У списку може бути до ${MAX[k]} пісень.`, "full");
-    for (const x of fresh) { d[k].push({ id: id(8), ...x }); log(`${k}:${x.link || trackKey(x)}`, `${listName(f, k)}: додано ${songText(x)}`, false); }
+    for (const x of fresh) { d[k].push({ id: id(8), ...x }); log(`${k}:${keyOf(x)}`, `${listName(f, k)}: додано ${songText(x)}`, false); }
     return fresh.length;
   };
   let added;
@@ -106,7 +108,7 @@ function apply(form, op, { music, now = Date.now() }) {
   else if (op.op === "paste") { const items = parseList(op.text); if (!items.length) fail("Вставте посилання або пісні."); added = add(op.list, items); }
   else if (op.op === "del") {
     const x = d[op.list].find((s) => s.id === op.id);
-    if (x) { d[op.list] = d[op.list].filter((s) => s !== x); log(`${op.list}:${x.link || trackKey(x)}`, `${listName(f, op.list)}: прибрано ${songText(x)}`, true); }
+    if (x) { d[op.list] = d[op.list].filter((s) => s !== x); log(`${op.list}:${keyOf(x)}`, `${listName(f, op.list)}: прибрано ${songText(x)}`, true); }
   } else {
     const [name, cur] = at(op.mom), say = (t) => log(`m:${op.mom}`, `${name}: ${t}`);
     const about = (x) => [songText(x.song), atText(op.mom, x), x.note].filter(Boolean).join(". ");
