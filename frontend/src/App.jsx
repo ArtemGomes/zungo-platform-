@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import './fonts.css'
 import './App.css'
 import { api } from './api'
+import { applySiteTheme, readCachedGames, saveCachedGames, saveSignedIn, wasSignedIn } from './boot'
 import { AccountPage, ConfirmEmailChangePage, ResetPasswordPage, VerifyEmailPage } from './Account'
 import { LegalPage } from './Legal'
 import { AdminPage } from './Admin'
@@ -275,8 +276,8 @@ function Cabinet({ name, email, access, onNameChange }) {
 }
 
 function App() {
-  const [games, setGames] = useState([])
-  const [catalogStatus, setCatalogStatus] = useState('loading')
+  const [games, setGames] = useState(readCachedGames)
+  const [catalogStatus, setCatalogStatus] = useState(() => (games.length ? 'ready' : 'loading'))
   const [catalogAttempt, setCatalogAttempt] = useState(0)
   const [category, setCategory] = useState(allGames)
   const [query, setQuery] = useState('')
@@ -285,6 +286,9 @@ function App() {
   const [lang, setLang] = useState(readLang)
   const [user, setUser] = useState(null)
   const [authStatus, setAuthStatus] = useState('loading')
+  const [signedInHint] = useState(wasSignedIn)
+  // Людина була увійшовши, але сервер ще не відповів: не показуємо їй вигляд для гостя.
+  const authPending = authStatus === 'loading' && signedInHint
   useEffect(() => {
     const controller = new AbortController()
     const apiBase = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
@@ -296,10 +300,11 @@ function App() {
       .then((data) => {
         if (!Array.isArray(data.games)) throw new Error('Invalid catalog')
         setGames(data.games)
+        saveCachedGames(data.games)
         setCatalogStatus('ready')
       })
       .catch((error) => {
-        if (error.name !== 'AbortError') setCatalogStatus('error')
+        if (error.name !== 'AbortError') setCatalogStatus((status) => (status === 'ready' ? status : 'error'))
       })
     return () => controller.abort()
   }, [catalogAttempt])
@@ -311,11 +316,8 @@ function App() {
 
   // Тема оформлення сайту (її вмикає адмін): запам'ятовуємо, щоб не було «блимання» при відкритті.
   useEffect(() => {
-    try { document.documentElement.dataset.siteTheme = localStorage.getItem('funhost-site-theme') || 'default' } catch { /* ignore */ }
     api('/api/site-theme').then((result) => {
-      const theme = result.ok && result.data.theme === 'newyear' ? 'newyear' : 'default'
-      document.documentElement.dataset.siteTheme = theme
-      try { localStorage.setItem('funhost-site-theme', theme) } catch { /* ignore */ }
+      if (result.ok) applySiteTheme(result.data.theme === 'newyear' ? 'newyear' : 'default')
     })
   }, [])
 
@@ -325,6 +327,10 @@ function App() {
       setAuthStatus('ready')
     })
   }, [])
+
+  useEffect(() => {
+    if (authStatus === 'ready') saveSignedIn(!!user)
+  }, [authStatus, user])
 
   const hashPath = hash.slice(1).split('?')[0]
   const hashToken = new URLSearchParams(hash.split('?')[1] || '').get('token') || ''
@@ -415,7 +421,7 @@ function App() {
               {user.isAdmin && <a href="#admin" aria-current={inAdmin ? 'page' : undefined}>{nav.admin}</a>}
               <a className="cabinet-link" href="#cabinet" aria-current={inCabinet ? 'page' : undefined}>{nav.cabinet}</a>
               <button className="nav-button" type="button" onClick={logout}>{nav.logout}</button>
-            </> : <a href="#account" aria-current={inAccount ? 'page' : undefined}>{nav.login}</a>}
+            </> : <a href="#account" style={authPending ? { visibility: 'hidden' } : undefined} aria-current={inAccount ? 'page' : undefined}>{nav.login}</a>}
             <button className="lang-button" type="button" onClick={switchLang} aria-label={lang === 'uk' ? 'Switch to English' : 'Перейти на українську'}>{lang === 'uk' ? 'EN' : 'UA'}</button>
           </nav>
         </div>
@@ -427,7 +433,9 @@ function App() {
       ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} /> : inConfirmEmail ? <ConfirmEmailChangePage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} /> : inQuizzes ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
           : user ? <QuizzesPage /> : <AccountPage notice="Увійдіть, щоб складати вікторини." onAuth={handleAuth} />
-      ) : inJoin ? <JoinPage lang={lang} /> : inAdmin ? (
+      ) : inJoin ? <JoinPage lang={lang} /> : (inAdmin || inAccount) && authPending ? (
+        <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
+      ) : inAdmin ? (
         user?.isAdmin ? <AdminPage /> : <main className="cabinet"><p className="page-intro">Ця сторінка доступна лише адміністраторам.</p></main>
       ) : inInfo ? (
         <LegalPage key={hashPath} kind={hashPath} />
@@ -435,7 +443,7 @@ function App() {
         user ? <main className="cabinet"><p className="page-intro">Ви вже увійшли як {user.email}. <a className="text-button" href="#cabinet">Перейти до кабінету →</a></p></main>
           : <AccountPage onAuth={handleAuth} />
       ) : !inCatalog ? (
-        <Home lang={lang} user={user} authReady={authStatus === 'ready'} games={games} catalogStatus={catalogStatus} onRetry={retryCatalog} />
+        <Home lang={lang} user={user} authPending={authPending} games={games} catalogStatus={catalogStatus} onRetry={retryCatalog} />
       ) : <main id="top">
         {!inCatalog && <section className="hero-section">
           <div className="hero-copy">

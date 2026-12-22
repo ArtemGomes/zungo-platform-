@@ -1,7 +1,7 @@
 // Ціни в гривнях. Якщо міняєте, оновіть також priceUah у backend/src/lib/access.js (PLANS).
 export const T = {
   uk: {
-    nav: { play: 'Грати', create: 'Створити', join: 'Приєднатися', games: 'Ігри', how: 'Як це працює', prices: 'Ціни', faq: 'Питання', quizzes: 'Вікторини', admin: 'Адмін', cabinet: 'Кабінет', logout: 'Вийти', login: 'Увійти', catalog: 'Повний каталог', helpers: 'Помічники ведучого' },
+    nav: { play: 'Грати', create: 'Створити', join: 'Приєднатися', games: 'Ігри', how: 'Як це працює', prices: 'Ціни', faq: 'Питання', quizzes: 'Вікторини', admin: 'Адмін', cabinet: 'Кабінет', logout: 'Вийти', login: 'Увійти', catalog: 'Повний каталог', helpers: 'Помічники' },
     hello: (name) => `Привіт, ${name}!`,
     guestTitle: 'Ігри для твоїх подій.',
     lead: 'Обирай гру, отримуй доступ і запускай її для гостей — просто з телефонів.',
