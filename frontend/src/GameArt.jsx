@@ -1,4 +1,4 @@
-const covers = { 'loud-races': '/games/loud-races/cover.jpg', 'evening-quiz': '/games/evening-quiz/cover.jpg', 'greetings-wall': '/games/greetings-wall/cover.jpg', ceremony: '/games/ceremony/cover.jpg', 'catch-moment': '/games/catch-moment/cover.jpg', 'photo-tree': '/games/photo-tree/cover.jpg' }
+const covers = { 'loud-races': '/games/loud-races/cover.jpg', 'evening-quiz': '/games/evening-quiz/cover.jpg', 'greetings-wall': '/games/greetings-wall/cover.jpg', ceremony: '/games/ceremony/cover.jpg', 'catch-moment': '/games/catch-moment/cover.jpg', 'photo-tree': '/games/photo-tree/cover.jpg', 'who-among-us': '/games/who-among-us/cover.jpg' }
 
 export function GameArt({ game, large = false, outline = false }) {
   const cover = covers[game.id]

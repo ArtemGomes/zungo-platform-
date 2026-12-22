@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Хто серед нас</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Onest:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#150c22;--bg2:#33204a;--ink:#fff7ea;--muted:#d8c9e2;--accent:#ffc45e;--on:#23143a;--line:rgba(255,255,255,.24);--card:rgba(255,255,255,.08);--display:"Montserrat","Arial Black",sans-serif;--body:"Onest",system-ui,Arial,sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{min-height:100%}
+body{min-height:100dvh;background:radial-gradient(100% 55% at 50% 0%,var(--bg2),transparent 75%),var(--bg);color:var(--ink);font-family:var(--body);-webkit-tap-highlight-color:transparent}
+#v{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:max(20px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));text-align:center}
+h1{font:900 28px/1.12 var(--display);color:var(--accent);max-width:12em;text-wrap:balance}
+p{line-height:1.45;font-size:17px;max-width:23em}
+.muted{color:var(--muted)}.small{font-size:14px}
+label{display:block;width:100%;max-width:360px;text-align:left;font-weight:600;font-size:15px}
+input[type=text],textarea{display:block;width:100%;margin-top:6px;font:400 18px/1.35 var(--body);padding:13px 14px;border-radius:12px;border:2px solid var(--line);background:#1d1230;color:var(--ink);resize:none}
+input:focus,textarea:focus{outline:3px solid var(--accent);outline-offset:1px}
+::placeholder{color:#a999b8}
+.check{display:flex;gap:12px;align-items:flex-start;font-weight:400;line-height:1.4}
+.check input{width:24px;height:24px;flex:none;accent-color:var(--accent);margin:0}
+button{font:800 19px var(--body);padding:16px;border-radius:14px;border:0;background:var(--accent);color:var(--on);width:100%;max-width:360px;cursor:pointer}
+button:active{transform:scale(.98)}button:disabled{opacity:.5}
+button.sec{background:transparent;color:var(--ink);font-size:16px;font-weight:600;padding:12px;border:1px solid var(--line)}
+.err{color:#ffb0a8;font-weight:600;min-height:1.3em}
+.face{width:min(46vw,190px);aspect-ratio:1;border-radius:18px;object-fit:cover;border:5px solid #fff;background:#33204a;display:grid;place-items:center;font:900 60px var(--display);color:var(--accent)}
+.face.off{filter:grayscale(1) brightness(.4)}
+.yn{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;max-width:420px}
+.yn button{padding:38px 8px;font:900 34px var(--display);border-radius:20px}
+.yn .no{background:#fff}
+.yn .dim{opacity:.35}.yn .sel{outline:5px solid #fff;outline-offset:3px}.yn .no.sel{outline-color:var(--accent)}
+.q{font:800 25px/1.2 var(--body);max-width:14em;text-wrap:balance}
+.t{font:900 22px var(--display);color:var(--accent)}
+.you{background:var(--accent);color:var(--on);padding:20px;border-radius:18px;max-width:360px}.you h1{color:var(--on)}.you p{margin-top:6px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:12px;width:100%;max-width:460px}
+.grid button{background:none;color:var(--ink);padding:0;font:600 14px/1.2 var(--body);border-radius:12px}
+.grid .face{width:100%;border-width:3px;border-radius:12px;font-size:34px;margin-bottom:5px}
+.grid.big{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.cam{position:fixed;inset:0;z-index:5;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:18px}
+.cam[hidden]{display:none}
+.finder{width:min(88vw,62vh);aspect-ratio:1;border-radius:22px;overflow:hidden;border:4px solid var(--accent)}
+.finder video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#shut{width:82px;height:82px;border-radius:50%;border:6px solid #fff;padding:0}
+</style>
+</head>
+<body>
+<div id="v"></div>
+<div class="cam" id="cam" hidden><div class="finder"><video id="vid" playsinline muted autoplay></video></div><button id="shut" aria-label="Зробити фото"></button><button class="sec" id="sys">Відкрити системну камеру</button><button class="sec" id="camx">Скасувати</button></div>
+<input type="file" id="file" accept="image/*" capture="user" hidden>
+<script src="../_shared/funhost-game.js"></script>
+<script>
+const $ = (id) => document.getElementById(id), v = $('v');
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const params = new URLSearchParams(location.search);
+let token = (params.get('e') || '').replace(/[^A-Za-z0-9]/g, ''), room = (params.get('r') || '').replace(/\D/g, '');
+const API = '/api/event-guests/';
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, x) { try { localStorage.setItem(k, x); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+const secretKey = () => 'who_guest_' + token;
+let info = null, me = null, draft = null, photo = null, client = null, connected = false, sig = '', m = null, choosing = false, cands = [], pick = null, vibrated = -1, poll = 0;
+
+async function call(path, method, body) {
+  const headers = {}; const s = store.get(secretKey()); if (s) headers['x-guest-secret'] = s; if (body) headers['content-type'] = 'application/json';
+  try { const r = await fetch(API + path, { method: method || 'GET', headers, body: body ? JSON.stringify(body) : undefined }); return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) }; }
+  catch (e) { return { ok: false, status: 0, data: { error: 'Немає зв’язку. Перевір інтернет і спробуй ще раз.' } }; }
+}
+const face = (p, name, cls) => p ? '<img class="face ' + (cls || '') + '" alt="" src="' + (p.startsWith('data:') ? p : API + 'photo/' + p) + '">' : '<div class="face ' + (cls || '') + '">' + esc((name || '?')[0].toUpperCase()) + '</div>';
+function box(html) { v.innerHTML = html; }
+
+/* ---- камера: квадратний кадр 320×320 ---- */
+let stream = null;
+function stopCam() { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('cam').hidden = true; }
+async function openCam() {
+  $('cam').hidden = false;
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 960 } }, audio: false }); if ($('cam').hidden) return stopCam(); $('vid').srcObject = stream; }
+  catch (e) { stopCam(); $('file').click(); }
+}
+function grab(src, w, h, mirror) {
+  const c = document.createElement('canvas'); c.width = c.height = 320; const x = c.getContext('2d'), s = Math.min(w, h);
+  if (mirror) { x.translate(320, 0); x.scale(-1, 1); }
+  x.drawImage(src, (w - s) / 2, (h - s) / 2, s, s, 0, 0, 320, 320);
+  let q = 0.84, d = c.toDataURL('image/jpeg', q); while (d.length > 48000 && q > 0.3) { q -= 0.08; d = c.toDataURL('image/jpeg', q); }
+  photo = d; stopCam(); keep(); form();
+}
+$('shut').onclick = () => { const x = $('vid'); if (x.videoWidth) grab(x, x.videoWidth, x.videoHeight, true); };
+$('sys').onclick = () => { stopCam(); $('file').click(); };
+$('camx').onclick = stopCam;
+$('file').onchange = async () => {
+  const f = $('file').files[0]; $('file').value = ''; if (!f) return;
+  const img = new Image(); img.onload = () => { grab(img, img.naturalWidth, img.naturalHeight, false); URL.revokeObjectURL(img.src); }; img.onerror = () => form('Не вдалося відкрити фото. Спробуй інше.'); img.src = URL.createObjectURL(f);
+};
+
+/* ---- анкета ---- */
+function keep() { if ($('name')) draft = { name: $('name').value, fact: $('fact').value, can: $('can').checked }; }
+function form(err) {
+  sig = 'form'; const d = draft || { name: me ? me.name : '', fact: me ? me.fact : '', can: me ? me.canPick : true };
+  const shown = photo || (me && me.photo);
+  box('<h1>ХТО СЕРЕД НАС</h1><p>Зроби селфі й напиши про себе факт, якого тут майже ніхто не знає. Пізніше зал спробує вгадати, чий він.</p>' +
+    (shown ? face(shown) : '') + '<button class="' + (shown ? 'sec' : '') + '" id="shoot">' + (shown ? 'Зробити інше фото' : 'Зробити селфі') + '</button>' +
+    '<label>Ім’я<input type="text" id="name" maxlength="24" autocomplete="given-name" value="' + esc(d.name) + '"></label>' +
+    '<label>Факт про тебе<textarea id="fact" rows="3" maxlength="140" placeholder="Маю вдома чотирьох котів">' + esc(d.fact) + '</textarea></label>' +
+    '<label class="check"><input type="checkbox" id="can"' + (d.can ? ' checked' : '') + '><span>Мене можна загадати. Тоді мій факт покажуть на екрані.</span></label>' +
+    '<p class="err" role="alert">' + esc(err || '') + '</p><button id="send">' + (me ? 'Зберегти' : 'Готово') + '</button>' + (me ? '<button class="sec" id="back">Скасувати</button>' : '') +
+    '<p class="muted small">' + (token ? 'Фото, ім’я й факт побачать ведучий і гості цього свята. Ми видалимо їх за 7 днів після свята, а ти можеш зробити це будь-коли сам.' : 'Фото, ім’я й факт побачать учасники гри. Вони зникнуть протягом доби.') + '</p>');
+  $('shoot').onclick = () => { keep(); openCam(); };
+  $('send').onclick = submit;
+  if ($('back')) $('back').onclick = () => { draft = photo = null; sig = ''; next(); };
+}
+async function submit() {
+  keep(); const name = draft.name.trim(), fact = draft.fact.trim();
+  if (!photo && !me) return form('Спершу зроби селфі.');
+  if (!name) return form('Впиши своє ім’я.');
+  if (!fact) return form('Напиши про себе хоч один факт.');
+  $('send').disabled = true;
+  if (!token) { me = { name, fact, canPick: draft.can, photo }; return enter(room); }
+  const r = await call('join/' + token, 'POST', Object.assign({ name, fact, canPick: draft.can }, photo ? { photo } : {}));
+  if (!r.ok) return form(r.data.error || 'Не вдалося зберегти. Спробуй ще раз.');
+  if (r.data.secret) store.set(secretKey(), r.data.secret);
+  me = r.data.me; draft = photo = null; sig = '';
+  if (connected) client.join(me.name, { guest: store.get(secretKey()) });
+  next();
+}
+function waiting() {
+  if (sig === 'wait') return; sig = 'wait';
+  box(face(me.photo, me.name) + '<h1>Готово, ' + esc(me.name) + '!</h1><p>Коли ведучий почне гру, вона відкриється тут сама. Якщо закриєш сторінку, відскануй той самий QR-код ще раз.</p><p class="muted">«' + esc(me.fact) + '»</p><button class="sec" id="edit">Змінити анкету</button><button class="sec" id="del">Видалити мої дані</button>');
+  $('edit').onclick = () => form();
+  $('del').onclick = async () => { if (!confirm('Видалити твоє фото, ім’я й факт?')) return; const r = await call('join/' + token, 'DELETE'); if (r.ok) { store.del(secretKey()); me = null; box('<h1>Дані видалено</h1><p>Захочеш грати, відскануй QR-код ще раз.</p>'); clearInterval(poll); } };
+}
+// Поки гра не почалась, перевіряємо, чи ведучий уже відкрив кімнату.
+async function check() {
+  if (connected || document.hidden || sig === 'form') return;
+  const r = await call('join/' + token);
+  if (sig === 'form' && me) return;
+  if (r.ok) { info = r.data.event; me = r.data.me; next(r.data.room); }
+  else if (r.status === 404 || r.status === 403) { clearInterval(poll); box('<h1>Анкета недоступна</h1><p>' + esc(r.data.error) + '</p>'); }
+  else if (!me) box('<p class="err">' + esc(r.data.error || 'Немає зв’язку.') + '</p>');
+}
+function next(open) { if (!me) return form(); if (connected) return render(); if (open) return enter(open); waiting(); }
+
+/* ---- гра ---- */
+function enter(code) {
+  connected = true; sig = ''; box('<p>Підключаємось…</p>');
+  client = FunHost.player({ game: 'who-among-us', room: String(code), onJoined: () => {}, onMe: (x) => { m = x; if (x.cands) cands = x.cands; if (sig !== 'form') render(); },
+    onError: (msg) => { connected = false; m = null; box('<h1>Гру завершено</h1><p>' + esc(msg) + '</p>'); if (token) setTimeout(() => location.reload(), 6000); } });
+  client.join(me.name.slice(0, 14), token ? { guest: store.get(secretKey()) } : { fact: me.fact, canPick: me.canPick, photo: me.photo });
+}
+function render() {
+  if (!m) return;
+  if (m.removed) { if (sig !== 'rm') { sig = 'rm'; box('<h1>Ведучий прибрав твою анкету</h1><p>Підійди до ведучого, якщо хочеш повернутися в гру.</p>'); } return; }
+  if (m.need) { if (token) { me = null; form(); } return; }
+  if (m.you && vibrated !== m.round) { vibrated = m.round; try { navigator.vibrate && navigator.vibrate([180, 90, 180, 90, 320]); } catch (e) {} }
+  if (m.phase === 'lobby' || m.phase === 'board' || m.bet || m.you) choosing = false;
+  const secs = m.phase === 'question' || m.phase === 'final' ? m.left : 0;
+  const k = [m.phase, m.round, m.you, m.on, m.ans, m.q, m.score, m.inRound, choosing, pick && pick.key, m.bet && m.bet.name + m.bet.out, m.pts, cands.map((c) => c.key).join(), m.photo].join('|');
+  if (k === sig) { if ($('t') && secs) $('t').textContent = secs; return; }
+  sig = k;
+  const score = m.score ? '<p class="muted">Твої бали: ' + m.score + '</p>' : '';
+  const secret = m.you ? '<div class="you"><h1>ЦЕ ТИ!</h1><p>Загадали тебе. Не видай себе, але відповідай чесно.</p></div>' : '';
+  const bet = m.bet ? '<p>' + (m.bet.out ? 'Твій вибір, ' + esc(m.bet.name) + ', уже згас. Не цього разу!' : 'Ставку прийнято: ' + esc(m.bet.name) + '. Чекай на розкриття.') + '</p>' : '';
+  const know = m.inRound && !m.you && !m.bet ? '<button class="sec" id="know">Я знаю, хто це! (+' + m.pts + ')</button>' : '';
+
+  if (choosing && !m.bet) return choose('Хто це? Спроба одна.', true);
+  if (m.phase === 'lobby') return box(face(m.photo, m.name) + '<h1>Ти в грі, ' + esc(m.name) + '!</h1><p>Дивись на великий екран. Зараз когось загадають.</p>' + score);
+  if (!m.inRound && ['fact', 'question', 'dim', 'final', 'drum'].includes(m.phase)) return box('<h1>Раунд уже йде</h1><p>Ти приєднаєшся з наступного. Поки дивись на екран.</p>' + score);
+  if (m.phase === 'question') {
+    box(secret + '<p class="t" id="t">' + secs + '</p><p class="q">' + esc(m.q) + '</p><div class="yn"><button class="yes ' + (m.ans === true ? 'sel' : m.ans === false ? 'dim' : '') + '" id="y">ТАК</button><button class="no ' + (m.ans === false ? 'sel' : m.ans === true ? 'dim' : '') + '" id="n">НІ</button></div><p class="muted">Відповідай про себе</p>' + bet + know);
+    $('y').onclick = () => client.send({ t: 'ans', yes: true }); $('n').onclick = () => client.send({ t: 'ans', yes: false });
+  } else if (m.phase === 'fact' || m.phase === 'dim') {
+    box(secret + face(m.photo, m.name, m.on ? '' : 'off') + '<h1>' + (m.you ? 'Тримайся!' : m.on ? 'Ти ще під підозрою' : 'Тебе виключено з підозрюваних') + '</h1><p>«' + esc(m.fact) + '»</p>' + bet + know);
+  } else if (m.phase === 'final') {
+    if (m.you || m.bet || !cands.length) box(secret + '<h1>Фінал!</h1>' + (bet || '<p>Зал голосує. Дивись на екран.</p>'));
+    else return choose('Фінал! Хто це?', false);
+  } else if (m.phase === 'drum') box('<h1>Увага на екран…</h1>' + bet);
+  else if (m.phase === 'reveal') box(face(m.whoPhoto, m.who) + '<h1>' + (m.was ? 'Це ти! Вставай!' : 'Це ' + esc(m.who) + '!') + '</h1><p>' + (m.was ? 'Розкажи всім цю історію.' : m.won ? 'Правильно! +' + m.won : 'Цього разу не вийшло.') + '</p>' + score);
+  else box('<h1>Раунд завершено</h1><p>Дивись на екран.</p>' + score);
+  if ($('know')) $('know').onclick = () => { choosing = true; cands = []; pick = null; client.send({ t: 'list' }); sig = ''; render(); };
+}
+function choose(title, cancel) {
+  if (pick && !cands.some((c) => c.key === pick.key)) pick = null;
+  box('<h1>' + title + '</h1>' + (pick ? face(pick.photo, pick.name) + '<p>Точно ' + esc(pick.name) + '? Змінити вибір не можна.</p><button id="ok">Так, це ' + esc(pick.name) + '</button><button class="sec" id="no">Ні, інша людина</button>'
+    : (cands.length ? '<div class="grid ' + (cands.length < 7 ? 'big' : '') + '">' + cands.map((c, i) => '<button data-i="' + i + '">' + face(c.photo, c.name) + esc(c.name) + '</button>').join('') + '</div>' : '<p>Завантажуємо обличчя…</p>') + (cancel ? '<button class="sec" id="cx">Ще подумаю</button>' : '')));
+  v.querySelectorAll('[data-i]').forEach((b) => { b.onclick = () => { pick = cands[Number(b.dataset.i)]; sig = ''; render(); }; });
+  if ($('ok')) $('ok').onclick = () => { client.send({ t: 'bet', key: pick.key }); choosing = false; pick = null; box('<p>Приймаємо ставку…</p>'); };
+  if ($('no')) $('no').onclick = () => { pick = null; client.send({ t: 'list' }); sig = ''; render(); };
+  if ($('cx')) $('cx').onclick = () => { choosing = false; sig = ''; render(); };
+}
+
+(async function start() {
+  box('<p>Завантаження…</p>');
+  if (!token && room) { const r = await call('room/' + room); if (r.ok && r.data.token) token = r.data.token; }
+  if (token) { await check(); poll = setInterval(check, 4000); document.addEventListener('visibilitychange', check); }
+  else if (room) form();
+  else box('<h1>Немає коду гри</h1><p>Відскануй QR-код ще раз.</p>');
+})();
+</script>
+</body>
+</html>

@@ -397,6 +397,7 @@ function Links({ doc, setLinks }) {
           <button type="button" className="tm-ghost" onClick={() => reset(role)}>Замінити</button>
         </div>
       ))}
+      <p className="tm-guests"><b>Гостям</b>QR-код для гри «Хто серед нас»: селфі та факт про себе ще до початку. <a href={`/games/who-among-us/host.html?event=${doc.id}`}>QR-код і анкети</a></p>
       {msg && <p className="tm-links-msg" role="status">{msg}</p>}
     </section>
   )

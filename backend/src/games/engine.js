@@ -223,6 +223,13 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
     wsPath,
     gameId: game.id,
     hasRoom: (code) => rooms.has(String(code)),
+    // Кімната з відкритою сторінкою ведучого за умовою (наприклад, для певного свята); остання з відповідних.
+    findRoom(test) {
+      let found = null;
+      for (const r of rooms.values()) if (r.host && test(r) && (!found || r.touched > found.touched)) found = r;
+      return found ? found.id : null;
+    },
+    eventOf: (code) => rooms.get(String(code))?.eventId || null,
     // Код активної кімнати цього користувача в цій грі (або null) — для /pult у Telegram-боті.
     findByHost(userId) {
       for (const r of rooms.values()) if (r.hostUserId === userId) return r.id;

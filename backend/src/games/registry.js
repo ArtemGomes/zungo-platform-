@@ -1,7 +1,7 @@
 // Список ігор платформи. Щоб додати гру: створіть модуль і додайте його сюди (див. docs/new-game.md).
 const { attachGame } = require("./engine");
 
-const games = [require("./loud-races/game"), require("./evening-quiz/game"), require("./greetings-wall/game"), require("./ceremony/game"), require("./catch-moment/game"), require("./photo-tree/game")];
+const games = [require("./loud-races/game"), require("./evening-quiz/game"), require("./greetings-wall/game"), require("./ceremony/game"), require("./catch-moment/game"), require("./photo-tree/game"), require("./who-among-us/game")];
 
 // Підключає всі ігри до HTTP-сервера. onEvent отримує { game, type, userId, ... } для статистики.
 function attachGames(server, opts) {

@@ -87,6 +87,7 @@ model User {
   ceremonies         Ceremony[]
   hostPage           HostPage?
   timings            Timing[]
+  questionPresets    QuestionPreset[]
 }
 
 model Device {
@@ -345,10 +346,46 @@ model Timing {
   clientToken String   @unique
   djToken     String   @unique
   editToken   String   @unique
+  guestToken  String?  @unique // QR-код для гостей (/g/<код>), створюється при першому зверненні
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  guestList EventGuest[]
+
   @@index([userId, date])
+}
+
+// Анкета гостя для гри «Хто серед нас»: заповнюється заздалегідь за QR-кодом свята (/g/<guestToken>).
+// Видаляється разом зі святом або автоматично через 7 днів після нього (src/lib/eventGuests.js).
+model EventGuest {
+  id         String   @id @default(cuid())
+  timingId   String
+  secretHash String   @unique // телефон гостя зберігає сам секрет: ним гість входить у гру й змінює анкету
+  name       String
+  fact       String
+  photo      Bytes
+  photoRev   Int      @default(1)
+  canPick    Boolean  @default(true) // гість дозволив себе загадувати
+  hidden     Boolean  @default(false) // ведучий прибрав анкету з гри
+  createdAt  DateTime @default(now())
+
+  timing Timing @relation(fields: [timingId], references: [id], onDelete: Cascade)
+
+  @@index([timingId, createdAt])
+}
+
+// Власні набори запитань ведучого для гри «Хто серед нас».
+model QuestionPreset {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  questions Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

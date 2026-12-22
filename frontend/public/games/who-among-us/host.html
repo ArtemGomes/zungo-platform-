@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Хто серед нас — екран ведучого</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Onest:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#150c22;--bg2:#33204a;--ink:#fff7ea;--text:#fff7ea;--muted:#d8c9e2;--accent:#ffc45e;--yellow:#ffc45e;--on:#23143a;--line:rgba(255,255,255,.22);--panel:#1d1230;--asphalt:#150c22;--lane:#33204a;--display:"Montserrat","Arial Black",sans-serif;--body:"Onest",system-ui,Arial,sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--bg2);border-radius:10px;padding:10px 16px;font-weight:600}
+button:hover{background:#452c63}button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:800}button.go:hover{background:#ffd384}
+button.link{background:none;border:0;padding:8px 4px;color:var(--muted)}button.link:hover{color:var(--ink);text-decoration:underline}
+input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* ---- меню свят ---- */
+#menu{min-height:100%;max-width:1040px;margin:0 auto;padding:34px 22px 70px}
+#menu h1{font:900 clamp(30px,4.4vw,50px)/1.05 var(--display);color:var(--accent);margin:12px 0 10px}
+#menu h2{font:800 24px var(--display);margin:34px 0 10px}
+#menu>div>a,.back{color:var(--muted);font-weight:600;text-decoration:none}
+.lead{color:var(--muted);line-height:1.5;max-width:44em}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ev{display:flex;width:100%;text-align:left;gap:20px;align-items:center;background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:16px 4px}
+.ev:hover{background:var(--panel)}.ev b{font-size:18px}.ev span{color:var(--muted);font-weight:400}.ev time{width:112px;font:800 20px var(--display);color:var(--accent);flex:none}
+form.new{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end;margin-top:14px}form.new label{font-weight:600;font-size:15px}form.new label>*,form.new button{margin-top:6px;height:48px}
+.two{display:grid;grid-template-columns:300px 1fr;gap:36px;margin-top:24px;align-items:start}
+.qrcard{background:#fff;color:#1d1230;border-radius:16px;padding:20px;text-align:center}.qrcard svg{display:block;width:100%;height:auto}.qrcard p{margin-top:12px;font-weight:600;line-height:1.35}
+.guests{list-style:none;padding:0;margin-top:12px}
+.guests li{display:grid;grid-template-columns:60px 1fr auto;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.guests img{width:60px;height:60px;border-radius:9px;object-fit:cover;display:block}
+.guests p{color:var(--muted);line-height:1.4;overflow-wrap:anywhere}.guests .off{opacity:.45}
+.msg{min-height:1.4em;margin-top:10px;color:var(--accent);font-weight:600}
+
+/* ---- сцена ---- */
+#stage{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr;padding:2.4vh 2vw 11vh;gap:1.6vh;background:radial-gradient(70% 55% at 50% 0%,#4a2f63,transparent 75%),var(--bg);overflow:hidden}
+#top{text-align:center;min-height:15vh;display:flex;flex-direction:column;justify-content:center;gap:.8vh}
+#kick{font:800 clamp(15px,1.7vw,30px) var(--body);color:var(--muted)}
+#big{font:900 clamp(26px,4vw,74px)/1.1 var(--display);color:var(--accent);text-wrap:balance;max-width:88vw;margin:0 auto;overflow-wrap:anywhere}
+#mid{display:grid;grid-template-columns:1fr;gap:2vw;min-height:0}
+body[data-phase=lobby] #mid{grid-template-columns:minmax(230px,24vw) 1fr}
+body[data-phase=fact] #mid{grid-template-columns:1fr minmax(280px,25vw)}
+#join{display:none}body[data-phase=lobby] #join{display:flex;flex-direction:column;justify-content:center;text-align:center;gap:1.4vh}
+#qr{background:#fff;padding:1.1vw;border-radius:1vw}#qr svg{display:block;width:100%;height:auto}
+#join p{font-size:clamp(15px,1.35vw,25px);line-height:1.4;color:var(--muted)}#code{font:900 clamp(24px,2.6vw,50px) var(--display);color:var(--accent);letter-spacing:.06em}#link{display:none}
+#wall{position:relative;display:grid;gap:var(--gap,8px);align-content:center;justify-content:center;grid-template-columns:repeat(var(--cols,6),var(--w,120px));min-height:0;min-width:0}
+.f{width:var(--w);background:#f4efe6;padding:calc(var(--w)*.05) calc(var(--w)*.05) 0;border-radius:calc(var(--w)*.03);transition:filter .9s,opacity .9s,transform .9s;transform:rotate(var(--r,0deg));position:relative;border:0;display:block;text-align:center;font-weight:400}
+.f:hover{background:#f4efe6}
+.f .ph{display:grid;place-items:center;width:100%;aspect-ratio:1;object-fit:cover;background:#5b3d78;color:var(--accent);font:900 calc(var(--w)*.42) var(--display)}
+.f i{display:block;font:700 calc(var(--w)*.115)/1 var(--body);height:calc(var(--w)*.2);padding-top:calc(var(--w)*.045);color:#23143a;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.f.off{filter:grayscale(1) brightness(.2);opacity:.75;transform:rotate(var(--r,0deg)) scale(.94)}
+.f.in{animation:pop .5s cubic-bezier(.2,1.2,.4,1) both}@keyframes pop{from{opacity:0;transform:scale(.5)}}
+.spot .f:not(.off){box-shadow:0 0 calc(var(--w)*.28) #ffc45ecc}
+.drum .f{animation:shake .13s infinite alternate}@keyframes shake{from{transform:translate(-2px,1px) rotate(-.7deg)}to{transform:translate(2px,-1px) rotate(.7deg)}}
+.bar{position:absolute;left:0;right:0;bottom:calc(var(--w)*-.2);height:calc(var(--w)*.1);border-radius:99px;background:#ffffff2b;overflow:hidden}.bar b{display:block;height:100%;background:var(--accent);transition:width .4s}
+.win{--w:min(38vh,30vw);box-shadow:0 0 12vh #ffc45e;animation:hero .9s cubic-bezier(.2,1.2,.4,1) both}@keyframes hero{from{transform:scale(.3)}}
+#res{display:flex;gap:5vw;align-items:center;justify-content:center;min-height:0}#res ol{list-style:none;padding:0;font-size:clamp(20px,2.3vw,44px);line-height:1.6;font-weight:600}#res b{color:var(--accent)}
+#board{display:grid;gap:1.2vh;align-content:center;justify-content:center}#board li{display:grid;grid-template-columns:1.4em 7vh minmax(8em,auto) auto;gap:1.4vw;align-items:center;list-style:none;font:800 clamp(22px,2.8vw,52px) var(--body)}#board img,#board .ph{width:7vh;height:7vh;border-radius:1vh;object-fit:cover;background:#5b3d78;display:grid;place-items:center}#board b{color:var(--accent)}
+#ask{display:none;min-height:0}body[data-phase=fact] #ask{display:flex;flex-direction:column;gap:8px}
+#ask .list{overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:0;padding:3px}
+#ask .list button{text-align:left;line-height:1.3;font-weight:400;padding:10px 12px;flex:none}#ask .list button:first-child{border-color:var(--accent);font-weight:600}
+#ask form{display:flex;gap:6px}#ask form button{flex:none}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:1.4vh 16px;background:rgba(14,7,24,.88);border-top:1px solid var(--line)}
+#bar .main{font-size:clamp(17px,1.5vw,24px);padding:12px 28px}
+#conf{position:fixed;inset:0;pointer-events:none;z-index:5}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);width:min(620px,94vw);padding:24px;margin:auto}dialog::backdrop{background:#0009}dialog label{display:block;font-weight:600;margin-top:14px}dialog label>*{margin-top:6px;font-weight:400}
+@media (max-width:760px){.two{grid-template-columns:1fr}.qrcard{max-width:300px}.ev time{width:84px;font-size:17px}body[data-phase=fact] #mid,body[data-phase=lobby] #mid{grid-template-columns:1fr;overflow:auto}#stage{padding-bottom:140px}}
+@media (prefers-reduced-motion:reduce){.f,.win,.drum .f{animation:none;transition-duration:.01s}}
+@media print{body{background:#fff}#menu>*:not(.print),.noprint{display:none!important}.two{display:block}.qrcard{max-width:150mm;margin:20mm auto;padding:0}.qrcard p{font-size:26pt}}
+</style>
+</head>
+<body data-phase="menu">
+<main id="menu"></main>
+<div id="stage" hidden>
+  <div id="top"><p id="kick"></p><h1 id="big"></h1></div>
+  <div id="mid">
+    <div id="join"><div id="qr"></div><p>Відскануй код, зроби селфі й напиши про себе факт</p><p>Або на funhost.app введи код</p><div id="code"></div><div id="link"></div></div>
+    <div id="wall"></div>
+    <div id="ask"><select id="set" aria-label="Набір запитань"></select><div class="list" id="qs"></div><form id="own"><input id="ownq" maxlength="120" placeholder="Своє запитання" aria-label="Своє запитання"><button>Поставити</button></form></div>
+  </div>
+</div>
+<canvas id="conf"></canvas>
+<div id="bar" hidden></div>
+<dialog id="dlg"></dialog>
+<script src="../_shared/qrcode.js"></script>
+<script src="../_shared/funhost-game.js"></script>
+<script src="../_shared/bar-toggle.js"></script>
+<script src="questions.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const btn = (text, cls, fn) => { const b = h('button', cls, text); b.type = 'button'; b.onclick = fn; return b; };
+const FORMATS = { wedding: 'Весілля', corporate: 'Корпоратив', birthday: 'День народження', graduation: 'Випускний', conference: 'Конференція', gala: 'Гала-вечеря', other: 'Інше' };
+const DEFAULT_SET = { wedding: 'wedding', corporate: 'corporate', gala: 'corporate', conference: 'corporate', graduation: 'graduation' };
+const mem = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+const run = { get() { try { return sessionStorage.getItem('who_run'); } catch (e) { return null; } }, set(v) { try { v ? sessionStorage.setItem('who_run', v) : sessionStorage.removeItem('who_run'); } catch (e) {} } };
+const menu = $('menu');
+let host = null, eventId = null, token = '', format = '', S = null, presets = window.WHO_PRESETS.slice(), poll = 0, sound = true;
+
+async function api(path, method, body) {
+  try { const r = await fetch(path, { method: method || 'GET', credentials: 'include', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined }); return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) }; }
+  catch (e) { return { ok: false, status: 0, data: { error: 'Немає зв’язку із сервером. Оновіть сторінку.' } }; }
+}
+const guestUrl = () => location.origin + '/g/' + token;
+function qrSvg(url) { const q = window.qrcode(0, 'M'); q.addData(url); q.make(); return q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); }
+function photo(p, name) { if (!p) return h('div', 'ph', (name || '?')[0].toUpperCase()); const i = h('img', 'ph'); i.alt = ''; i.src = '/api/event-guests/photo/' + p; return i; }
+const dateText = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short', year: 'numeric' }).replace(' р.', ''); };
+const label = (e) => e.title || (e.format === 'other' && e.formatName) || FORMATS[e.format];
+
+/* ======== меню: свята ======== */
+function head(title, text) {
+  clearInterval(poll); menu.textContent = '';
+  const top = h('div'); const a = h('a', 'back', '← На головну'); a.href = '/'; top.append(a); menu.append(top, h('h1', '', title)); if (text) menu.append(h('p', 'lead', text));
+}
+async function showEvents() {
+  eventId = null; history.replaceState(null, '', location.pathname);
+  head('Хто серед нас', 'Оберіть свято. Гості заповнюють анкету за QR-кодом заздалегідь, а ви запускаєте гру, коли зручно.');
+  const r = await api('/api/timings');
+  if (r.status === 401) { const a = h('a', '', 'Увійти в акаунт FunHost'); a.href = '/#account'; a.style.color = 'var(--accent)'; menu.append(h('p', 'msg', 'Щоб запустити гру, увійдіть у свій акаунт.'), a); return; }
+  const paid = r.ok; const box = h('div');
+  if (paid) {
+    const today = new Date(); const iso = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+    const list = r.data.timings.filter((t) => t.endDate >= iso);
+    box.append(h('h2', '', 'Мої свята'));
+    list.forEach((t) => { const b = btn('', 'ev', () => showEvent(t.id)); const d = h('time', '', dateText(t.date)), s = h('div'); s.append(h('b', '', label(t)), h('br'), h('span', '', [t.title && FORMATS[t.format], t.city].filter(Boolean).join(', '))); b.append(d, s); box.append(b); });
+    if (!list.length) box.append(h('p', 'lead', 'Майбутніх свят поки немає. Створіть перше.'));
+    box.append(h('h2', '', 'Створити свято'), newForm());
+  } else box.append(h('p', 'msg', r.data.code === 'payment' ? 'Анкети заздалегідь і список свят доступні з будь-яким тарифом. Швидка гра працює й без них.' : r.data.error || ''));
+  box.append(h('h2', '', 'Швидка гра без свята'), h('p', 'lead', 'Гості сканують код просто зараз. Анкети ніде не зберігаються й зникають протягом доби.'));
+  const q = btn('Почати швидку гру', paid ? '' : 'go', () => launch(null)); q.style.marginTop = '14px'; box.append(q); menu.append(box);
+}
+function newForm() {
+  const f = h('form', 'new'); const field = (text, el) => { const l = h('label', '', text); l.append(el); f.append(l); return el; };
+  const date = field('Дата', h('input')); date.type = 'date'; date.required = true; date.max = '2099-12-31';
+  const fm = field('Формат', h('select')); Object.entries(FORMATS).forEach(([k, v]) => { const o = h('option', '', v); o.value = k; fm.append(o); });
+  const title = field('Назва', h('input')); title.maxLength = 100; title.placeholder = 'Оля і Тарас';
+  const city = field('Місто', h('input')); city.maxLength = 60;
+  const b = h('button', 'go', 'Створити'); f.append(b); const msg = h('p', 'msg'); f.append(msg);
+  f.onsubmit = async (e) => { e.preventDefault(); b.disabled = true; const r = await api('/api/timings', 'POST', { date: date.value, format: fm.value, title: title.value, city: city.value }); b.disabled = false; if (r.ok) showEvent(r.data.timing.id); else msg.textContent = r.data.error || 'Не вдалося створити.'; };
+  return f;
+}
+async function showEvent(id) {
+  const r = await api('/api/event-guests/event/' + encodeURIComponent(id));
+  if (!r.ok) { await showEvents(); menu.append(h('p', 'msg', r.data.error || '')); return; }
+  eventId = id; token = r.data.token; format = r.data.event.format; history.replaceState(null, '', '?event=' + encodeURIComponent(id));
+  head(label(r.data.event), [FORMATS[format], dateText(r.data.event.date), r.data.event.city].filter(Boolean).join(', '));
+  const two = h('div', 'two print'), left = h('div'), right = h('div', 'noprint');
+  const card = h('div', 'qrcard'); card.innerHTML = qrSvg(guestUrl()); card.append(h('p', '', 'Зроби селфі й напиши про себе факт')); left.append(card);
+  const msg = h('p', 'msg'); const acts = h('div', 'row noprint'); acts.style.marginTop = '14px';
+  acts.append(btn('Роздрукувати', '', () => print()), btn('Завантажити QR', '', downloadQr), btn('Скопіювати посилання', '', async () => { try { await navigator.clipboard.writeText(guestUrl()); msg.textContent = 'Скопійовано.'; } catch (e) { msg.textContent = guestUrl(); } }));
+  left.append(acts, h('p', 'lead noprint', 'Код постійний: покажіть його на велкомі, сторінку тримати відкритою не треба. Анкети видаляться за 7 днів після свята.'), msg);
+  const go = h('div', 'row'); go.append(btn('Запустити гру', 'go', () => launch(id)), btn('Набори запитань', '', () => editPresets()), btn('Інше свято', 'link', showEvents));
+  const title = h('h2'), ul = h('ul', 'guests'); right.append(go, title, ul); two.append(left, right); menu.append(two);
+  let last = '';
+  const draw = (guests) => {
+    const key = JSON.stringify(guests); if (key === last) return; last = key; ul.textContent = '';
+    title.textContent = guests.length ? 'Анкет: ' + guests.length : 'Анкет поки немає';
+    guests.slice().reverse().forEach((g) => {
+      const li = h('li', g.hidden ? 'off' : ''), t = h('div'); t.append(h('b', '', g.name), h('p', '', g.fact)); if (!g.canPick) t.append(h('p', '', 'Просить не загадувати'));
+      const a = h('div', 'row'); a.append(btn(g.hidden ? 'Повернути' : 'Прибрати', 'link', async () => { await api('/api/event-guests/event/' + id + '/' + g.id, 'PATCH', { hidden: !g.hidden }); load(); }), btn('Видалити', 'link', async () => { if (!confirm('Видалити анкету «' + g.name + '» назавжди?')) return; await api('/api/event-guests/event/' + id + '/' + g.id, 'DELETE'); load(); }));
+      li.append(photo(g.photo, g.name), t, a); ul.append(li);
+    });
+  };
+  const load = async () => { const x = await api('/api/event-guests/event/' + id); if (x.ok && eventId === id) draw(x.data.guests); };
+  draw(r.data.guests); poll = setInterval(() => { if (!document.hidden) load(); }, 8000);
+}
+function downloadQr() {
+  const q = window.qrcode(0, 'M'); q.addData(guestUrl()); q.make(); const n = q.getModuleCount(), c = Math.floor(1200 / (n + 8)), cv = h('canvas'); cv.width = cv.height = c * (n + 8);
+  const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#000'; for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) if (q.isDark(i, k)) x.fillRect((k + 4) * c, (i + 4) * c, c, c);
+  const a = h('a'); a.href = cv.toDataURL('image/png'); a.download = 'khto-sered-nas-qr.png'; a.click();
+}
+
+/* ======== набори запитань ======== */
+async function loadPresets() { if (FunHost.demo) return; const r = await api('/api/event-guests/presets'); if (r.ok) presets = window.WHO_PRESETS.concat(r.data.presets.map((p) => ({ ...p, mine: true }))); drawSets(); }
+function currentSet() { const saved = mem.get('who_set_' + (eventId || 'quick')); return presets.find((p) => p.id === saved) || presets.find((p) => p.id === (DEFAULT_SET[format] || 'mixed')); }
+function drawSets() {
+  const s = $('set'); s.textContent = ''; presets.forEach((p) => { const o = h('option', '', p.title + (p.mine ? ' (мій)' : '')); o.value = p.id; s.append(o); });
+  if (!FunHost.demo) { const o = h('option', '', '+ Створити свій набір'); o.value = '+'; s.append(o); }
+  s.value = currentSet().id; qSig = ''; if (S) drawQuestions();
+}
+$('set').onchange = () => { if ($('set').value === '+') { drawSets(); return editPresets({ title: '', questions: [] }); } mem.set('who_set_' + (eventId || 'quick'), $('set').value); qSig = ''; drawQuestions(); };
+function editPresets(item) {
+  const d = $('dlg'); d.textContent = '';
+  if (!item) {
+    d.append(h('h2', '', 'Набори запитань')); const ul = h('ul', 'guests');
+    presets.forEach((p) => { const li = h('li'); li.style.gridTemplateColumns = '1fr auto'; const t = h('div'); t.append(h('b', '', p.title), h('p', '', 'Запитань: ' + p.questions.length)); li.append(t, btn(p.mine ? 'Змінити' : 'Скопіювати собі', '', () => editPresets(p.mine ? p : { title: p.title + ', мій варіант', questions: p.questions }))); ul.append(li); });
+    const r = h('div', 'row'); r.style.marginTop = '16px'; r.append(btn('Створити свій набір', 'go', () => editPresets({ title: '', questions: [] })), btn('Закрити', '', () => d.close())); d.append(ul, r); if (!d.open) d.showModal(); return;
+  }
+  d.append(h('h2', '', item.id ? 'Мій набір' : 'Новий набір'));
+  const l1 = h('label', '', 'Назва'), t = h('input'); t.maxLength = 60; t.value = item.title; l1.append(t);
+  const l2 = h('label', '', 'Запитання, кожне з нового рядка'), q = h('textarea'); q.rows = 11; q.value = item.questions.join('\n'); q.placeholder = 'Ви вже сьогодні танцювали?\nВи приїхали з іншого міста?'; l2.append(q);
+  const msg = h('p', 'msg'), r = h('div', 'row'); r.style.marginTop = '12px';
+  r.append(btn('Зберегти', 'go', async () => {
+    const body = { title: t.value.trim(), questions: q.value.split('\n').map((x) => x.trim()).filter(Boolean) };
+    const x = await api('/api/event-guests/presets' + (item.id ? '/' + item.id : ''), item.id ? 'PUT' : 'POST', body);
+    if (!x.ok) return msg.textContent = x.data.error || 'Не вдалося зберегти.';
+    mem.set('who_set_' + (eventId || 'quick'), x.data.preset.id); await loadPresets(); d.close();
+  }), btn('Скасувати', '', () => d.close()));
+  if (item.id) r.append(btn('Видалити', 'link', async () => { if (!confirm('Видалити цей набір?')) return; await api('/api/event-guests/presets/' + item.id, 'DELETE'); await loadPresets(); d.close(); }));
+  d.append(h('p', 'lead', 'Гості відповідають «так» чи «ні» про себе. Найкраще працюють запитання, які ділять зал приблизно навпіл.'), l1, l2, msg, r); if (!d.open) d.showModal();
+}
+
+/* ======== гра ======== */
+function launch(id) {
+  clearInterval(poll); eventId = id; run.set(id || 'quick'); menu.hidden = true; $('stage').hidden = $('bar').hidden = false; document.body.dataset.phase = 'lobby'; drawSets();
+  host = FunHost.host({ game: 'who-among-us', title: 'Хто серед нас', manual: true, hello: () => (id ? { event: id, quiz: 'ev_' + id } : { quiz: 'quick' }), onState: render, setupLink: { href: location.pathname, text: 'До списку свят' },
+    onRoom: (m) => { $('code').textContent = m.id.replace(/(\d{3})(\d{3})/, '$1 $2'); if (id) $('qr').innerHTML = qrSvg(guestUrl()); if (FunHost.demo) setTimeout(() => { if (S && !S.online) send({ t: 'bot', n: 18 }); }, 700); } });
+  host.connect(); FunHostBar({ el: '#bar', game: 'who' });
+}
+const send = (o) => host && host.send(o);
+let wSig = '', qSig = '', bSig = '', prev = '', els = new Map();
+
+function render(s) {
+  S = s; document.body.dataset.phase = s.phase;
+  const alive = s.wall.filter((w) => w.on).length;
+  const top = { lobby: [s.note || (s.online ? 'У грі: ' + s.online : 'Чекаємо на гостей'), s.title || 'Хто серед нас?'], fact: [s.note || (s.stat ? '«Так» відповіли ' + s.stat.yes + '%. Під підозрою: ' + alive : 'Раунд ' + s.round + '. Хто це сказав?'), s.fact],
+    question: ['Відповіли ' + s.answered + ' з ' + s.online + '. Лишилось ' + s.left + ' с', s.q], dim: ['«Так» відповіли ' + (s.stat ? s.stat.yes : 0) + '%', s.stat && s.stat.out ? 'Згасло облич: ' + s.stat.out : 'Усі лишаються!'],
+    final: ['Фінал! Голосуйте на телефонах, ' + s.left + ' с', s.fact], drum: ['', 'І це…'], reveal: ['«' + s.fact + '»', s.result ? 'Це ' + s.result.name + '!' : ''], board: ['', 'Найуважніші гості'] }[s.phase];
+  if ($('kick').textContent !== top[0]) $('kick').textContent = top[0];
+  if ($('big').textContent !== top[1]) { $('big').textContent = top[1]; $('big').style.fontSize = top[1].length > 70 ? 'clamp(20px,2.7vw,50px)' : ''; }
+  if (s.phase !== prev) { cue(s.phase, s); prev = s.phase; wSig = ''; bSig = ''; }
+  drawWall(s); drawBar(s, alive); if (s.phase === 'fact') drawQuestions();
+}
+// Розмір карток підбираємо так, щоб уся стіна вмістилась; у фіналі лишаємо тільки тих, хто світиться.
+function layout(n) {
+  const w = $('wall'), W = w.clientWidth, H = w.clientHeight - (S.phase === 'final' ? innerHeight * .13 : 0), gap = Math.max(5, Math.min(18, W / 90)); let best = { c: 1, s: 0 };
+  for (let c = 1; c <= n; c++) { const rows = Math.ceil(n / c), size = Math.min((W - gap * (c - 1)) / c, (H - gap * (rows - 1)) / rows / 1.27); if (size > best.s) best = { c, s: size }; }
+  w.style.setProperty('--cols', best.c); w.style.setProperty('--w', Math.floor(Math.min(best.s, H * .72)) + 'px'); w.style.setProperty('--gap', gap + 'px');
+}
+function drawWall(s) {
+  const w = $('wall'), show = s.phase === 'final' || s.phase === 'drum' ? s.wall.filter((x) => x.on) : s.wall;
+  const k = s.phase + show.map((x) => x.key + (x.on ? 1 : 0) + x.photo + x.name).join() + JSON.stringify(s.votes) + (s.result ? s.result.key : '') + (s.top ? s.top.length : '');
+  if (k === wSig) return; wSig = k;
+  if (s.phase === 'reveal' && s.result) {
+    els.clear(); w.style.cssText = 'display:block'; w.textContent = ''; const r = h('div'); r.id = 'res'; const c = h('div', 'f win'); c.append(photo(s.result.photo, s.result.name), h('i', '', s.result.name)); r.append(c);
+    const ol = h('ol'); ol.append(h('li', '', s.result.count ? 'Вгадали: ' + s.result.count + ' із ' + s.result.bets : 'Ніхто не вгадав!')); s.result.winners.forEach((x) => { const li = h('li', '', x.name + ' '); li.append(h('b', '', '+' + x.pts)); ol.append(li); }); r.append(ol); w.append(r); return;
+  }
+  if (s.phase === 'board') {
+    els.clear(); w.style.cssText = 'display:block'; w.textContent = ''; const ol = h('ol'); ol.id = 'board'; (s.top || []).forEach((x, i) => { const li = h('li'); li.append(h('span', '', i + 1), photo(x.photo, x.name), h('span', '', x.name), h('b', '', x.score)); ol.append(li); }); if (!ol.children.length) ol.append(h('li', '', 'Поки без балів')); w.append(ol); return;
+  }
+  if (!els.size) { w.style.cssText = ''; w.textContent = ''; }
+  w.className = (s.phase === 'final' || (s.asked > 0 && s.phase !== 'lobby') ? 'spot ' : '') + (s.phase === 'drum' ? 'drum' : '');
+  const keep = new Set(show.map((x) => x.key));
+  for (const [key, e] of els) if (!keep.has(key)) { e.remove(); els.delete(key); }
+  const total = Object.values(s.votes).reduce((a, b) => a + b, 0);
+  show.forEach((x, i) => {
+    let e = els.get(x.key);
+    if (!e || e.dataset.p !== String(x.photo)) { const n = h('button', 'f in'); n.type = 'button'; n.dataset.p = String(x.photo); n.style.setProperty('--r', ((i * 37) % 7 - 3) * .5 + 'deg'); n.append(photo(x.photo, x.name), h('i', '', x.name)); n.onclick = () => remove(x); if (e) e.replaceWith(n); else w.append(n); e = n; els.set(x.key, n); }
+    // Обличчя гаснуть не разом, а хвилею: це головний момент гри.
+    e.style.transitionDelay = s.phase === 'dim' ? (i * 137 % 23) * 65 + 'ms' : '0ms'; e.classList.toggle('off', !x.on);
+    let b = e.querySelector('.bar'); if (s.phase === 'final') { if (!b) { b = h('div', 'bar'); b.append(h('b')); e.append(b); } b.firstChild.style.width = (total ? Math.round((s.votes[x.key] || 0) / total * 100) : 0) + '%'; } else if (b) b.remove();
+  });
+  if (show.length) layout(show.length);
+}
+async function remove(x) {
+  if (!S || S.phase !== 'lobby' || !confirm('Прибрати «' + x.name + '» з гри?')) return;
+  send({ t: 'kick', key: x.key }); if (eventId) await api('/api/event-guests/event/' + eventId + '/' + x.key, 'PATCH', { hidden: true });
+}
+addEventListener('resize', () => { wSig = ''; if (S) drawWall(S); });
+function left() { return currentSet().questions.filter((q) => !S.done.includes(q)); }
+function drawQuestions() {
+  const k = currentSet().id + S.done.length + S.round + presets.length; if (k === qSig) return; qSig = k; const l = $('qs'); l.textContent = '';
+  left().forEach((q) => l.append(btn(q, '', () => send({ t: 'ask', q })))); if (!l.children.length) l.append(h('p', 'lead', 'Запитання цього набору закінчились. Оберіть інший або напишіть своє.'));
+}
+$('own').onsubmit = (e) => { e.preventDefault(); const q = $('ownq').value.trim(); if (q) { send({ t: 'ask', q }); $('ownq').value = ''; } };
+
+function mainAction() {
+  const s = S; if (!s) return null; const alive = s.wall.filter((w) => w.on).length;
+  if (s.phase === 'lobby') return { text: 'Загадати гостя', off: s.online < 3, go: () => send({ t: 'round' }) };
+  if (s.phase === 'fact') return alive <= s.finalists && s.asked > 0 ? { text: 'Фінал', go: () => send({ t: 'final' }) } : { text: 'Наступне запитання', off: !left().length, go: () => send({ t: 'ask', q: left()[0] }) };
+  if (s.phase === 'question') return { text: 'Завершити відповіді', go: () => send({ t: 'close' }) };
+  if (s.phase === 'final') return { text: 'Розкрити', go: () => send({ t: 'closefinal' }) };
+  if (s.phase === 'reveal') return { text: 'Рейтинг', go: () => send({ t: 'board' }) };
+  if (s.phase === 'board') return { text: 'Загадати наступного', go: () => send({ t: 'round' }) };
+  return null;
+}
+function drawBar(s, alive) {
+  const a = mainAction(), k = [s.phase, a && a.text + a.off, alive, s.asked > 0, sound, !!s.online].join('|'); if (k === bSig) return; bSig = k; const b = $('bar'); b.textContent = '';
+  if (a) { const m = btn(a.text, 'go main', () => { const x = mainAction(); if (x && !x.off) x.go(); }); m.disabled = !!a.off; m.title = 'Пробіл'; b.append(m); }
+  if (s.phase === 'fact' && s.asked > 0 && alive > s.finalists) b.append(btn('Одразу фінал', '', () => send({ t: 'final' })));
+  if (s.phase === 'reveal') b.append(btn('Загадати наступного', '', () => send({ t: 'round' })));
+  if (['fact', 'question', 'final'].includes(s.phase)) b.append(btn('Скасувати раунд', '', () => { if (confirm('Скасувати цей раунд?')) send({ t: 'cancel' }); }));
+  if (s.phase === 'lobby') { if (!s.event) b.append(btn('+ Тестові гості', '', () => send({ t: 'bot', n: 12 })), btn('Прибрати тестових', '', () => send({ t: 'nobots' }))); if (s.round) b.append(btn('Почати спочатку', '', () => { if (confirm('Обнулити бали й почати спочатку?')) send({ t: 'reset' }); })); if (!FunHost.demo) b.append(btn('Набори запитань', '', () => editPresets())); }
+  const snd = btn(sound ? 'Звук увімкнено' : 'Звук вимкнено', '', () => { sound = !sound; bSig = ''; }); snd.title = 'S'; const fs = btn('На весь екран', '', full); fs.title = 'F';
+  const home = btn(FunHost.demo ? '← До всіх ігор' : '← На головну', '', () => { if (FunHost.demo || confirm('Вийти на головну? Гру можна буде продовжити з цього ж браузера.')) { run.set(''); location.href = FunHost.home; } });
+  b.append(snd, fs, home);
+}
+const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+addEventListener('keydown', (e) => {
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || $('dlg').open || !host || e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase();
+  if (k === ' ' || k === 'enter') { e.preventDefault(); if (e.repeat) return; const a = mainAction(); if (a && !a.off) a.go(); } else if (k === 'f' || k === 'а') full(); else if (k === 's' || k === 'і') { sound = !sound; bSig = ''; }
+});
+
+/* ---- звук і конфеті, без файлів ---- */
+let ac = null, roll = 0;
+const ctx = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; } catch (e) { return null; } };
+function tone(f, at, len, type, vol) { const a = ctx(); if (!a) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + at; o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol || .22, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + len + .05); }
+function cue(phase, s) {
+  clearInterval(roll); if (phase === 'reveal') confetti(); if (!sound) return;
+  if (phase === 'dim') for (let i = 0; i < Math.min(14, s.stat ? s.stat.out : 0); i++) tone(300 - i * 14, i * .1, .16, 'sine', .16);
+  else if (phase === 'question') { tone(520, 0, .2); tone(780, .13, .28); }
+  else if (phase === 'drum') { let i = 0; roll = setInterval(() => { const a = ctx(); if (!a) return; const b = a.createBuffer(1, 2200, a.sampleRate), d = b.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * Math.exp(-k / 500); const n = a.createBufferSource(), g = a.createGain(); n.buffer = b; g.gain.value = Math.min(.5, .12 + i++ * .01); n.connect(g); g.connect(a.destination); n.start(); }, 70); }
+  else if (phase === 'reveal') [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .12, 1));
+}
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; const c = $('conf'), x = c.getContext('2d'); c.width = innerWidth; c.height = innerHeight;
+  const p = Array.from({ length: 200 }, (_, i) => ({ x: Math.random() * c.width, y: -Math.random() * c.height * .7, vx: (Math.random() - .5) * 3, vy: 2.5 + Math.random() * 4, r: Math.random() * 6, w: 6 + Math.random() * 8, c: ['#ffc45e', '#fff7ea', '#a06bd6', '#5fd0c5'][i % 4] }));
+  (function step() { x.clearRect(0, 0, c.width, c.height); let on = 0; for (const q of p) { q.x += q.vx; q.y += q.vy; q.r += .12; if (q.y < c.height + 20) on++; x.save(); x.translate(q.x, q.y); x.rotate(q.r); x.fillStyle = q.c; x.fillRect(-q.w / 2, -3, q.w, 6); x.restore(); } if (on) requestAnimationFrame(step); else x.clearRect(0, 0, c.width, c.height); })();
+}
+
+/* ---- старт ---- */
+(async function init() {
+  if (FunHost.demo) return launch(null);
+  loadPresets();
+  const nav = performance.getEntriesByType('navigation')[0], resume = nav && nav.type === 'reload' ? run.get() : null; if (!resume) run.set('');
+  const id = resume && resume !== 'quick' ? resume : new URLSearchParams(location.search).get('event');
+  if (id) { await showEvent(id); if (resume && eventId) launch(eventId); } else if (resume) launch(null); else showEvents();
+})();
+</script>
+</body>
+</html>
