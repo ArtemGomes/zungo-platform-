@@ -1,7 +1,6 @@
 :root { --bg: #171626; --deep: #0e0d18; --ac: #b696ff; --ink: #171626; }
 .site-header { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid rgba(255,255,255,.16); background: var(--bg); transition: background-color 500ms cubic-bezier(.23,1,.32,1); }
-/* Safari на iOS 26: адресний рядок плаває поверх сайту, шапка прилипає під ним. Фон шапки тягнеться вгору, щоб над нею не просвічувала сторінка */
-.site-header::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 240px; background: inherit; pointer-events: none; }
+/* Safari на iOS 26 зафарбовує смугу під адресним рядком кольором липкої шапки, якщо біля верхнього краю вона найвищий шар і має суцільний фон. Не перекривати її фіксованими шарами (навіть прозорими) */
 .header-inner, main, footer { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
 .header-inner { height: 76px; display: flex; align-items: center; justify-content: space-between; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; letter-spacing: -.02em; text-decoration: none; color: inherit; }
@@ -535,8 +534,8 @@ html[data-site-theme="newyear"] .site-header::after { content: ""; position: abs
   -webkit-mask: radial-gradient(circle at 7px 2.5px, #000 0 2.5px, transparent 3px) 0 0 / 14px 5px repeat-x; mask: radial-gradient(circle at 7px 2.5px, #000 0 2.5px, transparent 3px) 0 0 / 14px 5px repeat-x;
   animation: fh-lights 2.4s ease-in-out infinite alternate; }
 @keyframes fh-lights { from { opacity: .55; } to { opacity: 1; } }
-/* сніг: рідкий і дрібний, поверх сторінки, але не ловить кліки і не затуляє текст; рухається лише через transform (дешево для GPU) */
-html[data-site-theme="newyear"] body::before { content: ""; position: fixed; left: 0; top: -480px; width: 100%; height: calc(100% + 480px); z-index: 50; pointer-events: none; opacity: .6; will-change: transform;
+/* сніг: рідкий і дрібний, поверх сторінки, але не ловить кліки і не затуляє текст; нижче шапки (z-index 10), інакше Safari на iOS не бачить її кольору; рухається лише через transform (дешево для GPU) */
+html[data-site-theme="newyear"] body::before { content: ""; position: fixed; left: 0; top: -480px; width: 100%; height: calc(100% + 480px); z-index: 9; pointer-events: none; opacity: .6; will-change: transform;
   background-image: radial-gradient(circle, #fff 0 1.8px, transparent 2.8px), radial-gradient(circle, #ffffffcc 0 1.3px, transparent 2.2px), radial-gradient(circle, #fff 0 2.3px, transparent 3.3px);
   background-size: 240px 240px, 480px 480px, 480px 480px; background-position: 20px 30px, 150px 200px, 330px 380px; animation: fh-site-snow 26s linear infinite; }
 @keyframes fh-site-snow { to { transform: translateY(480px); } }
