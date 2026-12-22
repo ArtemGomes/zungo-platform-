@@ -131,12 +131,14 @@ function JoinDemo({ t, lang }) {
 function Faq({ t }) {
   return (
     <section id="faq" className="home-section stage">
-      <span className="eyebrow">{t.faq.eyebrow}</span>
-      <h2>{t.faq.title}</h2>
-      <div className="faq-list">
-        {t.faq.items.map(([q, a]) => (
-          <details key={q} className="faq-item"><summary>{q}</summary><p>{a}</p></details>
-        ))}
+      <div className="section-inner">
+        <span className="eyebrow">{t.faq.eyebrow}</span>
+        <h2>{t.faq.title}</h2>
+        <div className="faq-list">
+          {t.faq.items.map(([q, a]) => (
+            <details key={q} className="faq-item"><summary>{q}</summary><p>{a}</p></details>
+          ))}
+        </div>
       </div>
     </section>
   )
@@ -183,31 +185,33 @@ export function Home({ lang, user, authReady, games, catalogStatus, onRetry }) {
       </section>
 
       <section id="games" className="home-section stage">
-        {catalogStatus === 'loading' && <p className="empty" role="status">{t.games.loading}</p>}
-        {catalogStatus === 'error' && <div className="empty-panel" role="status">
-          <strong>{t.games.error}</strong>
-          <button className="small-button" type="button" onClick={onRetry}>{t.games.retry}</button>
-        </div>}
-        {catalogStatus === 'ready' && list.length === 0 && <p className="empty">{t.games.none}</p>}
-        {list.length > 0 && <>
-          {showDemoHint && <p className="demo-hint">{t.games.demoHint}</p>}
-          <GameThumbs list={list} active={active} setActive={setActive} t={t} />
-          {activeGame && <div className="info">
-            <div className="info-copy">
-              <h3>{activeGame.name}</h3>
-              <p>{activeGame.description}</p>
-              {action && <a className="gold-button" href={action.href}>{action.label}</a>}
-            </div>
-            <div>
-              <h4>{t.games.how}</h4>
-              <ol className="howto">{steps.map((s) => <li key={s}>{s}</li>)}</ol>
-            </div>
+        <div className="section-inner">
+          {catalogStatus === 'loading' && <p className="empty" role="status">{t.games.loading}</p>}
+          {catalogStatus === 'error' && <div className="empty-panel" role="status">
+            <strong>{t.games.error}</strong>
+            <button className="small-button" type="button" onClick={onRetry}>{t.games.retry}</button>
           </div>}
-        </>}
+          {catalogStatus === 'ready' && list.length === 0 && <p className="empty">{t.games.none}</p>}
+          {list.length > 0 && <>
+            {showDemoHint && <p className="demo-hint">{t.games.demoHint}</p>}
+            <GameThumbs list={list} active={active} setActive={setActive} t={t} />
+            {activeGame && <div className="info">
+              <div className="info-copy">
+                <h3>{activeGame.name}</h3>
+                <p>{activeGame.description}</p>
+                {action && <a className="gold-button" href={action.href}>{action.label}</a>}
+              </div>
+              <div>
+                <h4>{t.games.how}</h4>
+                <ol className="howto">{steps.map((s) => <li key={s}>{s}</li>)}</ol>
+              </div>
+            </div>}
+          </>}
+        </div>
       </section>
 
       <section id="join" className="home-section light">
-        <div className="join-grid">
+        <div className="section-inner join-grid">
           <div>
             <h2>{t.join.title}</h2>
             <p>{t.join.intro}</p>
@@ -223,21 +227,23 @@ export function Home({ lang, user, authReady, games, catalogStatus, onRetry }) {
       </section>
 
       <section id="tariffs" className="home-section light stage">
-        <h2>{t.tariffs.title}</h2>
-        <p className="page-intro">{t.tariffs.intro}</p>
-        <div className="price-rows">
-          {t.tariffs.plans.map((p) => (
-            <div className="price-row" key={p.name}><h3>{p.name}</h3><p className="plan-price">{p.price}</p><p>{p.text}</p></div>
-          ))}
-        </div>
-        <div className="tariffs-how">
-          <div>
-            <h3>{t.tariffs.how}</h3>
-            <ol>{t.tariffs.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+        <div className="section-inner">
+          <h2>{t.tariffs.title}</h2>
+          <p className="page-intro">{t.tariffs.intro}</p>
+          <div className="price-rows">
+            {t.tariffs.plans.map((p) => (
+              <div className="price-row" key={p.name}><h3>{p.name}</h3><p className="plan-price">{p.price}</p><p>{p.text}</p></div>
+            ))}
           </div>
-          <div>
-            <ContactButtons lang={lang} subject={t.tariffs.subject} />
-            <p className="plan-note">{t.tariffs.note} <a href="#terms">{t.tariffs.terms}</a>.</p>
+          <div className="tariffs-how">
+            <div>
+              <h3>{t.tariffs.how}</h3>
+              <ol>{t.tariffs.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+            </div>
+            <div>
+              <ContactButtons lang={lang} subject={t.tariffs.subject} />
+              <p className="plan-note">{t.tariffs.note} <a href="#terms">{t.tariffs.terms}</a>.</p>
+            </div>
           </div>
         </div>
       </section>
