@@ -6,7 +6,7 @@ const { DEMO_MS } = require("./access");
 
 const DEMO_COOKIE = "funhost_guest_demo";
 const COOLDOWN_MS = 24 * 60 * 60 * 1000;
-const MAX_PER_NETWORK = 2; // нових демо на добу з однієї мережі (IP-адреси)
+const MAX_PER_NETWORK = 6; // нових демо на добу з однієї мережі (IP-адреси)
 
 function readClaims(token, jwtSecret, now = Date.now()) {
   if (!token) return {};

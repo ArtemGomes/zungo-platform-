@@ -7,7 +7,7 @@ const { DEMO_COOKIE, COOLDOWN_MS, claim, createNetworkLimit } = require("../lib/
 const { listCatalogGames } = require("../modules/catalog/repository");
 
 // Railway записує справжню адресу відвідувача в X-Real-IP (підробити не можна: край перезаписує заголовок).
-// req.ip там може виявитися спільним для всіх, а з лімітом у два демо це заблокувало б усіх одразу.
+// req.ip там може виявитися спільним для всіх, а з лімітом на мережу це заблокувало б усіх одразу.
 const networkKey = (req) => ipKeyGenerator((req.app.get("trust proxy") && req.get("x-real-ip")) || req.ip);
 
 // Сторінки ведучих для замовників. /mine — конструктор (лише власник), решта — публічне.
@@ -55,7 +55,7 @@ function createHostPagesRouter({ prisma, jwtSecret, isProduction = false, admins
     if (!games.some((g) => g.id === game) || (page.hiddenGames || []).includes(game)) return res.status(404).json({ error: "Гру не знайдено" });
     const result = claim(req.cookies?.[DEMO_COOKIE], jwtSecret, game);
     if (!result.token) return res.status(429).json({ error: "Цю гру ви сьогодні вже дивились. Демо знову відкриється завтра.", retryAt: new Date(result.retryAt) });
-    if (result.fresh && !network.take(networkKey(req))) return res.status(429).json({ error: "Сьогодні з вашої мережі вже запустили дві гри. Решту можна подивитися завтра або попросити ведучого показати наживо." });
+    if (result.fresh && !network.take(networkKey(req))) return res.status(429).json({ error: "На сьогодні демо з вашої мережі вичерпано. Спробуйте завтра або попросіть ведучого показати гру наживо." });
     res.cookie(DEMO_COOKIE, result.token, { httpOnly: true, sameSite: "lax", secure: isProduction, maxAge: COOLDOWN_MS, path: "/" });
     res.json({ url: `/games/${game}/host.html?demo=${page.slug}` });
   });

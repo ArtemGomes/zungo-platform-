@@ -84,7 +84,7 @@ function OfferView({ page, games, inert = false, onDemo, busy, notes = {}, headi
       </header>
       <ol className="offer-steps">{steps.map(([a, b]) => <li key={a}><b>{a}</b><p>{b}</p></li>)}</ol>
       <h2 className="offer-h2">Ігри</h2>
-      <p className="offer-hint">Відкрийте гру на комп’ютері й приєднайтеся з телефона, щоб побачити її так, як побачать гості. Наживо можна запустити дві гри на добу, по 5 хвилин.</p>
+      <p className="offer-hint">Відкрийте гру на комп’ютері й приєднайтеся з телефона, щоб побачити її так, як побачать гості. Кожну гру можна запустити раз на добу, на 5 хвилин.</p>
       {games && !list.length && <p className="offer-hint">Ігор поки немає.</p>}
       <div className="offer-games">
         {list.map((g) => (

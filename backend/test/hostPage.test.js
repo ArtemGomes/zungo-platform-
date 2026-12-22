@@ -82,8 +82,10 @@ test("guest demo: 5 minutes per game, once a day, tampering is ignored", () => {
   assert.equal(demoUntil(jwt.sign({ sub: "u1" }, SECRET), SECRET, "loud-races", t0), 0, "cookie входу не дає демо");
 });
 
-test("network limit: two new demos a day", () => {
-  const n = createNetworkLimit(), t0 = Date.now();
+test("network limit: six new demos a day by default", () => {
+  const six = createNetworkLimit();
+  assert.deepEqual(Array.from({ length: 7 }, () => six.take("a")), [true, true, true, true, true, true, false]);
+  const n = createNetworkLimit(2), t0 = Date.now();
   assert.deepEqual([n.take("a", t0), n.take("a", t0 + 1), n.take("a", t0 + 2), n.take("b", t0 + 2)], [true, true, false, true]);
   assert.equal(n.take("a", t0 + COOLDOWN_MS), true);
 });
@@ -125,8 +127,9 @@ test("host page API: permanent link, owner edits, public view, demo launches eve
     assert.deepEqual([d1.status, d2.status], [200, 200]); assert.ok(d2.cookie.startsWith(DEMO_COOKIE));
     assert.equal(d2.json.url, "/games/loud-races/host.html?demo=murovan-2");
     assert.equal((await demo("evening-quiz", d2.cookie)).status, 200, "повернення до гри, що триває, не рахується");
-    assert.equal((await demo("ceremony", d2.cookie)).status, 429, "третя гра з тієї ж мережі");
-    assert.equal((await demo("ceremony", "")).status, 429, "інший браузер не допомагає");
+    let last = d2;
+    for (const g of ["ceremony", "photo-tree", "catch-moment", "greetings-wall"]) { last = await demo(g, last.cookie); assert.equal(last.status, 200, "усі шість ігор: " + g); }
+    assert.equal((await demo("ceremony", "")).status, 429, "сьомий запуск з іншого браузера в тій самій мережі");
 
     let ck = "";
     for (const g of require("../src/modules/catalog/games.json")) {
@@ -147,7 +150,8 @@ test("network limit counts visitors by X-Real-IP behind the proxy", async () => 
   try {
     await s.call("/api/host-pages/mine", { method: "POST", ck: cookie("u1") });
     const demo = async (game, ip) => (await s.call("/api/host-pages/murovan/demo", { method: "POST", data: { game }, ip })).status;
-    assert.deepEqual([await demo("loud-races", "1.1.1.1"), await demo("ceremony", "1.1.1.1"), await demo("photo-tree", "1.1.1.1")], [200, 200, 429]);
+    for (let i = 0; i < 6; i++) assert.equal(await demo("loud-races", "1.1.1.1"), 200);
+    assert.equal(await demo("photo-tree", "1.1.1.1"), 429);
     assert.equal(await demo("photo-tree", "2.2.2.2"), 200, "інша мережа не заблокована");
   } finally { s.close(); }
 });
