@@ -107,7 +107,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   const hostPages = createHostPagesRouter({ prisma, jwtSecret, isProduction, admins });
   app.use("/api/host-pages", hostPages.router);
   app.get("/demo/:game", ...hostPages.openDemo);
-  app.use("/api/dj", createDjRouter({ prisma, jwtSecret, admins, bot, music }));
+  app.use("/api/dj", createDjRouter({ prisma, jwtSecret, admins, bot, music, isProduction }));
   app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction, admins }));
   app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins, monitor }));
   const tg = createTelegramRouter({ prisma, jwtSecret, bot, gameHub: gameHubProxy, frontendUrl, webhookSecret: telegramWebhookSecret, admins, channel });
