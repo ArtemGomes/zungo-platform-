@@ -6,6 +6,7 @@ const { DEMO_MS } = require("./access");
 
 const DEMO_COOKIE = "funhost_guest_demo";
 const COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const MAX_PER_NETWORK = 2; // нових демо на добу з однієї мережі (IP-адреси)
 
 function readClaims(token, jwtSecret, now = Date.now()) {
   if (!token) return {};
@@ -23,10 +24,25 @@ function demoUntil(token, jwtSecret, game, now = Date.now()) {
 // { token } — демо дозволено (нове або те, що ще триває); { retryAt } — на сьогодні вже використано.
 function claim(token, jwtSecret, game, now = Date.now()) {
   const games = readClaims(token, jwtSecret, now);
+  let fresh = false; // нове демо (а не повернення до того, що ще триває)
   if (games[game]) {
     if (games[game] + DEMO_MS <= now) return { retryAt: games[game] + COOLDOWN_MS };
-  } else games[game] = now;
-  return { token: jwt.sign({ typ: "guest-demo", games }, jwtSecret, { expiresIn: COOLDOWN_MS / 1000 }) };
+  } else { games[game] = now; fresh = true; }
+  return { fresh, token: jwt.sign({ typ: "guest-demo", games }, jwtSecret, { expiresIn: COOLDOWN_MS / 1000 }) };
 }
 
-module.exports = { DEMO_COOKIE, COOLDOWN_MS, demoUntil, claim };
+// Лічильник нових демо за мережею. Живе в пам'яті сервера: після перезапуску починається спочатку.
+function createNetworkLimit(max = MAX_PER_NETWORK, windowMs = COOLDOWN_MS) {
+  const used = new Map();
+  return {
+    take(key, now = Date.now()) {
+      if (used.size > 5000) for (const [k, list] of used) if (list.every((t) => now - t >= windowMs)) used.delete(k);
+      const recent = (used.get(key) || []).filter((t) => now - t < windowMs);
+      if (recent.length >= max) return false;
+      recent.push(now); used.set(key, recent);
+      return true;
+    },
+  };
+}
+
+module.exports = { DEMO_COOKIE, COOLDOWN_MS, MAX_PER_NETWORK, createNetworkLimit, demoUntil, claim };

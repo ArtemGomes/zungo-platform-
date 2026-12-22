@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { hasPaidAccess } from './access'
 import './fonts.css'
 import './HostPage.css'
 
+// Приклад /p/pryklad показує сторінку адміністратора сайту; samplePage — запасний вигляд, доки він її не заповнив.
 // Сторінка ведучого для замовника: вітрина на головній, конструктор (#my-page) і сама сторінка (/p/<адреса>).
 const SAMPLE = 'pryklad'
 const samplePage = {
@@ -28,7 +30,7 @@ function useCatalog() {
   return games
 }
 
-export function OfferShowcase({ text, games }) {
+export function OfferShowcase({ text, games, href }) {
   return (
     <div className="offer-show">
       <div>
@@ -36,7 +38,7 @@ export function OfferShowcase({ text, games }) {
         <p className="offer-show-text">{text.text}</p>
         <ul>{text.points.map((p) => <li key={p}>{p}</li>)}</ul>
         <div className="offer-show-ctas">
-          <a className="gold-button" href="#my-page">{text.cta}</a>
+          <a className="gold-button" href={href}>{text.cta}</a>
           <a className="text-link" href={`/p/${SAMPLE}`}>{text.sample}</a>
         </div>
       </div>
@@ -82,7 +84,7 @@ function OfferView({ page, games, inert = false, onDemo, busy, notes = {}, headi
       </header>
       <ol className="offer-steps">{steps.map(([a, b]) => <li key={a}><b>{a}</b><p>{b}</p></li>)}</ol>
       <h2 className="offer-h2">Ігри</h2>
-      <p className="offer-hint">Відкрийте гру на комп’ютері й приєднайтеся з телефона, щоб побачити її так, як побачать гості.</p>
+      <p className="offer-hint">Відкрийте гру на комп’ютері й приєднайтеся з телефона, щоб побачити її так, як побачать гості. Наживо можна запустити дві гри на добу, по 5 хвилин.</p>
       {games && !list.length && <p className="offer-hint">Ігор поки немає.</p>}
       <div className="offer-games">
         {list.map((g) => (
@@ -104,21 +106,26 @@ function OfferView({ page, games, inert = false, onDemo, busy, notes = {}, headi
 export function PublicHostPage({ slug }) {
   const sample = slug === SAMPLE
   const games = useCatalog()
-  const [page, setPage] = useState(sample ? samplePage : null)
+  const [page, setPage] = useState(null)
+  const [inert, setInert] = useState(false)
+  const [takeHref, setTakeHref] = useState('/#tariffs')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
   const [notes, setNotes] = useState({})
 
   useEffect(() => {
-    if (sample) return undefined
     let alive = true
     api(`/api/host-pages/${slug}`).then((r) => {
       if (!alive) return
       if (r.ok) setPage(r.data.page)
+      else if (sample) { setPage(samplePage); setInert(true) }
       else setError(r.status === 404 ? 'Такої сторінки немає. Перевірте посилання або попросіть ведучого надіслати його ще раз.' : 'Не вдалося завантажити сторінку. Оновіть її за хвилину.')
     })
     return () => { alive = false }
   }, [slug, sample])
+  useEffect(() => {
+    if (sample) api('/api/auth/me').then((r) => { if (r.ok && hasPaidAccess(r.data.user)) setTakeHref('/#my-page') })
+  }, [sample])
   useEffect(() => { if (page) document.title = `${page.name} — інтерактиви на вашому святі` }, [page])
   // Після «Назад» з гри браузер показує збережену сторінку: повертаємо кнопку до звичного вигляду.
   useEffect(() => {
@@ -128,7 +135,7 @@ export function PublicHostPage({ slug }) {
   }, [])
 
   async function demo(game) {
-    if (sample) { setNotes({ [game.id]: 'Це приклад. На вашій сторінці тут запуститься гра на 5 хвилин.' }); return }
+    if (inert) { setNotes({ [game.id]: 'Це приклад. На вашій сторінці тут запуститься гра на 5 хвилин.' }); return }
     setBusy(game.id); setNotes({})
     const r = await api(`/api/host-pages/${slug}/demo`, { method: 'POST', body: { game: game.id } })
     if (r.ok) { window.location.href = r.data.url; return }
@@ -139,8 +146,8 @@ export function PublicHostPage({ slug }) {
   if (!page) return <main className="offer-page"><p className="offer-loading" role="status">Завантаження…</p></main>
   return (
     <main className="offer-page">
-      {sample && <p className="offer-sample">Це приклад. <a href="/#my-page">Взяти мою сторінку</a></p>}
-      <OfferView page={page} games={games} inert={sample} onDemo={demo} busy={busy} notes={notes} />
+      {sample && <p className="offer-sample">Це приклад. <a href={takeHref}>Взяти мою сторінку</a></p>}
+      <OfferView page={page} games={games} inert={inert} onDemo={demo} busy={busy} notes={notes} />
     </main>
   )
 }

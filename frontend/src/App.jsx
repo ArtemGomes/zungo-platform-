@@ -12,6 +12,7 @@ import { Home } from './Home'
 import { navText, footText } from './homeText'
 import { JoinPage } from './Join'
 import { HostPageEditor } from './HostPage'
+import { hasPaidAccess } from './access'
 import { readLang, saveLang } from './lang'
 
 const allGames = 'Усі ігри'
@@ -364,6 +365,11 @@ function App() {
     else window.scrollTo(0, 0)
   }, [hashPath])
 
+  // Конструктор сторінки лише для оплаченого доступу, решту ведемо до тарифів.
+  useEffect(() => {
+    if (hashPath === 'my-page' && user && !hasPaidAccess(user)) window.location.replace('#tariffs')
+  }, [hashPath, user])
+
   async function saveName(value) {
     const result = await api('/api/auth/me', { method: 'PATCH', body: { name: value } })
     if (result.ok) setUser(result.data.user)
@@ -438,7 +444,7 @@ function App() {
           : user ? <QuizzesPage /> : <AccountPage notice="Увійдіть, щоб складати вікторини." onAuth={handleAuth} />
       ) : inMyPage ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
-          : user ? <HostPageEditor user={user} games={games} /> : <AccountPage notice="Увійдіть або зареєструйтесь, щоб отримати свою сторінку для замовників." onAuth={handleAuth} />
+          : user ? hasPaidAccess(user) && <HostPageEditor user={user} games={games} /> : <AccountPage notice="Увійдіть або зареєструйтесь, щоб отримати свою сторінку для замовників." onAuth={handleAuth} />
       ) : inJoin ? <JoinPage lang={lang} /> : (inAdmin || inAccount) && authPending ? (
         <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
       ) : inAdmin ? (

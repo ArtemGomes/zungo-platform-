@@ -1,22 +1,34 @@
 const express = require("express");
-const { rateLimit } = require("express-rate-limit");
+const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 const { createRequireAuth } = require("../middleware/requireAuth");
 const { hostPageSchema, publicPage, ensurePage, findPublicPage } = require("../lib/hostPage");
-const { DEMO_COOKIE, COOLDOWN_MS, claim } = require("../lib/guestDemo");
+const { getAccess, isAdmin } = require("../lib/access");
+const { DEMO_COOKIE, COOLDOWN_MS, claim, createNetworkLimit } = require("../lib/guestDemo");
 const { listCatalogGames } = require("../modules/catalog/repository");
 
+// Railway записує справжню адресу відвідувача в X-Real-IP (підробити не можна: край перезаписує заголовок).
+// req.ip там може виявитися спільним для всіх, а з лімітом у два демо це заблокувало б усіх одразу.
+const networkKey = (req) => ipKeyGenerator((req.app.get("trust proxy") && req.get("x-real-ip")) || req.ip);
+
 // Сторінки ведучих для замовників. /mine — конструктор (лише власник), решта — публічне.
-function createHostPagesRouter({ prisma, jwtSecret, isProduction = false, listGames = listCatalogGames }) {
+function createHostPagesRouter({ prisma, jwtSecret, isProduction = false, admins = [], listGames = listCatalogGames }) {
   const router = express.Router();
   const requireAuth = createRequireAuth({ prisma, jwtSecret });
   const requireVerified = (req, res, next) => (req.user.emailVerifiedAt ? next() : res.status(403).json({ error: "Спершу підтвердьте пошту — лист уже у вашій скриньці.", code: "unverified" }));
 
+  // Сторінка входить в оплачений доступ (зокрема ще не початий «день»). Уже створена сторінка працює для замовників і після його завершення.
+  const requirePaid = async (req, res, next) => {
+    if (isAdmin(req.user, admins)) return next();
+    const a = await getAccess(prisma, req.user.id);
+    return a.active || a.pendingDayPasses > 0 ? next() : res.status(403).json({ error: "Сторінка для замовників доступна з будь-яким тарифом.", code: "payment" });
+  };
+
   // Відкрили конструктор: сторінка (і постійне посилання) створюється, якщо її ще немає.
-  router.post("/mine", requireAuth, requireVerified, async (req, res) => {
+  router.post("/mine", requireAuth, requireVerified, requirePaid, async (req, res) => {
     res.json({ page: publicPage(await ensurePage(prisma, req.user)) });
   });
 
-  router.put("/mine", requireAuth, requireVerified, async (req, res) => {
+  router.put("/mine", requireAuth, requireVerified, requirePaid, async (req, res) => {
     const parsed = hostPageSchema.safeParse(req.body ?? {});
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Перевірте поля" });
     await ensurePage(prisma, req.user);
@@ -25,23 +37,25 @@ function createHostPagesRouter({ prisma, jwtSecret, isProduction = false, listGa
   });
 
   router.get("/:slug", async (req, res) => {
-    const page = await findPublicPage(prisma, req.params.slug);
+    const page = await findPublicPage(prisma, req.params.slug, admins);
     if (!page) return res.status(404).json({ error: "Сторінку не знайдено" });
     res.set("Cache-Control", "no-store").json({ page: publicPage(page) });
   });
 
-  // Запасний ліміт на адресу, якщо хтось чистить cookie, щоб грати безкоштовно.
-  const demoLimiter = rateLimit({ windowMs: COOLDOWN_MS, limit: 40, standardHeaders: true, legacyHeaders: false,
-    message: { error: "На сьогодні демо вичерпано. Спробуйте завтра." } });
+  // Захист від частих запитів; сам ліміт демо на мережу рахує network (лише нові запуски, не оновлення сторінки).
+  const demoLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, keyGenerator: networkKey, standardHeaders: true, legacyHeaders: false,
+    message: { error: "Забагато спроб. Спробуйте пізніше." } });
+  const network = createNetworkLimit();
 
   router.post("/:slug/demo", demoLimiter, async (req, res) => {
-    const page = await findPublicPage(prisma, req.params.slug);
+    const page = await findPublicPage(prisma, req.params.slug, admins);
     if (!page) return res.status(404).json({ error: "Сторінку не знайдено" });
     const game = String(req.body?.game || "");
     const { games } = await listGames();
     if (!games.some((g) => g.id === game) || (page.hiddenGames || []).includes(game)) return res.status(404).json({ error: "Гру не знайдено" });
     const result = claim(req.cookies?.[DEMO_COOKIE], jwtSecret, game);
     if (!result.token) return res.status(429).json({ error: "Цю гру ви сьогодні вже дивились. Демо знову відкриється завтра.", retryAt: new Date(result.retryAt) });
+    if (result.fresh && !network.take(networkKey(req))) return res.status(429).json({ error: "Сьогодні з вашої мережі вже запустили дві гри. Решту можна подивитися завтра або попросити ведучого показати наживо." });
     res.cookie(DEMO_COOKIE, result.token, { httpOnly: true, sameSite: "lax", secure: isProduction, maxAge: COOLDOWN_MS, path: "/" });
     res.json({ url: `/games/${game}/host.html?demo=${page.slug}` });
   });

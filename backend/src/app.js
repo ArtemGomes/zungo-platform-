@@ -12,7 +12,7 @@ const { createMonitor } = require("./lib/monitor");
 const { createQuizzesRouter } = require("./routes/quizzes");
 const { createCeremoniesRouter } = require("./routes/ceremonies");
 const { createHostPagesRouter } = require("./routes/hostPages");
-const { findPublicPage, withMeta } = require("./lib/hostPage");
+const { findPublicPage, withMeta, SAMPLE_SLUG } = require("./lib/hostPage");
 const catalogRouter = require("./modules/catalog/catalog");
 
 // Сторінки ігор мають власні вбудовані скрипти та шрифти, тому для /games/ CSP м'якша.
@@ -91,7 +91,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   });
 
   app.use("/api/games", catalogRouter);
-  app.use("/api/host-pages", createHostPagesRouter({ prisma, jwtSecret, isProduction }));
+  app.use("/api/host-pages", createHostPagesRouter({ prisma, jwtSecret, isProduction, admins }));
   app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction, admins }));
   app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins, monitor }));
   const tg = createTelegramRouter({ prisma, jwtSecret, bot, gameHub: gameHubProxy, frontendUrl, webhookSecret: telegramWebhookSecret });
@@ -110,9 +110,8 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
     // Сторінка ведучого для замовника: той самий сайт, але з ім'ям ведучого в попередньому перегляді посилання.
     app.get("/p/:slug", async (req, res) => {
       const html = await fs.promises.readFile(path.join(dist, "index.html"), "utf8");
-      const sample = req.params.slug === "pryklad";
-      const page = sample ? null : await findPublicPage(prisma, req.params.slug);
-      res.status(page || sample ? 200 : 404).set("Cache-Control", "no-cache").type("html").send(page ? withMeta(html, page, frontendUrl) : html);
+      const page = await findPublicPage(prisma, req.params.slug, admins);
+      res.status(page || req.params.slug === SAMPLE_SLUG ? 200 : 404).set("Cache-Control", "no-cache").type("html").send(page ? withMeta(html, page, frontendUrl) : html);
     });
   }
 

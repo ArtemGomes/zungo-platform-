@@ -9,7 +9,7 @@ const WebSocket = require("ws");
 const { createApp } = require("../src/app");
 const { attachGames } = require("../src/games/registry");
 const { slugify, hostPageSchema } = require("../src/lib/hostPage");
-const { claim, demoUntil, DEMO_COOKIE, COOLDOWN_MS } = require("../src/lib/guestDemo");
+const { claim, demoUntil, createNetworkLimit, DEMO_COOKIE, COOLDOWN_MS } = require("../src/lib/guestDemo");
 const { DEMO_MS } = require("../src/lib/access");
 
 const SECRET = "x".repeat(40);
@@ -17,15 +17,18 @@ const cookie = (id) => `funhost_token=${jwt.sign({ sub: id }, SECRET)}`;
 
 function fakePrisma() {
   const users = [
-    { id: "u1", name: "Мурован", status: "ACTIVE", emailVerifiedAt: new Date() },
+    { id: "u1", email: "boss@x.com", name: "Мурован", status: "ACTIVE", emailVerifiedAt: new Date() },
     { id: "u2", name: "Мурован", status: "ACTIVE", emailVerifiedAt: new Date() },
     { id: "u3", name: "Без пошти", status: "ACTIVE", emailVerifiedAt: null },
+    { id: "u4", name: "Без оплати", status: "ACTIVE", emailVerifiedAt: new Date() },
   ];
+  const subs = [{ userId: "u2", status: "PENDING", plan: { interval: "DAY" } }];
   const pages = [];
   const find = (where) => pages.find((p) => Object.entries(where).every(([k, v]) => p[k] === v)) ?? null;
   return {
     users, pages,
-    user: { findUnique: async ({ where }) => users.find((u) => u.id === where.id) ?? null },
+    user: { findUnique: async ({ where }) => users.find((u) => (where.id ? u.id === where.id : u.email === where.email)) ?? null },
+    subscription: { findMany: async ({ where }) => subs.filter((s) => s.userId === where.userId) },
     hostPage: {
       findUnique: async ({ where }) => { const p = find(where); return p && { ...p, user: users.find((u) => u.id === p.userId) }; },
       create: async ({ data }) => { if (find({ slug: data.slug }) || find({ userId: data.userId })) throw Object.assign(new Error("dup"), { code: "P2002" }); const p = { about: "", phone: "", telegram: "", instagram: "", hiddenGames: [], ...data }; pages.push(p); return p; },
@@ -34,18 +37,18 @@ function fakePrisma() {
   };
 }
 
-async function start(prisma) {
+async function start(prisma, isProduction = false) {
   delete process.env.DATABASE_URL; // каталог із games.json
   const dist = fs.mkdtempSync(path.join(os.tmpdir(), "dist-"));
   fs.writeFileSync(path.join(dist, "index.html"), "<html><head><title>FunHost</title></head><body></body></html>");
-  const app = createApp({ prisma, mailer: {}, jwtSecret: SECRET, frontendUrl: "https://funhost.app", admins: [], staticDir: dist });
+  const app = createApp({ isProduction, prisma, mailer: {}, jwtSecret: SECRET, frontendUrl: "https://funhost.app", admins: ["boss@x.com"], staticDir: dist });
   const server = http.createServer(app);
   const events = [];
   const hub = attachGames(server, { jwtSecret: SECRET, frontendUrl: "https://funhost.app", services: { prisma }, canHost: async () => false, onEvent: (e) => events.push(e) });
   await new Promise((r) => server.listen(0, r));
   const port = server.address().port;
-  const call = async (p, { method = "GET", ck, data } = {}) => {
-    const headers = {}; if (ck) headers.cookie = ck; if (data) headers["content-type"] = "application/json";
+  const call = async (p, { method = "GET", ck, data, ip } = {}) => {
+    const headers = {}; if (ip) headers["x-real-ip"] = ip; if (ck) headers.cookie = ck; if (data) headers["content-type"] = "application/json";
     const res = await fetch(`http://localhost:${port}${p}`, { method, headers, body: data ? JSON.stringify(data) : undefined });
     const text = await res.text(); let json = {}; try { json = JSON.parse(text); } catch { /* html */ }
     return { status: res.status, json, text, cookie: (res.headers.get("set-cookie") || "").split(";")[0] };
@@ -79,12 +82,22 @@ test("guest demo: 5 minutes per game, once a day, tampering is ignored", () => {
   assert.equal(demoUntil(jwt.sign({ sub: "u1" }, SECRET), SECRET, "loud-races", t0), 0, "cookie входу не дає демо");
 });
 
+test("network limit: two new demos a day", () => {
+  const n = createNetworkLimit(), t0 = Date.now();
+  assert.deepEqual([n.take("a", t0), n.take("a", t0 + 1), n.take("a", t0 + 2), n.take("b", t0 + 2)], [true, true, false, true]);
+  assert.equal(n.take("a", t0 + COOLDOWN_MS), true);
+});
+
 test("host page API: permanent link, owner edits, public view, demo launches every game", async () => {
   const prisma = fakePrisma();
   const s = await start(prisma);
   try {
     assert.equal((await s.call("/api/host-pages/mine", { method: "POST" })).status, 401);
     assert.equal((await s.call("/api/host-pages/mine", { method: "POST", ck: cookie("u3") })).status, 403);
+    assert.equal((await s.call("/api/host-pages/pryklad")).status, 404, "прикладу ще немає");
+    const unpaid = await s.call("/api/host-pages/mine", { method: "POST", ck: cookie("u4") });
+    assert.equal(unpaid.status, 403); assert.equal(unpaid.json.code, "payment");
+    assert.equal((await s.call("/api/host-pages/mine", { method: "PUT", ck: cookie("u4"), data: { name: "Хтось" } })).json.code, "payment");
     assert.equal((await s.call("/api/host-pages/mine", { method: "POST", ck: cookie("u1") })).json.page.slug, "murovan");
     assert.equal((await s.call("/api/host-pages/mine", { method: "POST", ck: cookie("u2") })).json.page.slug, "murovan-2");
 
@@ -97,6 +110,8 @@ test("host page API: permanent link, owner edits, public view, demo launches eve
     assert.equal("userId" in pub.json.page || "email" in pub.json.page || "user" in pub.json.page, false);
     assert.equal((await s.call("/api/host-pages/nema")).status, 404);
 
+    const sample = (await s.call("/api/host-pages/pryklad")).json.page;
+    assert.deepEqual([sample.slug, sample.telegram], ["pryklad", "oleg_show"], "приклад — сторінка адміністратора");
     const html = await s.call("/p/murovan");
     assert.match(html.text, /og:title" content="Олег &#60;script&#62;&#34;/); assert.doesNotMatch(html.text, /<script>/);
     assert.equal((await s.call("/p/nema")).status, 404); assert.equal((await s.call("/p/pryklad")).status, 200);
@@ -105,11 +120,17 @@ test("host page API: permanent link, owner edits, public view, demo launches eve
     assert.equal((await s.host("loud-races", "", { guestDemo: true })).code, "demo_end", "без дозволу демо немає");
     assert.equal((await s.host("loud-races", "", {})).code, "auth");
 
+    const demo = (game, c) => s.call("/api/host-pages/murovan-2/demo", { method: "POST", ck: c, data: { game } });
+    const d1 = await demo("evening-quiz", ""), d2 = await demo("loud-races", d1.cookie);
+    assert.deepEqual([d1.status, d2.status], [200, 200]); assert.ok(d2.cookie.startsWith(DEMO_COOKIE));
+    assert.equal(d2.json.url, "/games/loud-races/host.html?demo=murovan-2");
+    assert.equal((await demo("evening-quiz", d2.cookie)).status, 200, "повернення до гри, що триває, не рахується");
+    assert.equal((await demo("ceremony", d2.cookie)).status, 429, "третя гра з тієї ж мережі");
+    assert.equal((await demo("ceremony", "")).status, 429, "інший браузер не допомагає");
+
     let ck = "";
     for (const g of require("../src/modules/catalog/games.json")) {
-      const d = await s.call("/api/host-pages/murovan-2/demo", { method: "POST", ck, data: { game: g.id } });
-      assert.equal(d.status, 200, g.id); assert.ok(d.cookie.startsWith(DEMO_COOKIE)); ck = d.cookie;
-      assert.equal(d.json.url, `/games/${g.id}/host.html?demo=murovan-2`);
+      ck = `${DEMO_COOKIE}=${claim(ck.split("=")[1], SECRET, g.id).token}`;
       const r = await s.host(g.id, ck, { guestDemo: true, quiz: "demo", ceremony: "demo" });
       assert.equal(r.t, "room", g.id + ": " + r.msg);
     }
@@ -118,5 +139,15 @@ test("host page API: permanent link, owner edits, public view, demo launches eve
 
     prisma.users[0].status = "SUSPENDED";
     assert.equal((await s.call("/api/host-pages/murovan")).status, 404);
+  } finally { s.close(); }
+});
+
+test("network limit counts visitors by X-Real-IP behind the proxy", async () => {
+  const s = await start(fakePrisma(), true);
+  try {
+    await s.call("/api/host-pages/mine", { method: "POST", ck: cookie("u1") });
+    const demo = async (game, ip) => (await s.call("/api/host-pages/murovan/demo", { method: "POST", data: { game }, ip })).status;
+    assert.deepEqual([await demo("loud-races", "1.1.1.1"), await demo("ceremony", "1.1.1.1"), await demo("photo-tree", "1.1.1.1")], [200, 200, 429]);
+    assert.equal(await demo("photo-tree", "2.2.2.2"), 200, "інша мережа не заблокована");
   } finally { s.close(); }
 });

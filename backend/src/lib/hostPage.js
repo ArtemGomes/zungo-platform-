@@ -1,8 +1,11 @@
 // Сторінка ведучого для замовника: перевірка полів і постійна адреса.
 const { z } = require("zod");
+const { isAdmin } = require("./access");
 
 const MAP = { а: "a", б: "b", в: "v", г: "h", ґ: "g", д: "d", е: "e", є: "ie", ж: "zh", з: "z", и: "y", і: "i", ї: "i", й: "i", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "kh", ц: "ts", ч: "ch", ш: "sh", щ: "shch", ь: "", ю: "iu", я: "ia", ы: "y", э: "e", ё: "io", ъ: "" };
-const RESERVED = ["pryklad"]; // сторінка-приклад (frontend/src/HostPage.jsx)
+// Приклад для ведучих (/p/pryklad) — це сторінка адміністратора сайту: він заповнює її у своєму конструкторі.
+const SAMPLE_SLUG = "pryklad";
+const RESERVED = [SAMPLE_SLUG];
 
 function slugify(name) {
   return [...String(name || "").toLowerCase()].map((c) => MAP[c] ?? c).join("")
@@ -47,7 +50,17 @@ async function ensurePage(prisma, user) {
   throw new Error("Не вдалося підібрати адресу сторінки");
 }
 
-async function findPublicPage(prisma, slug) {
+async function findSamplePage(prisma, admins) {
+  for (const email of admins) {
+    const user = await prisma.user.findUnique({ where: { email } });
+    const page = user && isAdmin(user, admins) && user.status === "ACTIVE" ? await prisma.hostPage.findUnique({ where: { userId: user.id } }) : null;
+    if (page) return { ...page, slug: SAMPLE_SLUG };
+  }
+  return null;
+}
+
+async function findPublicPage(prisma, slug, admins = []) {
+  if (slug === SAMPLE_SLUG) return findSamplePage(prisma, admins);
   if (!/^[a-z0-9-]{1,60}$/.test(String(slug))) return null;
   const p = await prisma.hostPage.findUnique({ where: { slug: String(slug) }, include: { user: { select: { status: true } } } });
   return p && p.user?.status === "ACTIVE" ? p : null;
@@ -63,4 +76,4 @@ function withMeta(html, page, siteUrl) {
   return html.replace(/<title>[\s\S]*?<\/title>/, () => tags);
 }
 
-module.exports = { slugify, hostPageSchema, publicPage, ensurePage, findPublicPage, withMeta, RESERVED };
+module.exports = { slugify, hostPageSchema, publicPage, ensurePage, findPublicPage, withMeta, SAMPLE_SLUG };
