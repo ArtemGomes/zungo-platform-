@@ -16,6 +16,9 @@ const { createCeremoniesRouter } = require("./routes/ceremonies");
 const { createTimingsRouter } = require("./routes/timings");
 const { createEventGuestsRouter } = require("./routes/eventGuests");
 const { createDjRouter } = require("./routes/dj");
+const { createDjFormsRouter } = require("./routes/djForms");
+const { createNotifier } = require("./lib/djForm");
+const { createMusic } = require("./lib/music");
 const { createHostPagesRouter } = require("./routes/hostPages");
 const { findPublicPage, withMeta, SAMPLE_SLUG } = require("./lib/hostPage");
 const catalogRouter = require("./modules/catalog/catalog");
@@ -40,7 +43,7 @@ const siteHelmet = helmet({ contentSecurityPolicy: { directives: { imgSrc: ["'se
 // Великий екран діджея: власне відео з комп'ютера відкривається як blob:.
 const djHelmet = helmet({ contentSecurityPolicy: { directives: { imgSrc: ["'self'", "data:", "blob:", ...covers], mediaSrc: ["'self'", "blob:"] } } });
 
-function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false, staticDir, admins = [], telegramToken, telegramWebhookSecret, telegramApi, music }) {
+function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false, staticDir, admins = [], telegramToken, telegramWebhookSecret, telegramApi, music = createMusic() }) {
   const app = express();
   const bot = createBot({ token: telegramToken, api: telegramApi });
   const channel = createChannel({ prisma, bot });
@@ -62,6 +65,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use("/api/timings", express.json({ limit: "512kb" }), createTimingsRouter({ prisma, jwtSecret, admins }));
   app.use("/api/event-guests", express.json({ limit: "80kb" }), createEventGuestsRouter({ prisma, jwtSecret, admins, gameHub: { get: (id) => gameHubProxy.get(id) } }));
   app.use("/api/admin/channel", createChannelRouter({ prisma, jwtSecret, admins, channel }));
+  app.use("/api/dj/a", express.json({ limit: "40kb" })); // замовник може вставити довгий список пісень
   app.use(express.json({ limit: "10kb" }));
 
   app.get("/api/health", (req, res) => {
@@ -107,6 +111,8 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   const hostPages = createHostPagesRouter({ prisma, jwtSecret, isProduction, admins });
   app.use("/api/host-pages", hostPages.router);
   app.get("/demo/:game", ...hostPages.openDemo);
+  app.locals.djNotifier = createNotifier({ prisma, bot, frontendUrl });
+  app.use("/api/dj", createDjFormsRouter({ prisma, jwtSecret, admins, music, notifier: app.locals.djNotifier }));
   app.use("/api/dj", createDjRouter({ prisma, jwtSecret, admins, bot, music, isProduction }));
   app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction, admins }));
   app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins, monitor }));
@@ -127,6 +133,8 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
     app.get("/g/:token", (req, res) => res.redirect(302, `/games/who-among-us/play.html?e=${encodeURIComponent(req.params.token)}`));
     // QR-код діджея: легка сторінка без основного сайту, щоб швидко відкривалась у переповненій залі.
     app.get("/q/:code", (req, res) => res.set({ "Cache-Control": "no-cache", "X-Robots-Tag": "noindex" }).sendFile(path.resolve(dist, "dj", "guest.html")));
+    // Музична анкета для замовника діджея: посилання особисте, тож без пошуковиків.
+    app.get("/a/:code", (req, res) => res.set({ "Cache-Control": "no-cache", "X-Robots-Tag": "noindex" }).sendFile(path.resolve(dist, "dj", "form.html")));
     // Таймінг за посиланням: не для пошуковиків, без подробиць у попередньому перегляді.
     app.get("/t/:token", async (req, res) => {
       const html = await fs.promises.readFile(path.join(dist, "index.html"), "utf8");

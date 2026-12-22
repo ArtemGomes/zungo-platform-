@@ -75,3 +75,54 @@
   .dj-guest { display: block; }
   .dj-print { width: 100mm; margin: 10mm auto; padding: 0; }
 }
+
+/* Анкети замовників */
+.dj h2 { margin: 0; font: 800 clamp(30px, 4vw, 42px)/1.1 'Fira Sans Extra Condensed', sans-serif; letter-spacing: normal; overflow-wrap: anywhere; }
+.dj-form-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px 28px; margin: 18px 0 10px; }
+.dj-form-head p { color: #cfc9e2; }
+.dj-new { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; background: #23213a; border-radius: 14px; padding: 18px 20px; margin: 12px 0; }
+.dj-new label { flex: 1 1 240px; }
+.dj input[type="date"] { color-scheme: dark; }
+.dj-events, .dj-form-cols ul { list-style: none; margin: 0; padding: 0; }
+.dj-events li + li { border-top: 1px solid #35324e; }
+.dj-event { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 6px 18px; align-items: center; width: 100%; padding: 16px 0; border: 0; background: none; color: #fff; font: 400 17px/1.4 'Fira Sans', sans-serif; text-align: left; cursor: pointer; }
+.dj-day { font: 800 38px/1 'Fira Sans Extra Condensed', sans-serif; }
+.dj-day small, .dj-event-name small { display: block; font: 400 16px/1.4 'Fira Sans', sans-serif; color: #cfc9e2; }
+.dj-event-name { min-width: 0; overflow-wrap: anywhere; }
+.dj-event-name b { font-size: 20px; font-weight: 600; }
+.dj-event:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.dj-tag { background: var(--ac); color: var(--ink); border-radius: 8px; font-weight: 600; font-size: 16px; padding: 5px 11px; white-space: nowrap; }
+.dj-back { border: 0; background: none; color: #fff; font: 600 17px/1.3 'Fira Sans', sans-serif; min-height: 44px; padding: 8px 8px 8px 0; margin-top: 12px; cursor: pointer; }
+.dj-form-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 36px; align-items: start; margin-top: 18px; }
+.dj-form-cols section { margin-bottom: 30px; }
+.dj-form-cols section > h3 { font-size: 23px; margin-bottom: 4px; }
+.dj-form-cols aside { display: grid; gap: 14px; position: sticky; top: 96px; }
+.dj-song-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; padding: 11px 0; }
+.dj-song-row.with-label { grid-template-columns: 180px 52px minmax(0, 1fr) auto; }
+.dj-song-row + .dj-song-row { border-top: 1px solid #35324e; }
+.dj-song-row .dj-art { width: 52px; height: 52px; font-size: 21px; }
+.dj-song-row b { font-weight: 600; }
+.dj-moment { overflow-wrap: anywhere; line-height: 1.35; }
+.dj-moment small { display: block; font-size: 16px; color: #cfc9e2; }
+.dj-fresh, .dj-moment .dj-fresh { display: block; color: var(--ac); font-size: 16px; font-weight: 600; }
+.dj-song-row .dj-song-note { color: #fff; }
+.dj-open { display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; background: #2d2a45; color: #fff; font-weight: 600; text-decoration: none; min-height: 48px; padding: 11px 18px; }
+.dj-open:hover { background: #3b3759; }
+.dj-wish { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dj-box { display: grid; gap: 10px; background: #23213a; border-radius: 14px; padding: 16px 18px; overflow-wrap: anywhere; }
+.dj-box p { color: #cfc9e2; }
+.dj-box a { color: #fff; }
+.dj-changes { display: grid; gap: 8px; line-height: 1.4; }
+.dj-delete { justify-self: start; border: 0; background: none; color: #cfc9e2; font: 400 16px/1.3 'Fira Sans', sans-serif; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; padding: 8px 0; cursor: pointer; }
+.dj-delete:hover { color: #fff; }
+@media (max-width: 860px) {
+  .dj-form-cols { grid-template-columns: minmax(0, 1fr); }
+  .dj-form-cols aside { position: static; order: -1; }
+}
+@media (max-width: 620px) {
+  .dj-song-row.with-label { grid-template-columns: 52px minmax(0, 1fr) auto; }
+  .dj-moment { grid-column: 1 / -1; }
+  .dj-event { grid-template-columns: 70px minmax(0, 1fr); }
+  .dj-event .dj-tag { grid-column: 2; justify-self: start; }
+  .dj-new label, .dj-new button { flex: 1 1 100%; }
+}

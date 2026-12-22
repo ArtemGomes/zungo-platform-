@@ -459,7 +459,7 @@ function App() {
           : user ? hasPaidAccess(user) && <TimingsPage user={user} id={timingId} /> : <AccountPage notice="Увійдіть, щоб складати таймінги." onAuth={handleAuth} />
       ) : inDj ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
-          : user ? <DjPage user={user} /> : <AccountPage notice="Увійдіть, щоб відкрити розділ для діджея." onAuth={handleAuth} />
+          : user ? <DjPage user={user} view={hash.split('?')[1] || ''} /> : <AccountPage notice="Увійдіть, щоб відкрити розділ для діджея." onAuth={handleAuth} />
       ) : inJoin ? <JoinPage lang={lang} /> : (inAdmin || inAccount) && authPending ? (
         <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
       ) : inAdmin ? (

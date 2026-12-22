@@ -5,6 +5,7 @@ const jwt = require("jsonwebtoken");
 const { createApp } = require("../src/app");
 const { createMusic } = require("../src/lib/music");
 const D = require("../src/lib/dj");
+const F = require("../src/lib/djForm");
 
 const SECRET = "x".repeat(40);
 const cookie = (id) => `funhost_token=${jwt.sign({ sub: id }, SECRET)}`;
@@ -13,7 +14,7 @@ const cookie = (id) => `funhost_token=${jwt.sign({ sub: id }, SECRET)}`;
 function table(defaults = {}, unique = []) {
   const rows = []; let n = 0;
   const ok = (r, w = {}) => Object.entries(w).every(([k, v]) => (v && typeof v === "object" && !(v instanceof Date)
-    ? (v.in ? v.in.includes(r[k]) : v.gt ? r[k] > v.gt : r[k] != null && r[k] < v.lt) : r[k] === v));
+    ? ("not" in v ? r[k] !== v.not && r[k] !== undefined : v.in ? v.in.includes(r[k]) : v.gt ? r[k] > v.gt : r[k] != null && r[k] < v.lt) : r[k] === v));
   const set = (r, data) => { for (const [k, v] of Object.entries(data)) r[k] = v && v.increment !== undefined ? r[k] + v.increment : v; return r; };
   return {
     rows,
@@ -30,6 +31,9 @@ function table(defaults = {}, unique = []) {
 function fakePrisma() {
   const user = table(), djPage = table({ phone: "", telegram: "", instagram: "", tipUrl: "", ban: [], eveningAt: null, eventTitle: "", shown: null, playing: null }, [["userId"], ["code"]]);
   const songRequest = table({ votes: 1, status: "new", dedication: "" }), songVote = table({}, [["requestId", "guest"]]), subscription = table(), timing = table();
+  const djForm = table({ type: "", version: 0, notifyAt: null, updatedAt: new Date() }, [["code"]]);
+  const owner = (f) => f && { ...f, page: djPage.rows.find((p) => p.id === f.pageId) && { ...djPage.rows.find((p) => p.id === f.pageId), user: user.rows.find((u) => u.id === djPage.rows.find((p) => p.id === f.pageId).userId) } };
+  const one = djForm.findUnique, many = djForm.findMany; djForm.findUnique = async (q) => owner(await one(q)); djForm.findMany = async (q) => (await many(q)).map(owner);
   user.rows.push({ id: "u1", email: "dj@x.com", name: "Андрій", status: "ACTIVE", emailVerifiedAt: new Date(), telegramChatId: "77" }, { id: "u2", email: "free@x.com", name: "Без оплати", status: "ACTIVE", emailVerifiedAt: new Date() });
   subscription.rows.push({ id: "s1", userId: "u1", status: "PENDING", plan: { interval: "DAY" } });
   timing.rows.push({ id: "t1", userId: "u1", title: "Оля і Тарас" }, { id: "t2", userId: "u2", title: "Чуже" });
@@ -37,7 +41,7 @@ function fakePrisma() {
   djPage.findUnique = async (q) => { const p = await page(q); return p && { ...p, user: user.rows.find((u) => u.id === p.userId) }; };
   songRequest.findMany = async (q) => (await songs(q)).map((r) => ({ ...r, voteList: q.include ? songVote.rows.filter((v) => v.requestId === r.id && v.guest === q.include.voteList.where.guest) : [] }));
   songRequest.create = async ({ data: { voteList, ...data } }) => { const r = await add({ data }); await songVote.create({ data: { requestId: r.id, ...voteList.create } }); return r; };
-  return { user, djPage, songRequest, songVote, subscription, timing, djFeedback: table({ text: "", stars: null, phone: "", date: "" }), auditLog: table() };
+  return { user, djPage, songRequest, songVote, subscription, timing, djForm, djFeedback: table({ text: "", stars: null, phone: "", date: "" }), auditLog: table() };
 }
 const CATALOG = [["d1", "Обійми", "Океан Ельзи"], ["d2", "Despacito", "Luis Fonsi"], ["d3", "Perfect", "Ed Sheeran"], ["d4", "September", "Earth, Wind & Fire"], ["d5", "Hello", "Adele"]].map(([id, title, artist]) => ({ id, title, artist, cover: "" }));
 
@@ -177,4 +181,66 @@ test("dj: after access ends the page works till the end of the day or of the run
   assert.equal(await at("2026-12-23T17:30:00Z", "2026-12-22T17:00:00Z"), false, "забутий вечір не подовжує доступ");
   sub.status = "CANCELED";
   assert.equal(await at("2026-12-22T19:00:00Z"), false, "скасований доступ без відстрочки");
+});
+
+test("dj form: customer fills it by link, the DJ sees one summary of changes", async (t) => {
+  const prisma = fakePrisma(), s = await start(prisma); t.after(s.close);
+  assert.equal((await s.call("/mine/forms", { ck: "u2" })).data.code, "payment");
+  assert.equal((await s.call("/mine/forms", { ck: "u1", body: { names: "Оля", date: "2027-02-31" } })).status, 400, "такої дати немає");
+  const { form } = (await s.call("/mine/forms", { ck: "u1", body: { names: "Олена й Тарас", date: "2027-02-13" } })).data;
+  assert.match(form.code, /^[a-z0-9]{16}$/);
+  assert.equal(prisma.subscription.rows[0].status, "PENDING", "анкета не починає «день»");
+  const a = `/a/${form.code}`, op = async (body) => (await s.call(a, { body }));
+  assert.equal((await s.call("/a/aaaaaaaaaaaaaaaa")).data.code, "gone");
+  const first = (await s.call(a)).data;
+  assert.equal(first.dj, "Андрій"); assert.equal(first.form.changes, undefined); assert.equal(first.form.id, undefined);
+
+  assert.equal((await op({ op: "song", mom: "first", song: { own: "Щось" } })).status, 400, "моменти є лише у весіллі");
+  assert.equal((await op({ op: "type", type: "wedding" })).data.form.groups.length, 3);
+  assert.equal((await op({ op: "song", mom: "first", song: { track: "d3" } })).data.code, "search", "невідомий код пісні");
+  await s.call(`${a}/search?q=perfect`);
+  assert.equal((await op({ op: "song", mom: "groom", song: { track: "d3" } })).data.form.mom.groom.song.artist, "Ed Sheeran");
+  await op({ op: "at", mom: "groom", at: ["hall"] }); await op({ op: "note", mom: "groom", note: "з 0:45" });
+  await op({ op: "off", mom: "fire", off: true });
+  assert.equal((await op({ op: "song", mom: "fire", song: { own: "Свічка" } })).data.form.mom.fire.off, undefined);
+  const own = await op({ op: "own", name: "Сюрприз" });
+  assert.equal(own.data.form.groups[3][1][0][1], "Сюрприз");
+  assert.equal((await op({ op: "off", mom: own.data.added, off: true })).data.form.groups.length, 3, "свій момент зникає");
+  assert.equal((await op({ op: "song", mom: "__proto__", song: { own: "x" } })).status, 400);
+
+  const pasted = await op({ op: "paste", list: "want", text: "https://open.spotify.com/playlist/abc\n1. ONUKA - Vidlik\nонука – vidlik\nONUKA — Vidlik\n1000 і 1 ніч" });
+  assert.equal(pasted.data.added, 4); assert.equal(pasted.data.form.want[0].title, "Плейлист Spotify"); assert.equal(pasted.data.form.want[3].title, "1000 і 1 ніч");
+  for (const bad of ["http://x.y", "https://user@evil.com/x"]) assert.equal((await op({ op: "paste", list: "want", text: bad })).status, 400, bad);
+  await op({ op: "add", list: "stop", song: { own: "шансон" } });
+  await op({ op: "del", list: "stop", id: prisma.djForm.rows[0].data.stop[0].id });
+
+  const mine = (await s.call(`/mine/forms/${form.id}`, { ck: "u1" })).data.form;
+  const texts = mine.changes.map((c) => c.t);
+  assert.ok(texts.includes("Вихід нареченого: «Perfect», Ed Sheeran. У залі. з 0:45"), texts.join("\n"));
+  assert.ok(!texts.some((x) => x.includes("шансон")), "додане й одразу прибране діджея не турбує");
+  assert.equal(texts.filter((x) => x.startsWith("Вихід нареченого")).length, 1);
+
+  // Одне повідомлення, коли замовник закінчив; після перегляду зміни зникають, а нові лишаються.
+  const sent = [], n = F.createNotifier({ prisma, bot: { sendMessage: async (...x) => sent.push(x) }, frontendUrl: "https://funhost.app" });
+  await n.sweep(); assert.equal(sent.length, 0, "ще рано");
+  await n.sweep(Date.now() + F.QUIET_MS + 1000); await n.sweep(Date.now() + F.QUIET_MS + 1000);
+  assert.equal(sent.length, 1); assert.equal(sent[0][0], "77"); assert.match(sent[0][1], /13 лютого 2027, субота\nВесілля, Олена й Тарас/);
+  assert.match(sent[0][2].reply_markup.inline_keyboard[0][0].url, /#dj\?form=/);
+  const seenVersion = (await s.call(`/mine/forms/${form.id}`, { ck: "u1" })).data.form.version;
+  await op({ op: "field", field: "place", value: "Сад <b>" });
+  const seen = (await s.call(`/mine/forms/${form.id}/seen`, { ck: "u1", body: { version: seenVersion } })).data.form;
+  assert.deepEqual(seen.changes.map((c) => c.t), ["Місце: Сад <b>"]);
+  await n.sweep(Date.now() + F.QUIET_MS + 1000);
+  assert.equal(sent.length, 2); assert.match(sent[1][1], /1 зміна[\s\S]*Сад &lt;b&gt;/);
+
+  // Двоє правлять одночасно: нічого не губиться.
+  await Promise.all(["А", "Б", "В"].map((x) => op({ op: "add", list: "stop", song: { own: x } })));
+  assert.equal(prisma.djForm.rows[0].data.stop.length, 3);
+
+  prisma.subscription.rows[0].status = "CANCELED";
+  assert.equal((await op({ op: "field", field: "text", value: "Тихіше" })).status, 200, "відповіді замовника не губляться без тарифу");
+  assert.equal((await s.call("/mine/forms", { ck: "u1" })).data.code, "payment");
+  prisma.subscription.rows[0].status = "PENDING";
+  assert.equal((await s.call(`/mine/forms/${form.id}`, { ck: "u1", method: "DELETE" })).data.forms.length, 0);
+  assert.equal((await s.call(a)).status, 404);
 });

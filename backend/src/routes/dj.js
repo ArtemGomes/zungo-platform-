@@ -2,7 +2,7 @@ const express = require("express");
 const { rateLimit } = require("express-rate-limit");
 const { createRequireAuth } = require("../middleware/requireAuth");
 const { ensureHostAccess, isAdmin } = require("../lib/access");
-const { createMusic, trackKey } = require("../lib/music");
+const { trackKey } = require("../lib/music");
 const { DEMO_COOKIE, COOLDOWN_MS, claim, demoUntil, createNetworkLimit, networkKey } = require("../lib/guestDemo");
 const D = require("../lib/dj");
 
@@ -14,20 +14,14 @@ const isPublic = (r) => LIVE.includes(r.status) && Boolean(r.artist || r.status 
 const byVotes = (a, b) => b.votes - a.votes || new Date(a.createdAt) - new Date(b.createdAt);
 
 // /mine — діджей (власник акаунта), /q/:code — гість за QR-кодом, без акаунта.
-function createDjRouter({ prisma, jwtSecret, admins = [], bot, music = createMusic(), isProduction = false }) {
+function createDjRouter({ prisma, jwtSecret, admins = [], bot, music, isProduction = false }) {
   const router = express.Router();
   const requireAuth = createRequireAuth({ prisma, jwtSecret });
   const bad = (res, parsed) => res.status(400).json({ error: parsed.error.issues[0]?.message || "Перевірте поля" });
   router.use((req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
 
   // ---- Діджей ----
-  const own = [requireAuth, async (req, res, next) => {
-    if (!req.user.emailVerifiedAt) return res.status(403).json({ error: "Спершу підтвердьте пошту — лист уже у вашій скриньці.", code: "unverified" });
-    const page = await prisma.djPage.findUnique({ where: { userId: req.user.id } });
-    if (!(await D.canUse(prisma, req.user, admins, page))) return res.status(403).json({ error: "Розділ для діджея доступний з будь-яким тарифом.", code: "payment" });
-    req.page = page || (await D.ensureDjPage(prisma, req.user));
-    next();
-  }];
+  const own = D.ownPage({ prisma, requireAuth, admins });
   const settings = (p) => ({ code: p.code, name: p.name, phone: p.phone, telegram: p.telegram, instagram: p.instagram, tipUrl: p.tipUrl, ban: p.ban });
   async function state(p) {
     const on = D.isOn(p);
@@ -107,7 +101,7 @@ function createDjRouter({ prisma, jwtSecret, admins = [], bot, music = createMus
   });
 
   // ---- Гість. Увесь зал зазвичай в одній мережі Wi-Fi, тож ліміт рахуємо на сторінку, а не на IP. ----
-  const limit = (n) => rateLimit({ windowMs: 60 * 1000, limit: n, standardHeaders: true, legacyHeaders: false, keyGenerator: (req) => `${req.method}${req.route?.path}${req.params.code}`, message: { error: "Забагато запитів. Спробуйте за хвилину." } });
+  const limit = D.perPage;
   async function guestPage(req, res, next) {
     req.page = await D.findGuestPage(prisma, req.params.code, admins);
     if (!req.page) return res.status(404).json({ error: "Цей QR-код не працює. Попросіть діджея показати новий." });

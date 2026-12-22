@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { Forms } from './DjForms'
 import './Dj.css'
 
 // Розділ «Для діджея»: вітрина на головній і робоча сторінка #dj (черга пісень, відгуки, QR-код).
@@ -229,11 +230,15 @@ function StartEvening({ user, onStart, busy }) {
   )
 }
 
-export function DjPage({ user }) {
+export function DjPage({ user, view }) {
   const [page, setPage] = useState(null)
   const [state, setState] = useState(null)
   const [telegram, setTelegram] = useState(true)
-  const [tab, setTab] = useState('queue')
+  const [ownTab, setOwnTab] = useState('queue')
+  // Анкети живуть в адресі (#dj?form=…), щоб кнопка в Telegram і «Назад» у браузері вели куди треба.
+  const tab = view.startsWith('form') ? 'forms' : ownTab
+  const openForm = (id) => { window.location.hash = id ? `#dj?form=${id}` : '#dj?forms' }
+  const setTab = (id) => { if (id === 'forms') openForm(''); else { setOwnTab(id); if (view) window.location.hash = '#dj' } }
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -283,13 +288,13 @@ export function DjPage({ user }) {
 
   if (error) return <main className="cabinet dj"><h1>Для діджея</h1><p className="form-message error" role="alert">{error}</p><button className="small-button" type="button" onClick={load}>Спробувати ще раз</button></main>
   if (!page || !state) return <main className="cabinet dj"><p className="empty" role="status">Завантаження…</p></main>
-  const tabs = [['queue', 'Черга', state.songs.length], ['ban', 'Не ставити', 0], ['feedback', 'Відгуки й заявки', state.feedback.length], ['guest', 'QR і сторінка гостя', 0]]
+  const tabs = [['queue', 'Черга', state.songs.length], ['forms', 'Анкети', 0], ['ban', 'Не ставити', 0], ['feedback', 'Відгуки й заявки', state.feedback.length], ['guest', 'QR і сторінка гостя', 0]]
   return (
     <main className="cabinet dj">
       <div className="dj-head">
         <div>
           <h1>{state.on ? 'Вечір іде' : 'Для діджея'}</h1>
-          <p>{state.on ? (state.eventTitle || 'Гості можуть замовляти пісні') : 'Екран під музику, QR-код для гостей і черга пісень'}</p>
+          <p>{state.on ? (state.eventTitle || 'Гості можуть замовляти пісні') : 'Екран під музику, QR-код для гостей, черга пісень і анкети замовників'}</p>
         </div>
         <div className="dj-row">
           <a href={SCREEN} target="_blank" rel="noopener noreferrer">Відкрити великий екран</a>
@@ -297,7 +302,7 @@ export function DjPage({ user }) {
           {state.on && <button type="button" disabled={busy} onClick={() => { if (window.confirm('Завершити вечір? Черга пісень очиститься, відгуки й заявки залишаться.')) evening(false) }}>Завершити вечір</button>}
         </div>
       </div>
-      {!state.on && <StartEvening user={user} onStart={(id) => evening(true, id)} busy={busy} />}
+      {!state.on && tab !== 'forms' && <StartEvening user={user} onStart={(id) => evening(true, id)} busy={busy} />}
       {notice && <p className="dj-notice" role="status">{notice}</p>}
       <div className="dj-tabs" role="group" aria-label="Розділи">
         {tabs.map(([id, label, n]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}{n > 0 && ` ${n}`}</button>)}
@@ -305,6 +310,7 @@ export function DjPage({ user }) {
       {tab === 'queue' && state.playing && <NowPlaying playing={state.playing} show={() => act(state.playing, 'show')} hide={() => act(state.playing, 'hide')} />}
       {tab === 'queue' && <Queue songs={state.songs} on={state.on} act={act} />}
       {tab === 'queue' && state.closed?.length > 0 && <Closed songs={state.closed} act={act} />}
+      {tab === 'forms' && <Forms formId={new URLSearchParams(view).get('form') || ''} open={openForm} />}
       {tab === 'ban' && <Ban page={page} save={save} />}
       {tab === 'feedback' && <Feedback items={state.feedback} telegram={telegram} onDelete={(f) => send(`/feedback/${f.id}`, { method: 'DELETE' })} />}
       {tab === 'guest' && <GuestPage page={page} save={save} />}
