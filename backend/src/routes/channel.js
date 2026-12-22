@@ -26,7 +26,7 @@ function createChannelRouter({ prisma, jwtSecret, admins, channel }) {
   router.post("/nav/publish", async (req, res) => reply(res, await channel.publishNav()));
   router.post("/posts", async (req, res) => { const savedId = await channel.savePost(null, parse(postSchema, req.body)); await reply(res, { savedId }); });
   router.put("/posts/:id", async (req, res) => { const savedId = await channel.savePost(req.params.id, parse(postSchema, req.body)); await reply(res, { savedId }); });
-  router.post("/posts/:id/publish", async (req, res) => reply(res, await channel.publishPost(req.params.id)));
+  router.post("/posts/:id/publish", async (req, res) => reply(res, await channel.publishPost(req.params.id, { bulk: req.body?.bulk === true })));
   router.delete("/posts/:id", async (req, res) => reply(res, await channel.deletePost(req.params.id)));
   router.get("/posts/:id/photo", async (req, res) => {
     const photo = await channel.getPhoto(req.params.id);

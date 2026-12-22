@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const http = require("node:http");
 const jwt = require("jsonwebtoken");
 const { createApp } = require("../src/app");
-const { toHtml, plainLength, navKeyboard, parseChannelRef } = require("../src/lib/channel");
+const { postKeyboard, toHtml, plainLength, navKeyboard, parseChannelRef } = require("../src/lib/channel");
 const { POSTS, NAV_TEXT, OLD_NAV_TEXT } = require("../src/lib/channelSeed");
 
 const SECRET = "x".repeat(40);
@@ -118,12 +118,18 @@ test("channel: connect, publish everything, edit in place, add and delete a post
     r = await call("/connect", "POST", { ref: "https://t.me/c/1234567890/2" });
     assert.equal(r.json.channel.title, "FunHost ігри");
 
-    for (const p of r.json.posts) assert.equal((await call(`/posts/${p.id}/publish`, "POST", {})).status, 200);
+    // Як кнопка «Опублікувати все»: навігація, пости, ще раз навігація.
+    await call("/nav/publish", "POST", {});
+    for (const p of r.json.posts) assert.equal((await call(`/posts/${p.id}/publish`, "POST", { bulk: true })).status, 200);
+    assert.equal(tg.calls.filter((c) => c[0] === "editMessageText").length, 0, "навігацію не смикаємо після кожного поста");
     const photo = tg.calls.find((c) => c[0] === "sendPhoto")[1];
     assert.ok(photo.photo.size > 50_000, "обкладинка гри пішла файлом"); assert.equal(photo.chat_id, "-1001234567890");
     assert.equal(tg.calls.filter((c) => c[0] === "sendPhoto").length, 16, "у кожного поста є картинка");
     for (const [, m] of tg.calls.filter((c) => c[0] === "sendPhoto")) assert.ok(JSON.parse(m.reply_markup).inline_keyboard[0][0].url.startsWith("https://"), "і кнопка");
     assert.equal(JSON.parse(photo.reply_markup).inline_keyboard[0][0].url, "https://funhost.app/demo/evening-quiz");
+    const pinned = tg.calls.find((c) => c[0] === "pinChatMessage")[1].message_id;
+    for (const [, m] of tg.calls.filter((c) => c[0] === "sendPhoto")) assert.deepEqual(JSON.parse(m.reply_markup).inline_keyboard.at(-1).at(-1), { text: "📌 Навігація", url: `https://t.me/c/1234567890/${pinned}` });
+    assert.equal(JSON.parse(photo.reply_markup).inline_keyboard[0].length, 2, "поруч зі «Спробувати гру»");
     r = await call("/nav/publish", "POST", {});
     assert.equal(r.json.navState, "published"); assert.ok(r.json.posts.every((p) => p.state === "published"));
     const navId = tg.calls.find((c) => c[0] === "pinChatMessage")[1].message_id;
@@ -172,8 +178,12 @@ test("channel: connect, publish everything, edit in place, add and delete a post
     // Навігацію видалили в Telegram: публікується й закріплюється нова.
     tg.messages.delete(navId);
     await call("/nav", "PUT", { navText: "Меню 2", nav: r.json.nav });
-    await call("/nav/publish", "POST", {});
+    r = await call("/nav/publish", "POST", {});
     assert.equal(tg.calls.filter((c) => c[0] === "pinChatMessage").length, 2);
+    assert.ok(r.json.posts.every((p) => p.state === "changed"), "кнопки «Навігація» вели на видалений пост");
+    r = await call("/posts/buy/publish", "POST", {});
+    assert.equal(r.json.posts.find((p) => p.id === "buy").state, "published");
+    assert.equal(tg.calls.at(-1)[1].reply_markup.inline_keyboard.at(-1).at(-1).url, r.json.navUrl);
 
     // Ліміт Telegram: чекаємо, скільки просять, і повторюємо.
     r = await call("/posts", "POST", { section: "other", title: "Ще", text: "Ще", image: "" });
@@ -229,4 +239,12 @@ test("demo link opens the game at once, once a day per game", async () => {
     assert.equal((await open("ceremony", used)).status, 302, "інша гра доступна");
     assert.equal((await open("nope")).status, 404);
   } finally { s.close(); }
+});
+
+test("channel: the navigation button sits beside a short button and below a long one", () => {
+  const ch = { chatId: "-1001", username: "", navMessageId: 5 }, rows = (...labels) => postKeyboard(ch, { buttons: labels.map((label) => ({ label, url: "https://a.b" })) }).map((r) => r.map((b) => b.text));
+  assert.deepEqual(rows("🎲 Спробувати гру"), [["🎲 Спробувати гру", "📌 Навігація"]]);
+  assert.deepEqual(rows("▶️ Спробувати «Ялинку гостей»"), [["▶️ Спробувати «Ялинку гостей»"], ["📌 Навігація"]]);
+  assert.deepEqual(rows(), [["📌 Навігація"]]);
+  assert.deepEqual(postKeyboard({ ...ch, navMessageId: null }, { buttons: [] }), []);
 });

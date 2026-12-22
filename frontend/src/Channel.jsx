@@ -21,6 +21,15 @@ function navRows(nav) {
   return rows
 }
 
+// Кнопки під постом разом із «Навігацією», як на сервері: поруч із короткою назвою, інакше окремим рядом.
+function postRows(buttons) {
+  const rows = buttons.map((b) => [b.label])
+  const last = rows.at(-1)
+  if (last && [...last[0]].length <= 20) last.push('📌 Навігація')
+  else rows.push(['📌 Навігація'])
+  return rows
+}
+
 // Розмітка поста: **жирний** і [текст](посилання), решта як є.
 function Rich({ text }) {
   const parts = text.split(/(\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|\*\*[^*\n]+\*\*)/g)
@@ -191,7 +200,8 @@ function PostEditor({ post, data, busy, onSave, onDelete, onClose }) {
       <div className="ch-preview">
         <p className="pv-label">Вигляд у Telegram</p>
         <div className="tg-bubble">{src && <img src={src} alt="" />}<Rich text={form.text} /></div>
-        {form.buttons.map((b, i) => <div className="tg-row" key={i}><span className="tg-key">{b.label}</span></div>)}
+        {postRows(form.buttons).map((row, i) => <div className="tg-row" key={i}>{row.map((label, n) => <span className="tg-key" key={n}>{label}</span>)}</div>)}
+        <p className="pv-note">Кнопка «Навігація» додається під кожен пост сама.</p>
       </div>
       <div className="modal-actions ch-wide">
         <button type="button" className="primary-button" disabled={busy || !ready || !data.channel} onClick={() => save(true)}>{post?.url ? 'Зберегти й оновити в каналі' : 'Зберегти й опублікувати'}</button>
@@ -261,10 +271,13 @@ export function ChannelPanel() {
   async function publishAll() {
     if (!window.confirm(`Опублікувати в каналі «${data.channel.title}» усе, що ще не опубліковано? Постів: ${waiting.length}, плюс навігація.`)) return
     await perform(async () => {
-      const warnings = []
-      for (const [i, p] of waiting.entries()) {
-        setMessage({ kind: 'success', text: `Публікую ${i + 1} з ${waiting.length}: ${p.title}` })
-        try { const r = await step(`/posts/${p.id}/publish`, { method: 'POST', body: {} }); if (r.warning) warnings.push(r.warning) } catch (e) { throw new Error(`«${p.title}»: ${e.message}`, { cause: e }) }
+      // Навігація перша: кнопка «Навігація» під кожним постом веде на неї. Наприкінці додаємо в неї нові пости.
+      const first = await step('/nav/publish', { method: 'POST', body: {} })
+      const warnings = first.warning ? [first.warning] : []
+      const list = first.posts.filter((p) => p.state !== 'published')
+      for (const [i, p] of list.entries()) {
+        setMessage({ kind: 'success', text: `Публікую ${i + 1} з ${list.length}: ${p.title}` })
+        try { const r = await step(`/posts/${p.id}/publish`, { method: 'POST', body: { bulk: true } }); if (r.warning) warnings.push(r.warning) } catch (e) { throw new Error(`«${p.title}»: ${e.message}`, { cause: e }) }
       }
       const r = await step('/nav/publish', { method: 'POST', body: {} })
       if (r.warning) warnings.push(r.warning)
