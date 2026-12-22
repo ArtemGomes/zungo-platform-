@@ -15,6 +15,7 @@ const { createQuizzesRouter } = require("./routes/quizzes");
 const { createCeremoniesRouter } = require("./routes/ceremonies");
 const { createTimingsRouter } = require("./routes/timings");
 const { createEventGuestsRouter } = require("./routes/eventGuests");
+const { createDjRouter } = require("./routes/dj");
 const { createHostPagesRouter } = require("./routes/hostPages");
 const { findPublicPage, withMeta, SAMPLE_SLUG } = require("./lib/hostPage");
 const catalogRouter = require("./modules/catalog/catalog");
@@ -33,9 +34,13 @@ const gameHelmet = helmet({
     },
   },
 });
-const siteHelmet = helmet();
+// Обкладинки пісень (розділ «Для діджея») приходять із каталогів Deezer та Apple.
+const covers = ["https://*.dzcdn.net", "https://*.mzstatic.com"];
+const siteHelmet = helmet({ contentSecurityPolicy: { directives: { imgSrc: ["'self'", "data:", ...covers] } } });
+// Великий екран діджея: власне відео з комп'ютера відкривається як blob:.
+const djHelmet = helmet({ contentSecurityPolicy: { directives: { imgSrc: ["'self'", "data:", "blob:"], mediaSrc: ["'self'", "blob:"] } } });
 
-function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false, staticDir, admins = [], telegramToken, telegramWebhookSecret, telegramApi }) {
+function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false, staticDir, admins = [], telegramToken, telegramWebhookSecret, telegramApi, music }) {
   const app = express();
   const bot = createBot({ token: telegramToken, api: telegramApi });
   const channel = createChannel({ prisma, bot });
@@ -48,7 +53,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   const monitor = createMonitor({ prisma, getGameStats: () => (app.locals.gameStats ? app.locals.gameStats() : { total: { rooms: 0, hosts: 0, players: 0, sockets: 0 }, byGame: {} }) });
   app.locals.monitor = monitor;
   app.use(monitor.middleware);
-  app.use((req, res, next) => (req.path.startsWith("/games/") ? gameHelmet : siteHelmet)(req, res, next));
+  app.use((req, res, next) => (req.path.startsWith("/games/") ? gameHelmet : req.path.startsWith("/dj/screen") ? djHelmet : siteHelmet)(req, res, next));
   app.use(cors({ origin: frontendUrl, credentials: true }));
   app.use(cookieParser());
   // Вікторини мають більші тіла запитів (до 20 запитань), тому підключені до загального парсера JSON.
@@ -102,6 +107,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   const hostPages = createHostPagesRouter({ prisma, jwtSecret, isProduction, admins });
   app.use("/api/host-pages", hostPages.router);
   app.get("/demo/:game", ...hostPages.openDemo);
+  app.use("/api/dj", createDjRouter({ prisma, jwtSecret, admins, bot, music }));
   app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction, admins }));
   app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins, monitor }));
   const tg = createTelegramRouter({ prisma, jwtSecret, bot, gameHub: gameHubProxy, frontendUrl, webhookSecret: telegramWebhookSecret, admins, channel });
@@ -119,6 +125,8 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
     } }));
     // QR-код свята для гостей: коротка адреса на анкету гри «Хто серед нас».
     app.get("/g/:token", (req, res) => res.redirect(302, `/games/who-among-us/play.html?e=${encodeURIComponent(req.params.token)}`));
+    // QR-код діджея: легка сторінка без основного сайту, щоб швидко відкривалась у переповненій залі.
+    app.get("/q/:code", (req, res) => res.set({ "Cache-Control": "no-cache", "X-Robots-Tag": "noindex" }).sendFile(path.resolve(dist, "dj", "guest.html")));
     // Таймінг за посиланням: не для пошуковиків, без подробиць у попередньому перегляді.
     app.get("/t/:token", async (req, res) => {
       const html = await fs.promises.readFile(path.join(dist, "index.html"), "utf8");

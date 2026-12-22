@@ -75,6 +75,7 @@ app.locals.gameStats = gameHub.stats;
 app.locals.gameHub = gameHub;
 app.locals.monitor.start();
 require("./lib/eventGuests").startPurge(prisma);
+require("./lib/dj").startPurge(prisma);
 
 // Вебхук реєструємо автоматично лише в проді (потрібна публічна https-адреса).
 if (isProduction && telegramToken) {

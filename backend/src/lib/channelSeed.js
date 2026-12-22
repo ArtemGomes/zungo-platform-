@@ -49,6 +49,10 @@ const BASE_POSTS = [
     "Оберіть формат і дату, а готовий шаблон підправте під себе. Замовник, діджей і співведучий отримують кожен своє посилання, і воно оновлюється саме.",
     list("Пересунули блок, і весь час далі перерахувався.", "Примітки для діджея замовник не бачить.", "Ігри FunHost запускаються просто з програми.", "Входить у будь-який тариф."),
     "👀 [Подивитися шаблон](https://funhost.app/t/pryklad)", "#помічники") },
+  { id: "dj-songs", section: "dj", title: "🎵 Замовлення пісень", image: "", text: post(
+    "🎵 **ЗАМОВЛЕННЯ ПІСЕНЬ**",
+    "Гість сканує QR-код і замовляє пісню з телефона. Ви бачите чергу з голосами й самі вирішуєте, що грати.",
+    list("Кожну пісню можна одним дотиком відкрити в Spotify.", "Присвяту гостя можна вивести на великий екран.", "Є список пісень, які ви сьогодні не граєте.", "На тій самій сторінці гості лишають відгуки, чайові та заявки на нові свята.", "QR-код постійний: роздрукуйте один раз і беріть на кожне свято.", "Входить у будь-який тариф."), "#діджею") },
   { id: "dj-timing", section: "dj", title: "🎧 Програма для діджея", image: "", text: post(
     "🎧 **ПРОГРАМА ДЛЯ ДІДЖЕЯ**",
     "Діджей отримує своє посилання на програму свята: що, коли і яка музика. Реєструватися йому не треба.",
@@ -86,11 +90,12 @@ const BASE_POSTS = [
 ];
 
 // Картинки для постів, які не про гру: frontend/public/channel/<назва>.jpg.
-const PICTURES = { "helper-offer": "offer", "helper-timing": "timing", "dj-timing": "dj-timing", "dj-remote": "dj-remote", "guide-start": "start", "guide-screen": "screen", "guide-faq": "faq", buy: "buy" };
+const PICTURES = { "helper-offer": "offer", "helper-timing": "timing", "dj-songs": "dj-songs", "dj-timing": "dj-timing", "dj-remote": "dj-remote", "guide-start": "start", "guide-screen": "screen", "guide-faq": "faq", buy: "buy" };
 const SITE = "https://funhost.app";
 const BUTTONS = {
   "helper-offer": [{ label: "👀 Подивитися приклад", url: `${SITE}/p/pryklad` }],
   "helper-timing": [{ label: "👀 Подивитися шаблон", url: `${SITE}/t/pryklad` }],
+  "dj-songs": [{ label: "👀 Подивитися великий екран", url: `${SITE}/dj/screen.html?demo` }, { label: "🎧 Відкрити розділ для діджея", url: `${SITE}/#dj` }],
   "dj-timing": [{ label: "👀 Подивитися програму", url: `${SITE}/t/pryklad` }],
   "dj-remote": [{ label: "▶️ Спробувати «Стіну вітань»", url: `${SITE}/demo/greetings-wall` }, { label: "▶️ Спробувати «Ялинку гостей»", url: `${SITE}/demo/photo-tree` }],
   "guide-start": [{ label: "🌐 Відкрити FunHost", url: SITE }],

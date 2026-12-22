@@ -108,7 +108,7 @@ test("channel: connect, publish everything, edit in place, add and delete a post
   const { tg, call } = s;
   try {
     let r = await call("/");
-    assert.equal(r.json.posts.length, 15); assert.equal(r.json.channel, null);
+    assert.equal(r.json.posts.length, 16); assert.equal(r.json.channel, null);
     assert.equal((await call("/posts/buy/publish", "POST", {})).status, 409);
 
     tg.state.rights = { status: "administrator", can_post_messages: true, can_edit_messages: false };
@@ -121,14 +121,14 @@ test("channel: connect, publish everything, edit in place, add and delete a post
     for (const p of r.json.posts) assert.equal((await call(`/posts/${p.id}/publish`, "POST", {})).status, 200);
     const photo = tg.calls.find((c) => c[0] === "sendPhoto")[1];
     assert.ok(photo.photo.size > 50_000, "обкладинка гри пішла файлом"); assert.equal(photo.chat_id, "-1001234567890");
-    assert.equal(tg.calls.filter((c) => c[0] === "sendPhoto").length, 15, "у кожного поста є картинка");
+    assert.equal(tg.calls.filter((c) => c[0] === "sendPhoto").length, 16, "у кожного поста є картинка");
     for (const [, m] of tg.calls.filter((c) => c[0] === "sendPhoto")) assert.ok(JSON.parse(m.reply_markup).inline_keyboard[0][0].url.startsWith("https://"), "і кнопка");
     assert.equal(JSON.parse(photo.reply_markup).inline_keyboard[0][0].url, "https://funhost.app/demo/evening-quiz");
     r = await call("/nav/publish", "POST", {});
     assert.equal(r.json.navState, "published"); assert.ok(r.json.posts.every((p) => p.state === "published"));
     const navId = tg.calls.find((c) => c[0] === "pinChatMessage")[1].message_id;
     const keys = () => tg.messages.get(navId).reply_markup.inline_keyboard.flat();
-    assert.equal(keys().length, 16 + 5);
+    assert.equal(keys().length, 17 + 5);
     assert.equal(keys().find((k) => /Як купити/.test(k.text)).url, r.json.posts.find((p) => p.id === "buy").url);
 
     // Подвійний клік і повторна публікація без змін нічого не дублюють.
@@ -154,13 +154,13 @@ test("channel: connect, publish everything, edit in place, add and delete a post
     r = await call("/posts", "POST", { section: "games", title: "Нова гра", text: "Опис", image: "" });
     const nav = r.json.nav.map((b) => b.label);
     assert.equal(nav[nav.indexOf("Нова гра") - 1], "🎖 Церемонія нагородження");
-    assert.equal(keys().length, 21);
+    assert.equal(keys().length, 22);
     const id = r.json.savedId;
     r = await call(`/posts/${id}/publish`, "POST", {});
     assert.equal(r.json.navState, "published"); assert.ok(keys().some((k) => k.text === "Нова гра"));
 
     r = await call(`/posts/${id}`, "DELETE");
-    assert.ok(!keys().some((k) => k.text === "Нова гра")); assert.equal(r.json.posts.length, 15);
+    assert.ok(!keys().some((k) => k.text === "Нова гра")); assert.equal(r.json.posts.length, 16);
 
     // Перейменування кнопки: закріплений пост той самий.
     r = await call("/nav", "PUT", { navText: "Меню", nav: r.json.nav.map((b) => (b.postId === "buy" ? { ...b, label: "Купити" } : b)) });
@@ -205,12 +205,12 @@ test("channel: content of the first version gets pictures, buttons and sub-secti
     const [a, b] = await Promise.all([s.call("/"), s.call("/")]);
     assert.deepEqual(a.json.nav, b.json.nav);
     const { posts, nav: next, navText } = a.json, get = (id) => posts.find((p) => p.id === id);
-    assert.equal(posts.length, 15); assert.equal(navText, NAV_TEXT);
+    assert.equal(posts.length, 16); assert.equal(navText, NAV_TEXT);
     assert.equal(get("helper-offer").image, "site:offer"); assert.equal(get("guide-faq").image, "upload:abc"); assert.equal(get("buy").text, "Мій текст");
     assert.ok(posts.every((p) => p.buttons.length > 0)); assert.equal(get("buy").state, "changed"); assert.equal(get("dj-remote").state, "draft");
     assert.deepEqual(next.filter((x) => x.header).map((x) => x.label.replace(/^\S+ /, "")), ["ІГРИ", "ПОМІЧНИКИ ВЕДУЧОГО", "ДЛЯ ДІДЖЕЯ", "ЗАПУСК І ГАЙДИ", "ДОСТУП"]);
     assert.ok(next.some((x) => x.label === "Купити зараз")); assert.ok(!next.some((x) => x.postId === "guide-screen"), "прибрану кнопку не повертаємо");
-    assert.equal(next[next.findIndex((x) => x.id === "head-dj") + 1].postId, "dj-timing");
+    assert.equal(next[next.findIndex((x) => x.id === "head-dj") + 1].postId, "dj-songs");
     assert.equal((await s.call("/")).json.nav.length, next.length, "другий раз нічого не додається");
   } finally { s.close(); }
 });
