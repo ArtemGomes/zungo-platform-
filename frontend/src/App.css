@@ -1,5 +1,7 @@
 :root { --bg: #171626; --deep: #0e0d18; --ac: #b696ff; --ink: #171626; }
 .site-header { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid rgba(255,255,255,.16); background: var(--bg); transition: background-color 500ms cubic-bezier(.23,1,.32,1); }
+/* Safari на iOS 26: адресний рядок плаває поверх сайту, шапка прилипає під ним. Фон шапки тягнеться вгору, щоб над нею не просвічувала сторінка */
+.site-header::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 240px; background: inherit; pointer-events: none; }
 .header-inner, main, footer { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
 .header-inner { height: 76px; display: flex; align-items: center; justify-content: space-between; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; letter-spacing: -.02em; text-decoration: none; color: inherit; }
