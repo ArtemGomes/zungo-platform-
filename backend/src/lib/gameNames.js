@@ -7,6 +7,7 @@ const GAME_NAMES = {
   ceremony: "Церемонія нагородження",
   "catch-moment": "Лови мить",
   "photo-tree": "Ялинка гостей",
+  "who-among-us": "Хто серед нас",
 };
 
 const MODERATED_GAMES = ["greetings-wall", "photo-tree"];

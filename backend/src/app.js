@@ -12,6 +12,7 @@ const { createMonitor } = require("./lib/monitor");
 const { createQuizzesRouter } = require("./routes/quizzes");
 const { createCeremoniesRouter } = require("./routes/ceremonies");
 const { createTimingsRouter } = require("./routes/timings");
+const { createEventGuestsRouter } = require("./routes/eventGuests");
 const { createHostPagesRouter } = require("./routes/hostPages");
 const { findPublicPage, withMeta, SAMPLE_SLUG } = require("./lib/hostPage");
 const catalogRouter = require("./modules/catalog/catalog");
@@ -51,6 +52,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use("/api/quizzes", express.json({ limit: "64kb" }), createQuizzesRouter({ prisma, jwtSecret }));
   app.use("/api/ceremonies", express.json({ limit: "8mb" }), createCeremoniesRouter({ prisma, jwtSecret }));
   app.use("/api/timings", express.json({ limit: "512kb" }), createTimingsRouter({ prisma, jwtSecret, admins }));
+  app.use("/api/event-guests", express.json({ limit: "80kb" }), createEventGuestsRouter({ prisma, jwtSecret, admins, gameHub: { get: (id) => gameHubProxy.get(id) } }));
   app.use(express.json({ limit: "10kb" }));
 
   app.get("/api/health", (req, res) => {
@@ -109,6 +111,8 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
     app.use(express.static(dist, { setHeaders: (res, file) => {
       if (file.endsWith(".html")) res.setHeader("Cache-Control", "no-cache");
     } }));
+    // QR-код свята для гостей: коротка адреса на анкету гри «Хто серед нас».
+    app.get("/g/:token", (req, res) => res.redirect(302, `/games/who-among-us/play.html?e=${encodeURIComponent(req.params.token)}`));
     // Таймінг за посиланням: не для пошуковиків, без подробиць у попередньому перегляді.
     app.get("/t/:token", async (req, res) => {
       const html = await fs.promises.readFile(path.join(dist, "index.html"), "utf8");

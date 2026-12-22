@@ -89,6 +89,7 @@
 .tm-links p { flex: 1 0 100%; color: #cfcade; line-height: 1.4; }
 .tm-links p b { display: block; color: #fff; font-size: 18px; }
 .tm-links a { font-weight: 600; padding: 9px 0; text-decoration: underline; text-underline-offset: 4px; }
+.tm-links .tm-guests { grid-column: 1 / -1; border-top: 1px solid #38344e; padding-top: 14px; }
 .tm-links .tm-links-msg { grid-column: 1 / -1; color: #b9f0cf; overflow-wrap: anywhere; }
 .tm-edit { list-style: none; margin: 18px 0 0; padding: 0; }
 .tm-edit-block { padding: 14px 0 16px; border-top: 1px solid #38344e; background: var(--tm-bg); }
