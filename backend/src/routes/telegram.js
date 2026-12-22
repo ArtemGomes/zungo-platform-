@@ -2,12 +2,13 @@
 const express = require("express");
 const crypto = require("crypto");
 const { createRequireAuth } = require("../middleware/requireAuth");
+const { isAdmin } = require("../lib/access");
 const { createPultManager } = require("../lib/telegramPult");
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 const code = () => crypto.randomBytes(4).toString("hex"); // 8 символів, зручно набрати/вставити
 
-function createTelegramRouter({ prisma, jwtSecret, bot, gameHub, frontendUrl, webhookSecret }) {
+function createTelegramRouter({ prisma, jwtSecret, bot, gameHub, frontendUrl, webhookSecret, admins = [], channel }) {
   const router = express.Router();
   const requireAuth = createRequireAuth({ prisma, jwtSecret });
   const codes = new Map(); // code -> { userId, expires }
@@ -21,6 +22,16 @@ function createTelegramRouter({ prisma, jwtSecret, bot, gameHub, frontendUrl, we
 
   const cleanup = setInterval(() => { const now = Date.now(); for (const [c, v] of codes) if (v.expires < now) codes.delete(c); }, 60 * 1000);
   if (cleanup.unref) cleanup.unref();
+
+  // Адміністратор FunHost додав бота в канал: підключаємо його в адмінці самі. Лише якщо жоден канал
+  // ще не підключено, щоб випадкове додавання бота в інший канал нічого не змінило.
+  async function onBotAdded(m) {
+    if (!channel || m.chat?.type !== "channel" || m.new_chat_member?.status !== "administrator" || !m.from) return;
+    const user = await prisma.user.findUnique({ where: { telegramChatId: String(m.from.id) } });
+    if (!isAdmin(user, admins) || await channel.isConnected()) return;
+    await channel.connect(String(m.chat.id));
+    await bot.sendMessage(String(m.from.id), "✅ Канал підключено. Пости й кнопки навігації: на сайті, «Адмін → Телеграм-канал».");
+  }
 
   router.get("/status", requireAuth, (req, res) => {
     res.json({ linked: Boolean(req.user.telegramChatId), botUsername });
@@ -44,6 +55,7 @@ function createTelegramRouter({ prisma, jwtSecret, bot, gameHub, frontendUrl, we
     const update = req.body || {};
     try {
       if (update.callback_query) { await pult.handleCallback(update.callback_query); return; }
+      if (update.my_chat_member) { await onBotAdded(update.my_chat_member); return; }
       const msg = update.message;
       if (!msg || typeof msg.text !== "string") return;
       const chatId = String(msg.chat.id);

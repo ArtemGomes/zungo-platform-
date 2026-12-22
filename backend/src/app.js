@@ -7,6 +7,8 @@ const cookieParser = require("cookie-parser");
 const { createAuthRouter } = require("./routes/auth");
 const { createAdminRouter } = require("./routes/admin");
 const { createTelegramRouter } = require("./routes/telegram");
+const { createChannelRouter } = require("./routes/channel");
+const { createChannel } = require("./lib/channel");
 const { createBot } = require("./lib/telegram");
 const { createMonitor } = require("./lib/monitor");
 const { createQuizzesRouter } = require("./routes/quizzes");
@@ -38,9 +40,10 @@ const siteHelmet = helmet({ contentSecurityPolicy: { directives: { imgSrc: ["'se
 // Великий екран діджея: власне відео з комп'ютера відкривається як blob:.
 const djHelmet = helmet({ contentSecurityPolicy: { directives: { imgSrc: ["'self'", "data:", "blob:"], mediaSrc: ["'self'", "blob:"] } } });
 
-function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false, staticDir, admins = [], telegramToken, telegramWebhookSecret, music }) {
+function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false, staticDir, admins = [], telegramToken, telegramWebhookSecret, telegramApi, music }) {
   const app = express();
-  const bot = createBot({ token: telegramToken });
+  const bot = createBot({ token: telegramToken, api: telegramApi });
+  const channel = createChannel({ prisma, bot });
   // Ігри підключає server.js ПІСЛЯ createApp (потрібен http.Server) — тому пульт у боті
   // звертається до app.locals.gameHub лише в момент виклику, а не одразу при створенні.
   const gameHubProxy = { get: (id) => (app.locals.gameHub ? app.locals.gameHub.get(id) : undefined) };
@@ -58,6 +61,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use("/api/ceremonies", express.json({ limit: "8mb" }), createCeremoniesRouter({ prisma, jwtSecret }));
   app.use("/api/timings", express.json({ limit: "512kb" }), createTimingsRouter({ prisma, jwtSecret, admins }));
   app.use("/api/event-guests", express.json({ limit: "80kb" }), createEventGuestsRouter({ prisma, jwtSecret, admins, gameHub: { get: (id) => gameHubProxy.get(id) } }));
+  app.use("/api/admin/channel", createChannelRouter({ prisma, jwtSecret, admins, channel }));
   app.use(express.json({ limit: "10kb" }));
 
   app.get("/api/health", (req, res) => {
@@ -104,7 +108,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use("/api/dj", createDjRouter({ prisma, jwtSecret, admins, bot, music }));
   app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction, admins }));
   app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins, monitor }));
-  const tg = createTelegramRouter({ prisma, jwtSecret, bot, gameHub: gameHubProxy, frontendUrl, webhookSecret: telegramWebhookSecret });
+  const tg = createTelegramRouter({ prisma, jwtSecret, bot, gameHub: gameHubProxy, frontendUrl, webhookSecret: telegramWebhookSecret, admins, channel });
   app.use("/api/telegram", tg.router);
   app.locals.notifyRoomCreated = tg.notifyRoomCreated;
   app.locals.notifyRoomFinished = tg.notifyRoomFinished;
