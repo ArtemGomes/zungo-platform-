@@ -56,7 +56,7 @@ function createTimingsRouter({ prisma, jwtSecret, admins = [] }) {
 
   router.get("/", async (req, res) => {
     const list = await prisma.timing.findMany({ where: { userId: req.user.id }, orderBy: [{ date: "asc" }, { createdAt: "asc" }],
-      select: { id: true, title: true, date: true, endDate: true, format: true, city: true, venue: true } });
+      select: { id: true, title: true, date: true, endDate: true, format: true, formatName: true, city: true, venue: true } });
     res.json({ timings: list.map(L.summary) });
   });
   router.post("/", async (req, res) => {
