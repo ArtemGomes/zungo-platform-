@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
+import { ChannelPanel } from './Channel'
+import './Channel.css'
 
 const kinds = [['DAY', 'День'], ['MONTH', 'Місяць'], ['YEAR', 'Рік']]
 const kindName = { DAY: 'День', MONTH: 'Місяць', YEAR: 'Рік' }
@@ -222,8 +224,9 @@ export function AdminPage() {
         <button type="button" role="tab" aria-selected={tab === 'stats'} aria-pressed={tab === 'stats'} onClick={() => setTab('stats')}>Статистика</button>
         <button type="button" role="tab" aria-selected={tab === 'server'} aria-pressed={tab === 'server'} onClick={() => setTab('server')}>Сервер</button>
         <button type="button" role="tab" aria-selected={tab === 'theme'} aria-pressed={tab === 'theme'} onClick={() => setTab('theme')}>Тема сайту</button>
+        <button type="button" role="tab" aria-selected={tab === 'channel'} aria-pressed={tab === 'channel'} onClick={() => setTab('channel')}>Телеграм-канал</button>
       </div>
-      {tab === 'server' ? <><h1>Сервер</h1><MonitorPanel /></> : tab === 'theme' ? <SiteThemePanel /> : tab === 'stats' ? <><h1>Статистика</h1><StatsPanel /></> : <>
+      {tab === 'channel' ? <ChannelPanel /> : tab === 'server' ? <><h1>Сервер</h1><MonitorPanel /></> : tab === 'theme' ? <SiteThemePanel /> : tab === 'stats' ? <><h1>Статистика</h1><StatsPanel /></> : <>
       <h1>Доступ користувачів</h1>
       <p className="page-intro">Знайдіть акаунт за поштою й видайте доступ після оплати. «День» починається з першого запуску гри.</p>
       <form className="admin-search" onSubmit={(event) => { event.preventDefault(); load() }}>

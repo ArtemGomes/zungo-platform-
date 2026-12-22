@@ -389,3 +389,34 @@ model QuestionPreset {
 
   @@index([userId])
 }
+
+// Закритий Telegram-канал FunHost (один рядок, id = "main"): підключений канал і закріплена навігація.
+// nav — JSON-список кнопок [{ id, label, postId, url, half }] (див. src/lib/channel.js).
+model TelegramChannel {
+  id           String   @id @default("main")
+  chatId       String?
+  title        String   @default("")
+  username     String   @default("")
+  navText      String
+  nav          Json
+  navMessageId Int?
+  navSig       String   @default("") // підпис того, що зараз у каналі: видно, чи є незастосовані зміни
+  updatedAt    DateTime @updatedAt
+}
+
+// Пост каналу. messageId порожній, доки пост не опубліковано; далі бот редагує те саме повідомлення.
+// image: "" (без фото), "game:<id>" (обкладинка гри) або "upload:<хеш>" (байти в photo).
+model ChannelPost {
+  id             String   @id @default(cuid())
+  section        String
+  title          String
+  text           String
+  image          String   @default("")
+  photo          Bytes?
+  position       Int      @default(0)
+  messageId      Int?
+  publishedSig   String   @default("")
+  publishedImage String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
