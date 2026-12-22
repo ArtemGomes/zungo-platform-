@@ -1,0 +1,34 @@
+-- CreateTable
+CREATE TABLE "Timing" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "title" TEXT NOT NULL DEFAULT '',
+    "date" TEXT NOT NULL,
+    "format" TEXT NOT NULL,
+    "city" TEXT NOT NULL DEFAULT '',
+    "startMin" INTEGER NOT NULL,
+    "blocks" JSONB NOT NULL,
+    "version" INTEGER NOT NULL DEFAULT 1,
+    "clientToken" TEXT NOT NULL,
+    "djToken" TEXT NOT NULL,
+    "editToken" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "Timing_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Timing_clientToken_key" ON "Timing"("clientToken");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Timing_djToken_key" ON "Timing"("djToken");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Timing_editToken_key" ON "Timing"("editToken");
+
+-- CreateIndex
+CREATE INDEX "Timing_userId_date_idx" ON "Timing"("userId", "date");
+
+-- AddForeignKey
+ALTER TABLE "Timing" ADD CONSTRAINT "Timing_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
