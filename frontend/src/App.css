@@ -279,6 +279,12 @@ main#top .hero { max-width: 1200px; margin: 0 auto; box-sizing: border-box; padd
 @media (max-width: 480px) { .duo { flex-direction: column; align-items: stretch; padding-bottom: 0; } .phone-mock { width: auto; margin: -20px 20px 0; } .mock-q { padding-right: 0; } }
 
 /* #tariffs: фон — ac обраної гри (світлий), текст — ink */
+/* Помічники ведучого — поки порожні картки-заглушки, наповнимо пізніше. */
+.helper-grid { margin-top: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 18px; }
+.helper-card { border: 1px dashed rgba(255,255,255,.28); border-radius: 16px; padding: 20px; min-height: 120px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; background: rgba(255,255,255,.03); }
+.helper-card h3 { margin: 0; font-size: 19px; font-family: 'Fira Sans', sans-serif; font-weight: 700; color: #fff; }
+.helper-soon { align-self: flex-start; font-size: 11px; font-weight: 750; text-transform: uppercase; letter-spacing: .08em; color: #bda4ff; border: 1px solid #4b3b70; background: #2b2244; border-radius: 99px; padding: 4px 10px; }
+
 .price-rows { margin-top: 10px; }
 .price-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 2fr) minmax(0, 5fr); gap: 4px 28px; align-items: center; padding: 14px 0; border-top: 2px solid var(--ink); }
 .price-row:last-child { border-bottom: 2px solid var(--ink); }
