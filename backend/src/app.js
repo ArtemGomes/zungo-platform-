@@ -11,6 +11,7 @@ const { createBot } = require("./lib/telegram");
 const { createMonitor } = require("./lib/monitor");
 const { createQuizzesRouter } = require("./routes/quizzes");
 const { createCeremoniesRouter } = require("./routes/ceremonies");
+const { createTimingsRouter } = require("./routes/timings");
 const { createHostPagesRouter } = require("./routes/hostPages");
 const { findPublicPage, withMeta, SAMPLE_SLUG } = require("./lib/hostPage");
 const catalogRouter = require("./modules/catalog/catalog");
@@ -49,6 +50,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   // Вікторини мають більші тіла запитів (до 20 запитань), тому підключені до загального парсера JSON.
   app.use("/api/quizzes", express.json({ limit: "64kb" }), createQuizzesRouter({ prisma, jwtSecret }));
   app.use("/api/ceremonies", express.json({ limit: "8mb" }), createCeremoniesRouter({ prisma, jwtSecret }));
+  app.use("/api/timings", express.json({ limit: "512kb" }), createTimingsRouter({ prisma, jwtSecret, admins }));
   app.use(express.json({ limit: "10kb" }));
 
   app.get("/api/health", (req, res) => {
@@ -107,6 +109,11 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
     app.use(express.static(dist, { setHeaders: (res, file) => {
       if (file.endsWith(".html")) res.setHeader("Cache-Control", "no-cache");
     } }));
+    // Таймінг за посиланням: не для пошуковиків, без подробиць у попередньому перегляді.
+    app.get("/t/:token", async (req, res) => {
+      const html = await fs.promises.readFile(path.join(dist, "index.html"), "utf8");
+      res.set({ "Cache-Control": "no-cache", "X-Robots-Tag": "noindex" }).type("html").send(html.replace(/<title>[\s\S]*?<\/title>/, "<title>Програма свята</title>\n    <meta property=\"og:title\" content=\"Програма свята\" />"));
+    });
     // Сторінка ведучого для замовника: той самий сайт, але з ім'ям ведучого в попередньому перегляді посилання.
     app.get("/p/:slug", async (req, res) => {
       const html = await fs.promises.readFile(path.join(dist, "index.html"), "utf8");
