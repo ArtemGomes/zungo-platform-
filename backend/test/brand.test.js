@@ -7,7 +7,7 @@ const { renameBot } = require("../src/lib/telegram");
 
 const ROOT = path.join(__dirname, "..", "..");
 // Технічні імена в коді ігор (FunHost.host, FunHostBar) користувачі не бачать.
-const CODE = /FunHostBar|FunHost\.(host|player|demo|home)\b|window\.FunHost\b/g;
+const CODE = /FunHostBar|FunHost\.(host|player|demo|home|show|showing|share)\b|window\.FunHost\b|FUNHOST_URL\b/g;
 function* files(dir) {
   for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, f.name);
