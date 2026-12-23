@@ -4,7 +4,7 @@ import { JoinForm } from './Join'
 import { OfferShowcase } from './HostPage'
 import { TimingShowcase } from './Timing'
 import { DjShowcase } from './Dj'
-import { hasPaidAccess } from './access'
+import { PLAN_KINDS, hasPaidAccess } from './access'
 import { ContactButtons } from './Legal'
 import { T, gameText, DEFAULT_PALETTE } from './homeText'
 
@@ -135,14 +135,16 @@ function JoinDemo({ t, lang }) {
   )
 }
 
-function Faq({ t }) {
+function Faq({ t, payOnline }) {
+  // Відповідь про оплату залежить від того, чи ввімкнено оплату на сайті.
+  const items = t.faq.items.map(([q, a]) => [q, payOnline && q === t.faq.payQuestion ? t.tariffs.online.faq : a])
   return (
     <section id="faq" className="home-section stage">
       <div className="section-inner">
         <span className="eyebrow">{t.faq.eyebrow}</span>
         <h2>{t.faq.title}</h2>
         <div className="faq-list">
-          {t.faq.items.map(([q, a]) => (
+          {items.map(([q, a]) => (
             <details key={q} className="faq-item"><summary>{q}</summary><p>{a}</p></details>
           ))}
         </div>
@@ -151,7 +153,7 @@ function Faq({ t }) {
   )
 }
 
-export function Home({ lang, user, authPending, games, catalogStatus, onRetry }) {
+export function Home({ lang, user, authPending, games, catalogStatus, onRetry, payOnline }) {
   const t = T[lang]
   const list = useMemo(() => games.map((g) => localize(g, lang)), [games, lang])
   const [active, setActive] = useState(0)
@@ -267,14 +269,17 @@ export function Home({ lang, user, authPending, games, catalogStatus, onRetry })
           <h2>{t.tariffs.title}</h2>
           <p className="page-intro">{t.tariffs.intro}</p>
           <div className="price-rows">
-            {t.tariffs.plans.map((p) => (
-              <div className="price-row" key={p.name}><h3>{p.name}</h3><p className="plan-price">{p.price}</p><p>{p.text}</p></div>
+            {t.tariffs.plans.map((p, i) => (
+              <div className={payOnline ? 'price-row payable' : 'price-row'} key={p.name}>
+                <h3>{p.name}</h3><p className="plan-price">{p.price}</p><p className="plan-text">{p.text}</p>
+                {payOnline && <a className="pay-link" href={`#checkout?plan=${PLAN_KINDS[i]}`} aria-label={`${t.tariffs.online.pay}: ${p.name}, ${p.price}`}>{t.tariffs.online.pay}</a>}
+              </div>
             ))}
           </div>
           <div className="tariffs-how">
             <div>
               <h3>{t.tariffs.how}</h3>
-              <ol>{t.tariffs.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+              <ol>{(payOnline ? t.tariffs.online.steps : t.tariffs.steps).map((s) => <li key={s}>{s}</li>)}</ol>
             </div>
             <div>
               <ContactButtons lang={lang} subject={t.tariffs.subject} />
@@ -284,7 +289,7 @@ export function Home({ lang, user, authPending, games, catalogStatus, onRetry })
         </div>
       </section>
 
-      <Faq t={t} />
+      <Faq t={t} payOnline={payOnline} />
     </main>
   )
 }

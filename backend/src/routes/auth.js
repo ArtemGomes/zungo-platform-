@@ -29,6 +29,9 @@ const schemas = {
   changeEmail: z.object({ newEmail: email, password: z.string().min(1).max(72) }),
 };
 
+// Ціни до 23.12.2026: у старих записах журналу суми немає.
+const OLD_PRICES = { DAY: 249, MONTH: 749, YEAR: 4990 };
+
 function publicUser(user) {
   return { id: user.id, email: user.email, name: user.name, emailVerified: Boolean(user.emailVerifiedAt) };
 }
@@ -145,13 +148,13 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
     res.json({ user: await fullUser(user) });
   });
 
-  // Покупки: кожна видача доступу адміністратором (дата, час, тариф).
+  // Покупки: кожна видача доступу, вручну чи після оплати на сайті (дата, час, тариф).
   router.get("/purchases", requireAuth, async (req, res) => {
     const rows = await prisma.auditLog.findMany({ where: { userId: req.user.id, action: "admin.grant" }, orderBy: { createdAt: "desc" }, take: 100 });
     res.json({ purchases: rows.map((r) => {
       const kind = r.metadata && r.metadata.kind;
       const def = PLANS[kind] || {};
-      return { id: r.id, kind, name: { DAY: "День", MONTH: "Місяць", YEAR: "Рік" }[kind] || def.name || kind, priceUah: def.priceUah || null, at: r.createdAt };
+      return { id: r.id, kind, name: { DAY: "День", WEEK: "Тиждень", MONTH: "Місяць", YEAR: "Рік" }[kind] || def.name || kind, priceUah: r.metadata?.amountUah || OLD_PRICES[kind] || null, at: r.createdAt };
     }) });
   });
 

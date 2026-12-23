@@ -1,17 +1,19 @@
-// Доступ до запуску ігор: «день» (відлік від першого запуску), «місяць» і «рік».
-// Зберігається в таблицях Plan і Subscription; видає доступ адміністратор вручну.
+// Доступ до запуску ігор: «день» (відлік від першого запуску), «тиждень», «місяць» і «рік».
+// Зберігається в таблицях Plan і Subscription; видає доступ адміністратор вручну або оплата на сайті (lib/payments.js).
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEMO_MS = 5 * 60 * 1000; // безкоштовне демо: одноразово, 5 хвилин
 
 const PLANS = {
-  DAY: { code: "day", name: "Доступ на день", interval: "DAY", priceUah: 249 },
-  MONTH: { code: "month", name: "Доступ на місяць", interval: "MONTH", priceUah: 749 },
+  DAY: { code: "day", name: "Доступ на день", interval: "DAY", priceUah: 350 },
+  WEEK: { code: "week", name: "Доступ на тиждень", interval: "WEEK", priceUah: 870 },
+  MONTH: { code: "month", name: "Доступ на місяць", interval: "MONTH", priceUah: 2380 },
   YEAR: { code: "year", name: "Доступ на рік", interval: "YEAR", priceUah: 4990 },
 };
 
 function addPeriod(date, kind) {
   const d = new Date(date);
-  if (kind === "MONTH") d.setUTCMonth(d.getUTCMonth() + 1);
+  if (kind === "WEEK") d.setUTCDate(d.getUTCDate() + 7);
+  else if (kind === "MONTH") d.setUTCMonth(d.getUTCMonth() + 1);
   else if (kind === "YEAR") d.setUTCFullYear(d.getUTCFullYear() + 1);
   return d;
 }
@@ -83,7 +85,9 @@ async function claimDemo(prisma, userId, now = new Date()) {
   return new Date(now.getTime() + DEMO_MS);
 }
 
-async function grant(prisma, { userId, kind, by }, now = new Date()) {
+// Ціну на момент видачі зберігаємо в журналі, щоб історія покупок не змінювалася разом із тарифами.
+// payment: { id, amountUah }, якщо доступ куплено на сайті.
+async function grant(prisma, { userId, kind, by, payment }, now = new Date()) {
   const def = PLANS[kind];
   if (!def) throw new Error("Невідомий тип доступу");
   const plan = await prisma.plan.upsert({
@@ -101,7 +105,7 @@ async function grant(prisma, { userId, kind, by }, now = new Date()) {
     data = { userId, planId: plan.id, status: "ACTIVE", startsAt, endsAt: addPeriod(startsAt, kind) };
   }
   const sub = await prisma.subscription.create({ data });
-  await prisma.auditLog.create({ data: { userId, action: "admin.grant", metadata: { kind, by, subscriptionId: sub.id } } });
+  await prisma.auditLog.create({ data: { userId, action: "admin.grant", metadata: { kind, by, subscriptionId: sub.id, amountUah: payment ? payment.amountUah : def.priceUah, ...(payment && { paymentId: payment.id }) } } });
   return sub;
 }
 
