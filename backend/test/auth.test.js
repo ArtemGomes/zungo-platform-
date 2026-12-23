@@ -39,8 +39,8 @@ async function start() {
   const prisma = createFakePrisma();
   const sent = [];
   const mailer = {
-    sendVerification: async (to, name, token) => { sent.push({ kind: "verify", to, name, token }); },
-    sendPasswordReset: async (to, name, token) => { sent.push({ kind: "reset", to, name, token }); },
+    sendVerification: async (to, name, token, plan) => { sent.push({ kind: "verify", to, name, token, plan }); },
+    sendPasswordReset: async (to, name, token, plan) => { sent.push({ kind: "reset", to, name, token, plan }); },
     sendPasswordChanged: async (to) => { sent.push({ kind: "pwchanged", to }); },
     sendEmailChangeConfirm: async (to, name, token) => { sent.push({ kind: "emailconfirm", to, token }); },
     sendEmailChangeNotice: async (to, name, next, done) => { sent.push({ kind: done ? "emaildone" : "emailreq", to, next }); },
@@ -121,6 +121,19 @@ test("register validates input and does not reveal existing accounts", async () 
     assert.equal(first.status, 201);
     assert.deepEqual(second.json, first.json);
     assert.equal(sent.length, 1);
+  } finally { close(); }
+});
+
+test("тариф із кнопки «Оплатити» доходить до листів, невідомий відкидається", async () => {
+  const { sent, call, close } = await start();
+  try {
+    await call("/auth/register", { name: "A", email: "a@b.com", password: "supersecret1", plan: "WEEK" });
+    await call("/auth/resend-verification", { email: "a@b.com", plan: "WEEK" });
+    await call("/auth/forgot-password", { email: "a@b.com", plan: "WEEK" });
+    assert.deepEqual(sent.map((m) => [m.kind, m.plan]), [["verify", "WEEK"], ["verify", "WEEK"], ["reset", "WEEK"]]);
+    const odd = await call("/auth/register", { name: "B", email: "b@b.com", password: "supersecret1", plan: "https://evil.example" });
+    assert.equal(odd.status, 201);
+    assert.equal(sent.at(-1).plan, undefined);
   } finally { close(); }
 });
 

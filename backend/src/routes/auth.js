@@ -17,10 +17,13 @@ const password = z.string().min(8, "Пароль має містити щона�
 const name = z.string().trim().min(1, "Вкажіть ім’я").max(40, "Ім’я занадто довге");
 const token = z.string().min(10).max(200);
 
+// Тариф, який людина хотіла оплатити: лист поверне її до нього. Невідоме значення просто ігноруємо.
+const plan = z.enum(Object.keys(PLANS)).optional().catch(undefined);
+
 const schemas = {
-  register: z.object({ name, email, password }),
+  register: z.object({ name, email, password, plan }),
   login: z.object({ email, password: z.string().min(1).max(72) }),
-  emailOnly: z.object({ email }),
+  emailOnly: z.object({ email, plan }),
   tokenOnly: z.object({ token }),
   reset: z.object({ token, password }),
   profile: z.object({ name }),
@@ -86,7 +89,7 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
       const passwordHash = await bcrypt.hash(data.password, BCRYPT_COST);
       const user = await prisma.user.create({ data: { name: data.name, email: data.email, passwordHash } });
       const raw = await issueToken(user.id, "VERIFY_EMAIL", VERIFY_TTL_MS);
-      await mailer.sendVerification(user.email, user.name || "друже", raw);
+      await mailer.sendVerification(user.email, user.name || "друже", raw, data.plan);
     }
     // Same answer whether or not the email is already registered (no account enumeration).
     res.status(201).json({ message: "Перевірте пошту: ми надіслали лист для підтвердження." });
@@ -107,7 +110,7 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
     const user = await prisma.user.findUnique({ where: { email: data.email } });
     if (user && !user.emailVerifiedAt) {
       const raw = await issueToken(user.id, "VERIFY_EMAIL", VERIFY_TTL_MS);
-      await mailer.sendVerification(user.email, user.name || "друже", raw);
+      await mailer.sendVerification(user.email, user.name || "друже", raw, data.plan);
     }
     res.json(genericSent);
   });
@@ -214,7 +217,7 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
     const user = await prisma.user.findUnique({ where: { email: data.email } });
     if (user) {
       const raw = await issueToken(user.id, "RESET_PASSWORD", RESET_TTL_MS);
-      await mailer.sendPasswordReset(user.email, user.name || "друже", raw);
+      await mailer.sendPasswordReset(user.email, user.name || "друже", raw, data.plan);
     }
     res.json(genericSent);
   });
