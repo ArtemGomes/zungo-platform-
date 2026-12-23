@@ -82,6 +82,7 @@ app.locals.monitor.start();
 require("./lib/eventGuests").startPurge(prisma);
 require("./lib/dj").startPurge(prisma);
 app.locals.djFiles.start();
+app.locals.accessReminders.start();
 app.locals.payments.start(); // оплати, про які WayForPay не зміг повідомити (наприклад, під час перезапуску)
 app.locals.djNotifier.sweep(); // повідомлення, які не встигли піти до перезапуску
 

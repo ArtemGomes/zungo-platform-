@@ -27,7 +27,7 @@ const makeUsers = () => [
 const fakePrisma = (users) => ({ user: {
   findUnique: async ({ where }) => { const [k, v] = Object.entries(where)[0]; if (v === undefined) throw new Error("порожній запит"); return users.find((u) => u[k] === v) || null; },
   update: async ({ where, data }) => Object.assign(users.find((u) => u.id === where.id), data),
-} });
+}, subscription: { findMany: async () => [] } });
 
 function client(port, path, headers = {}) {
   const ws = new WebSocket(`ws://localhost:${port}${path}`, { headers }), seen = [], waiting = [];
@@ -73,6 +73,7 @@ test("пульт: вхід показує лише свої ігри, ключ �
     assert.equal(un.status, 403); assert.equal((await un.json()).code, "unlinked");
     const r = await (await s.session({ initData: initData(777) })).json();
     assert.deepEqual(r.rooms, [{ game: "loud-races", name: "Гучні перегони", room: mine.room, laptop: true }]);
+    assert.equal(r.access.title, "Активної підписки немає");
 
     const asCookie = await fetch(`http://localhost:${s.port}/api/telegram/status`, { headers: { cookie: `funhost_token=${r.token}` } });
     assert.equal(asCookie.status, 401);
