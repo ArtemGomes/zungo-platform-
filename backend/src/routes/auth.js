@@ -7,6 +7,7 @@ const { generateToken, hashToken } = require("../lib/tokens");
 const { getAccess, getDemo, isAdmin, PLANS } = require("../lib/access");
 const { createRequireAuth, COOKIE_NAME } = require("../middleware/requireAuth");
 const { GAME_NAMES } = require("../lib/gameNames");
+const { referralForSignup } = require("../lib/referrals");
 const { MAX_DEVICES, SESSION_TTL_MS, createLogins } = require("../lib/logins");
 
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
@@ -95,7 +96,9 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
     const existing = await prisma.user.findUnique({ where: { email: data.email } });
     if (!existing) {
       const passwordHash = await bcrypt.hash(data.password, BCRYPT_COST);
-      const user = await prisma.user.create({ data: { name: data.name, email: data.email, passwordHash } });
+      // Посилання записуємо в акаунт одразу: лист із підтвердженням часто відкривають на іншому пристрої.
+      const referralLinkId = await referralForSignup(prisma, req, data.email);
+      const user = await prisma.user.create({ data: { name: data.name, email: data.email, passwordHash, ...(referralLinkId && { referralLinkId }) } });
       const raw = await issueToken(user.id, "VERIFY_EMAIL", VERIFY_TTL_MS);
       await mailer.sendVerification(user.email, user.name || "друже", raw, data.plan);
     }

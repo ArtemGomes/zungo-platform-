@@ -607,3 +607,37 @@ html[data-site-theme="newyear"] body::before { content: ""; position: fixed; lef
 .pay-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 24px; }
 .pay-actions .primary-button { margin-top: 0; }
 .pay-actions .small-button { min-height: 50px; padding: 0 18px; text-decoration: none; }
+
+/* Реферальні посилання: вкладка «Запрошені» в кабінеті та «Партнери» в адмінці */
+.ref-link { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.ref-link input { flex: 1; min-width: 0; padding: 9px 12px; border: 1px solid #403953; border-radius: 10px; background: #151522; color: #fff; font-size: 15px; text-overflow: ellipsis; }
+.ref-link .small-button { flex: none; min-width: 118px; }
+.ref-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ref-stats strong { font-variant-numeric: tabular-nums; }
+.ref-people-title { font-size: 20px; margin: 30px 0 0; }
+.ref-people li > div { min-width: 0; overflow-wrap: anywhere; }
+.ref-people li > div span { display: block; margin-top: 3px; font-size: 14px; }
+.ref-people .ref-bought { color: #8fe0b0; }
+.ref-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; margin-top: 20px; }
+.ref-form .primary-button { min-height: 46px; }
+.ref-form label { min-width: 0; }
+.ref-card { min-width: 0; padding: 18px; border: 1px solid #2d2842; border-radius: 14px; background: #171528; }
+.ref-card.off { background: transparent; border-style: dashed; }
+.ref-card > h2 { font-size: 20px; letter-spacing: -.02em; margin: 0; overflow-wrap: anywhere; }
+.ref-card > h2 small { color: #f0b37e; font-size: 14px; font-weight: 400; letter-spacing: 0; margin-left: 6px; }
+.ref-card > p { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: #b6b2ca; overflow-wrap: anywhere; }
+.ref-figures { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 16px 0 0; }
+.ref-figures div { display: flex; flex-direction: column-reverse; }
+.ref-figures dt { color: #b6b2ca; font-size: 14px; }
+.ref-figures dd { margin: 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ref-actions { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.ref-actions .text-button { margin-top: 14px; }
+.ref-actions .text-button:disabled { opacity: .55; cursor: default; }
+.note-link { color: #cbb6ff; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 620px) {
+  .ref-form { grid-template-columns: 1fr; }
+  .ref-people li { display: grid; gap: 8px; }
+  .ref-stats { gap: 8px; }
+  .ref-stats .stat { padding: 14px 10px; }
+  .ref-stats .stat span { font-size: 13px; }
+}

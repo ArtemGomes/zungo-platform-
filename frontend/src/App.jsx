@@ -15,6 +15,7 @@ import { HostPageEditor } from './HostPage'
 import { TimingsPage } from './Timing'
 import { DjPage } from './Dj'
 import { CheckoutPage, PaymentResultPage } from './Payment'
+import { PartnerSection } from './Referrals'
 import { hasPaidAccess } from './access'
 import { readLang, saveLang } from './lang'
 
@@ -162,10 +163,12 @@ function Cabinet({ name, email, access, onNameChange }) {
   const [section, setSection] = useState('subscriptions')
   const [form, setForm] = useState(null)
   const [tgLinked, setTgLinked] = useState(null)
+  const [partner, setPartner] = useState(null) // є лише в ведучих, яким адміністратор створив реферальне посилання
   const sections = [
     ['subscriptions', 'Підписки'],
     ['purchases', 'Покупки'],
     ['history', 'Історія сесій'],
+    ...(partner ? [['partner', 'Запрошені']] : []),
     ['profile', 'Профіль'],
   ]
   const purchases = useList('/api/auth/purchases', 'purchases', section === 'purchases')
@@ -174,6 +177,7 @@ function Cabinet({ name, email, access, onNameChange }) {
   useEffect(() => {
     let alive = true
     api('/api/telegram/status').then((r) => { if (alive && r.ok) setTgLinked(r.data.linked) })
+    api('/api/referrals/mine').then((r) => { if (alive && r.ok && r.data.link) setPartner(r.data) })
     return () => { alive = false }
   }, [])
 
@@ -243,6 +247,7 @@ function Cabinet({ name, email, access, onNameChange }) {
           </div>
         )}
       </section>}
+      {section === 'partner' && partner && <PartnerSection data={partner} />}
       {section === 'purchases' && <section className="cabinet-section" aria-labelledby="purchases-title">
         <span className="eyebrow">Оплата</span>
         <h2 id="purchases-title">Покупки</h2>
