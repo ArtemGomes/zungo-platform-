@@ -29,7 +29,8 @@
   const create = (x) => ({
     main: { text: 'Створити анкету', off: !draft.names.trim(), go: () => x.create({ names: draft.names.trim(), date: draft.date }, () => { draft.names = draft.date = ''; }) },
     tabs: [{ id: 'new', name: '', blocks: [{ id: 'fields', build: () => {
-      const input = (label, name, more) => { const l = h('label', 'fld', label), i = Object.assign(h('input'), more, { value: draft[name] }); i.oninput = () => { draft[name] = i.value; x.paint(); }; l.append(i); return l; };
+      const input = (label, name, more) => { const l = h('label', 'fld', label), i = Object.assign(h('input'), more, { value: draft[name] }); i.oninput = () => { draft[name] = i.value; if (box) box.classList.toggle('empty', !i.value); x.paint(); };
+        const box = i.type === 'date' && h('span', 'date' + (i.value ? '' : ' empty')); if (box) box.append(i); l.append(box || i); return l; };
       return sec('', input('Замовник', 'names', { maxLength: 80, placeholder: 'Наприклад: Ірина й Максим', autocomplete: 'off' }), input('Дата свята', 'date', { type: 'date' }));
     } }, hint('newh', 'Далі ви отримаєте посилання, яке можна одразу надіслати замовнику.')] }],
   });
