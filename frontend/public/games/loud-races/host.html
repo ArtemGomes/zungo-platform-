@@ -158,6 +158,7 @@ const game = FunHost.host({
   title: 'ГУЧНІ ПЕРЕГОНИ',
   onRoom: m => { room = m.id; $('code').textContent = m.id.replace(/(\d{3})(\d{3})/, '$1 $2'); },
   onState: s => render(s),
+  onCmd: m => { if (m.do === 'theme' && THEMES[m.v]) setTheme(m.v); },
 });
 const send = game.send;
 
@@ -208,8 +209,9 @@ function buildTrack(ps) {
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-$('bTheme').onclick = () => { theme = theme === 'default' ? 'newyear' : 'default'; try { localStorage.setItem('fh_races_theme', theme); } catch (e) {} applyTheme(); };
-applyTheme();
+function setTheme(t) { theme = t; try { localStorage.setItem('fh_races_theme', theme); } catch (e) {} applyTheme(); game.ui({ theme }); }
+$('bTheme').onclick = () => setTheme(theme === 'default' ? 'newyear' : 'default');
+applyTheme(); game.ui({ theme });
 $('bStart').onclick = () => send({ t: 'start' });
 $('bAgain').onclick = () => send({ t: 'reset' });
 $('bBot').onclick = () => send({ t: 'bot' });
