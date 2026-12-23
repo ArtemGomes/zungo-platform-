@@ -9,20 +9,35 @@ const SCREEN = '/dj/screen.html'
 const spotify = (s) => `https://open.spotify.com/search/${encodeURIComponent(`${s.title} ${s.artist}`.trim())}`
 const votes = (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'голос' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? 'голоси' : 'голосів'}`
 
-export function DjShowcase({ text, href }) {
+// Інструменти діджея на головній: обкладинки для вибору й опис обраного, як у каталозі ігор.
+export function DjShowcase({ text, paid }) {
+  const [active, setActive] = useState(0)
+  const tool = text.tools[active]
   return (
-    <div className="offer-show dj-show">
-      <div>
-        <h3>{text.title}</h3>
-        <p className="offer-show-text">{text.text}</p>
-        <ul>{text.points.map((p) => <li key={p}>{p}</li>)}</ul>
-        <div className="offer-show-ctas">
-          <a className="gold-button" href={href}>{text.cta}</a>
-          <a className="text-link" href={SCREEN}>{text.sample}</a>
+    <>
+      <div className="dj-tools">
+        {text.tools.map((x, i) => (
+          <button key={x.id} className="thumb" type="button" aria-pressed={i === active} onClick={() => setActive(i)}>
+            <img src={x.cover} width="1280" height="720" alt={x.shot} loading="lazy" />
+            <span>{x.title}</span>
+          </button>
+        ))}
+      </div>
+      <div className="info dj-info">
+        <div className="info-copy">
+          <h3>{tool.title}</h3>
+          <p>{tool.text}</p>
+          <div className="offer-show-ctas">
+            <a className="gold-button" href={paid ? tool.href : '#tariffs'}>{tool.cta}</a>
+            <a className="text-link" href={tool.sampleHref}>{tool.sample}</a>
+          </div>
+        </div>
+        <div>
+          <h4>{text.how}</h4>
+          <ol className="howto">{tool.steps.map((x) => <li key={x}>{x}</li>)}</ol>
         </div>
       </div>
-      <img className="dj-shot" src="/dj/preview.jpg" width="1280" height="720" alt={text.shot} loading="lazy" />
-    </div>
+    </>
   )
 }
 

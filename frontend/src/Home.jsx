@@ -258,7 +258,7 @@ export function Home({ lang, user, authPending, games, catalogStatus, onRetry })
         <div className="section-inner">
           <h2>{t.dj.title}</h2>
           <p className="page-intro">{t.dj.intro}</p>
-          <DjShowcase text={t.dj.screen} href={authPending || hasPaidAccess(user) ? '#dj' : '#tariffs'} />
+          <DjShowcase text={t.dj} paid={authPending || hasPaidAccess(user)} />
         </div>
       </section>}
 

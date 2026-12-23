@@ -1,8 +1,11 @@
 const express = require("express");
+const { rateLimit } = require("express-rate-limit");
 const { createRequireAuth } = require("../middleware/requireAuth");
 const D = require("../lib/dj");
 const F = require("../lib/djForm");
 const Files = require("../lib/djFiles");
+const Sample = require("../lib/djFormSample");
+const { networkKey } = require("../lib/guestDemo");
 
 // /mine/forms — діджей, /a/:code — замовник за посиланням, без акаунта.
 function createDjFormsRouter({ prisma, jwtSecret, admins = [], music, notifier, files }) {
@@ -55,6 +58,26 @@ function createDjFormsRouter({ prisma, jwtSecret, admins = [], music, notifier, 
     const d = req.form.data, s = [...d.want, ...Object.values(d.mom).map((m) => m.song)].find((x) => x?.id === req.params.song);
     if (!s?.file || !files.enabled) return res.status(404).json({ error: "Файл уже видалено." });
     res.redirect(302, files.link(s, req.query.download === "1"));
+  });
+
+  // ---- Приклад без підписки ----
+  const perVisitor = rateLimit({ windowMs: 60 * 1000, limit: 120, keyGenerator: networkKey, standardHeaders: true, legacyHeaders: false, message: { error: "Забагато запитів. Спробуйте за хвилину." } });
+  const sample = (f) => ({ dj: "DJ Максим", files: "sample", form: view(f), sheet: full({ ...f, id: Sample.CODE, code: Sample.CODE }), state: Sample.pack(f, jwtSecret) });
+  router.get(`/a/${Sample.CODE}`, perVisitor, (req, res) => res.json(sample(Sample.seed())));
+  router.get(`/a/${Sample.CODE}/search`, perVisitor, async (req, res) => {
+    const found = await music.search(String(req.query.q || "").slice(0, 80));
+    res.json({ off: found === null, tracks: found || [] });
+  });
+  router.post(`/a/${Sample.CODE}`, perVisitor, (req, res) => {
+    const f = Sample.unpack(req.body?.state, jwtSecret);
+    if (req.body?.op === "seen") return res.json(sample({ ...f, changes: [] }));
+    const parsed = F.opSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return bad(res, parsed);
+    let r;
+    try { r = F.apply(f, parsed.data, { music }); } catch (e) { if (!e.user) throw e; return res.status(400).json({ error: e.message, code: e.code }); }
+    const out = { ...sample({ ...f, ...(r.touched && r.data) }), added: r.added };
+    if (out.state.length > Sample.MAX_STATE) return res.status(400).json({ error: "У прикладі вже багато пісень. У справжній анкеті місця більше." });
+    res.json(out);
   });
 
   // ---- Замовник. Анкета працює й тоді, коли тариф діджея закінчився: відповіді не мають губитися. ----

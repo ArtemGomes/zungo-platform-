@@ -1,6 +1,6 @@
 /* Музична анкета замовника (/a/<код>): без акаунта й без основного сайту. Кожна дія зберігається на сервері одразу. */
 (() => {
-  const root = document.getElementById('form'), toastBox = document.getElementById('toast'), code = (location.pathname.match(/^\/a\/([a-z0-9]+)/i) || [])[1] || ''
+  const root = document.getElementById('form'), toastBox = document.getElementById('toast'), sample = location.search === '?sample', code = sample ? 'pryklad' : (location.pathname.match(/^\/a\/([a-z0-9]+)/i) || [])[1] || ''
   const EN = Object.fromEntries(`Яке у вас свято?=What are you celebrating?
 Весілля=Wedding
 День народження=Birthday
@@ -104,6 +104,8 @@
 Файл видалено після свята=File removed after the event
 Завантажуємо:=Uploading:
 Скасувати=Cancel
+У прикладі файли не завантажуються.=Files are not uploaded in this example.
+У прикладі вже багато пісень. У справжній анкеті місця більше.=The example already has many songs. A real form holds more.
 Це не схоже на пісню. Оберіть файл MP3, WAV або M4A.=This does not look like a track. Choose an MP3, WAV or M4A file.
 Файл завеликий. Оберіть пісню до 50 МБ.=The file is too large. Choose a track under 50 MB.
 Файл не завантажився. Спробуйте ще раз.=The file did not upload. Try again.
@@ -112,7 +114,7 @@
 Не вийшло. Спробуйте ще раз.=That did not work. Try again.`.split('\n').map((l) => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1)] }))
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
   const store = { get: (k) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch { /* сховище недоступне */ } } }
-  const S = { d: null, dj: '', view: 'form', add: null, q: '', found: null, err: '', draft: '', files: false, up: null, lang: store.get('fh-lang') || (/^(uk|ru)/.test(navigator.language || 'uk') ? 'uk' : 'en') }
+  const S = { d: null, dj: '', view: 'form', add: null, q: '', found: null, err: '', draft: '', files: false, up: null, lang: store.get('fh-lang') === 'en' ? 'en' : 'uk' }
   const t = (s) => (S.lang === 'en' && EN[s]) || s
   const TYPES = { wedding: ['Весілля', 'Улюблені пісні, виходи, танці, традиції та стоп-лист'], birthday: ['День народження', 'Короткий список: бажані пісні та стоп-лист'], corporate: ['Корпоратив', 'Короткий список: бажані пісні та стоп-лист'] }
   const PLACES = { cer: 'На церемонії', hall: 'У залі' }
@@ -130,8 +132,12 @@
     } catch { return { ok: false, status: 0, data: { error: 'Не збереглося. Перевірте інтернет.' } } }
   }
   let chain = Promise.resolve()
+  // Приклад (/a/pryklad): стан тримаємо в сторінці, а поруч показуємо, що бачить діджей.
+  let state
+  const mirror = (d) => { if (sample) { state = d.state; parent.postMessage({ djSheet: d.sheet }, location.origin) } }
   const send = (body) => (chain = chain.then(async () => {
-    const r = await call('', body)
+    const r = await call('', sample ? { ...body, state } : body)
+    if (r.ok) mirror(r.data)
     if (r.ok) { S.d = r.data.form; S.dj = r.data.dj; S.files = r.data.files }
     return r
   }))
@@ -195,7 +201,7 @@
     own: () => `${back()}<h1>${t('Свій момент')}</h1><form data-form="own"><label class="fld">${t('Що відбувається')}<input name="name" required maxlength="60" placeholder="${t('Наприклад: сюрприз від друзів')}"></label>${err()}<button class="main">${t('Додати')}</button></form>`,
     add: () => `${back()}<h1>${S.add.id ? esc(momName(S.add.id)) : listName(S.add.k)}</h1><label class="fld">${t('Назва або виконавець')}<input id="q" type="search" enterkeyhint="search" autocomplete="off" maxlength="80" value="${esc(S.q)}"></label><div id="res">${results()}</div><div id="up">${S.add.k === 'stop' || !S.files ? '' : upload()}</div>${S.add.k ? `<button class="main" data-a="form">${t('Готово')}</button>` : ''}`,
     pl: () => `${back()}<h1>${t('Список або плейлист')}</h1><p>${t('Вставте посилання на свій плейлист або список пісень, кожну з нового рядка.')}</p><form data-form="pl"><label class="fld">${t('Посилання або пісні')}<textarea name="t" rows="8" required maxlength="8000" placeholder="Океан Ельзи - Обійми&#10;ABBA - Dancing Queen">${esc(S.draft)}</textarea></label>${err()}<button class="main">${t('Додати в анкету')}</button></form><p class="hint">${t('Плейлист має бути відкритим для всіх: діджей відкриє його за посиланням.')}</p>`,
-    done: () => `<h1>${t('Дякуємо, все збережено')}</h1><p>${t('Ваші відповіді побачить')} ${esc(S.dj)}. ${t('Збережіть посилання: за ним анкету можна змінити до самого свята.')}</p><p class="saved">${esc(location.host + location.pathname)}</p><button class="main" data-a="copy">${t('Скопіювати посилання')}</button><button class="ghost" data-a="form">${t('Повернутися до анкети')}</button>`,
+    done: () => `<h1>${t('Дякуємо, все збережено')}</h1><p>${t('Ваші відповіді побачить')} ${esc(S.dj)}. ${t('Збережіть посилання: за ним анкету можна змінити до самого свята.')}</p><p class="saved">${esc(location.host + '/a/' + code)}</p><button class="main" data-a="copy">${t('Скопіювати посилання')}</button><button class="ghost" data-a="form">${t('Повернутися до анкети')}</button>`,
   }
   function results() {
     const q = S.q.trim(), k = S.add.k
@@ -275,7 +281,7 @@
   }
   const put = (choice) => act(S.add.id ? { op: 'song', mom: S.add.id, song: choice } : { op: 'add', list: S.add.k, song: choice }, () => { if (S.add.id) { go('form'); toast(t('Пісню збережено')) } else { showResults(); toast(t('Додано')) } })
   async function copy() {
-    const url = location.origin + location.pathname
+    const url = location.origin + '/a/' + code
     try { await navigator.clipboard.writeText(url); toast(t('Посилання скопійовано')) } catch { prompt(t('Скопіювати посилання'), url) }
   }
   const A = {
@@ -295,9 +301,11 @@
     if (key) { dirty.set(key, e.target.value); clearTimeout(typing); typing = setTimeout(flush, 1500) }
   })
   document.addEventListener('change', (e) => {
+    if (e.target.id === 'file' && sample) { e.target.value = ''; toast(t('У прикладі файли не завантажуються.')); return }
     if (e.target.id === 'file') { if (e.target.files[0]) sendFile(e.target.files[0]); return }
     if (e.target.dataset.f && dirty.has(e.target.dataset.f)) flush() })
-  document.addEventListener('visibilitychange', () => { if (document.hidden) for (const key of dirty.keys()) call('', textOp(key), { keepalive: true }) })
+  if (sample) addEventListener('message', (e) => { if (e.origin === location.origin && e.data === 'seen') send({ op: 'seen' }) })
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !sample) for (const key of dirty.keys()) call('', textOp(key), { keepalive: true }) })
   document.addEventListener('submit', (e) => {
     e.preventDefault()
     const f = new FormData(e.target)
@@ -308,7 +316,7 @@
   async function start() {
     root.innerHTML = `<p class="hint" role="status">${t('Завантаження…')}</p>`
     const r = await call('')
-    if (r.ok) { S.d = r.data.form; S.dj = r.data.dj; S.files = r.data.files; draw(); return }
+    if (r.ok) { S.d = r.data.form; S.dj = r.data.dj; S.files = r.data.files; mirror(r.data); draw(); return }
     root.innerHTML = `<p class="err" role="alert">${esc(r.status ? reason(r) : t('Не вийшло. Спробуйте ще раз.'))}</p>${r.status === 404 ? '' : `<button class="main" id="again">${t('Спробувати ще раз')}</button>`}`
     document.getElementById('again')?.addEventListener('click', start)
   }

@@ -139,6 +139,10 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
     // QR-код діджея: легка сторінка без основного сайту, щоб швидко відкривалась у переповненій залі.
     app.get("/q/:code", (req, res) => res.set({ "Cache-Control": "no-cache", "X-Robots-Tag": "noindex" }).sendFile(path.resolve(dist, "dj", "guest.html")));
     // Музична анкета для замовника діджея: посилання особисте, тож без пошуковиків.
+    app.get("/a/pryklad", async (req, res) => {
+      const html = await fs.promises.readFile(path.join(dist, "index.html"), "utf8");
+      res.set("Cache-Control", "no-cache").type("html").send(html.replace(/<title>[\s\S]*?<\/title>/, "<title>Анкета для замовника діджея: приклад</title>\n    <meta property=\"og:title\" content=\"Анкета для замовника діджея: спробуйте\" />"));
+    });
     app.get("/a/:code", (req, res) => res.set({ "Cache-Control": "no-cache", "X-Robots-Tag": "noindex" }).sendFile(path.resolve(dist, "dj", "form.html")));
     // Таймінг за посиланням: не для пошуковиків, без подробиць у попередньому перегляді.
     app.get("/t/:token", async (req, res) => {
