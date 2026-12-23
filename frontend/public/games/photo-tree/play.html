@@ -118,12 +118,18 @@ function setupAdjust() {
   cv.onpointerup = endDrag; cv.onpointercancel = endDrag;
   zm.oninput = () => { zoom = parseFloat(zm.value); clampAdjust(); drawAdjust(); };
 }
+// render() щоразу створює новий <video>, тому вже ввімкнену камеру треба під'єднати до нього знову
+function showCam() { const vid = $('vid'); if (vid && stream) { vid.srcObject = stream; vid.play().catch(() => {}); } }
+let camOpening = false;
 async function openCam() {
-  if (stream) return;
+  if (stream) return showCam();
+  if (camOpening) return;
+  camOpening = true;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 960 } }, audio: false });
-    const vid = $('vid'); if (vid) { vid.srcObject = stream; vid.play().catch(() => {}); }
+    if ($('vid')) showCam(); else stopCam();   // поки камера вмикалася, гість міг перейти на інший екран
   } catch (e) { stream = null; const b = $('noCam'); if (b) b.textContent = 'Камера недоступна. Відкрити системну камеру'; }
+  camOpening = false;
 }
 $('file').onchange = async () => {
   const f = $('file').files[0]; $('file').value = ''; if (!f) return;
@@ -141,7 +147,9 @@ function render() {
   if (!joined || !me) { if (!joined && !v.innerHTML) loginView(); return; }
   const m = me;
   if (m.mod) return box('<h1>Це не пульт</h1><p class="lead">Для пульта модератора скануй окремий QR-код з екрана ведучого.</p>');
-  const k = [m.status, m.photo, m.hungPhoto, m.full, m.note, m.wait > 0, rawImg ? 1 : 0, retake ? 1 : 0, sending ? 1 : 0, m.total].join('|');
+  // лічильник прикрас видно лише на останньому екрані; під час зйомки чужі фото не мають перемальовувати сторінку
+  const total = m.status === 'hung' && !rawImg && !retake ? m.total : 0;
+  const k = [m.status, m.photo, m.hungPhoto, m.full, m.note, m.wait > 0, rawImg ? 1 : 0, retake ? 1 : 0, sending ? 1 : 0, total].join('|');
   if (k === sig) return; sig = k;
   if (sending && (m.status === 'pending' || m.status === 'hung')) { sending = false; rawImg = null; retake = false; }
   const err = m.note ? '<p class="err">' + esc(m.note) + '</p>' : '';
