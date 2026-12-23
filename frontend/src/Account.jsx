@@ -6,7 +6,7 @@ import { PLAN_KINDS } from './access'
 const signInHref = (plan) => (PLAN_KINDS.includes(plan) ? `#checkout?plan=${plan}` : '#account')
 
 const titles = {
-  login: 'Вхід до FunHost',
+  login: 'Вхід до Event Space',
   register: 'Створити акаунт',
   recovery: 'Відновлення доступу',
 }
@@ -61,7 +61,7 @@ export function AccountPage({ notice, onAuth, plan }) {
   return (
     <main className="account-page">
       <section className="account-card">
-        <span className="eyebrow">FunHost</span>
+        <span className="eyebrow">Event Space</span>
         <h1>{titles[mode]}</h1>
         {notice && mode === 'login' && <p className="page-intro">{notice}</p>}
         {mode !== 'recovery' && <div className="account-tabs">
@@ -115,7 +115,7 @@ export function VerifyEmailPage({ token, plan }) {
   return (
     <main className="account-page">
       <section className="account-card">
-        <span className="eyebrow">FunHost</span>
+        <span className="eyebrow">Event Space</span>
         <h1>Підтвердження пошти</h1>
         {!state && <p className="page-intro" role="status">Перевіряємо посилання…</p>}
         {state && <p className={`form-message ${state.ok ? 'success' : 'error'}`} role="status">{state.ok ? state.data.message : state.data.error}</p>}
@@ -143,7 +143,7 @@ export function ResetPasswordPage({ token, plan }) {
   return (
     <main className="account-page">
       <section className="account-card">
-        <span className="eyebrow">FunHost</span>
+        <span className="eyebrow">Event Space</span>
         <h1>Новий пароль</h1>
         {!done && token && <form className="preview-fields" onSubmit={submit}>
           <label>Новий пароль
@@ -178,7 +178,7 @@ export function ConfirmEmailChangePage({ token }) {
   return (
     <main className="account-page">
       <section className="account-card">
-        <span className="eyebrow">FunHost</span>
+        <span className="eyebrow">Event Space</span>
         <h1>Зміна пошти</h1>
         {!state && <p className="page-intro" role="status">Перевіряємо посилання…</p>}
         {state && <p className={`form-message ${state.ok ? 'success' : 'error'}`} role="status">{state.ok ? state.data.message : state.data.error}</p>}

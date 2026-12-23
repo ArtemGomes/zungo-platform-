@@ -1,4 +1,4 @@
-# План FunHost Platform
+# План Event Space Platform
 
 ## Перша версія
 

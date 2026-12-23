@@ -41,17 +41,17 @@ function createMailer({ apiKey, from, frontendUrl }) {
   return {
     sendEmailChangeConfirm(to, name, token) {
       const url = `${base}/#confirm-email?token=${token}`;
-      return send(to, "Підтвердіть нову пошту — FunHost",
-        layout("Підтвердження нової пошти", name, "Натисніть кнопку, щоб підтвердити цю адресу як нову пошту акаунта FunHost. Посилання діє 1 годину.", url, "Підтвердити нову пошту"), url);
+      return send(to, "Підтвердіть нову пошту — Event Space",
+        layout("Підтвердження нової пошти", name, "Натисніть кнопку, щоб підтвердити цю адресу як нову пошту акаунта Event Space. Посилання діє 1 годину.", url, "Підтвердити нову пошту"), url);
     },
     sendEmailChangeNotice(to, name, newEmail, done) {
-      return send(to, done ? "Пошту акаунта змінено — FunHost" : "Запит на зміну пошти — FunHost",
+      return send(to, done ? "Пошту акаунта змінено — Event Space" : "Запит на зміну пошти — Event Space",
         notice(done ? "Пошту акаунта змінено" : "Запит на зміну пошти", name,
-          done ? `Пошту вашого акаунта FunHost змінено на ${newEmail}. Увійти тепер можна лише з новою адресою.`
-            : `Хтось (ймовірно, ви) попросив змінити пошту акаунта FunHost на ${newEmail}. Зміна відбудеться лише після підтвердження на новій адресі.`), "(notice)");
+          done ? `Пошту вашого акаунта Event Space змінено на ${newEmail}. Увійти тепер можна лише з новою адресою.`
+            : `Хтось (ймовірно, ви) попросив змінити пошту акаунта Event Space на ${newEmail}. Зміна відбудеться лише після підтвердження на новій адресі.`), "(notice)");
     },
     sendPasswordChanged(to, name) {
-      return send(to, "Пароль змінено — FunHost", notice("Пароль змінено", name, "Пароль вашого акаунта FunHost щойно змінено."), "(notice)");
+      return send(to, "Пароль змінено — Event Space", notice("Пароль змінено", name, "Пароль вашого акаунта Event Space щойно змінено."), "(notice)");
     },
     sendPaymentReceipt(to, name, { plan, amountUah, note }) {
       const url = `${base}/#games`;
@@ -60,12 +60,12 @@ function createMailer({ apiKey, from, frontendUrl }) {
     },
     sendVerification(to, name, token, plan) {
       const url = `${base}/#verify-email?token=${token}${plan ? `&plan=${plan}` : ""}`;
-      return send(to, "Підтвердіть електронну пошту — FunHost",
+      return send(to, "Підтвердіть електронну пошту — Event Space",
         layout("Підтвердження пошти", name, "Натисніть кнопку, щоб підтвердити адресу та завершити реєстрацію. Посилання діє 24 години.", url, "Підтвердити пошту"), url);
     },
     sendPasswordReset(to, name, token, plan) {
       const url = `${base}/#reset-password?token=${token}${plan ? `&plan=${plan}` : ""}`;
-      return send(to, "Відновлення пароля — FunHost",
+      return send(to, "Відновлення пароля — Event Space",
         layout("Відновлення пароля", name, "Натисніть кнопку, щоб створити новий пароль. Посилання діє 1 годину. Якщо це були не ви, просто проігноруйте лист.", url, "Створити новий пароль"), url);
     },
   };

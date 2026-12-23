@@ -19,7 +19,7 @@ function heroContent(t, lang, user, authPending) {
   const prices = { href: '#tariffs', label: t.btn.prices }
   // Невидима заготовка тієї ж висоти, що й готовий блок, щоб сторінка не стрибала.
   if (authPending) return { eyebrow: s.label, title: t.hello('…'), lead: '', primary: { href: '#games', label: t.btn.play }, secondary: null }
-  if (!user) return { eyebrow: 'FunHost', title: t.guestTitle, lead: t.lead, primary: { href: '#account', label: t.btn.login }, secondary: prices }
+  if (!user) return { eyebrow: 'Event Space', title: t.guestTitle, lead: t.lead, primary: { href: '#account', label: t.btn.login }, secondary: prices }
   const a = user.access || {}
   const demo = a.demo || {}
   const firstName = user.name || user.email.split('@')[0]

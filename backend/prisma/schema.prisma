@@ -494,7 +494,7 @@ model DjFeedback {
   @@index([pageId, createdAt])
 }
 
-// Закритий Telegram-канал FunHost (один рядок, id = "main"): підключений канал і закріплена навігація.
+// Закритий Telegram-канал Event Space (один рядок, id = "main"): підключений канал і закріплена навігація.
 // nav — JSON-список кнопок [{ id, label, postId, url, half, header }]; header — назва підрозділу (див. src/lib/channel.js).
 model TelegramChannel {
   id           String   @id @default("main")

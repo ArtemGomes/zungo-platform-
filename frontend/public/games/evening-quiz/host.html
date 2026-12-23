@@ -341,7 +341,7 @@ async function init() {
   try { res = await fetch('/api/quizzes', { credentials: 'include' }); } catch (e) { $('pickMsg').textContent = 'Немає зв’язку із сервером. Оновіть сторінку.'; return; }
   if (res.status === 401) {
     $('pickMsg').textContent = '';
-    const a = el('a', 'make', 'Увійдіть у свій акаунт FunHost, щоб бачити вікторини'); a.href = '/#account'; $('picks').style.display = 'block'; $('picks').append(a);
+    const a = el('a', 'make', 'Увійдіть у свій акаунт Event Space, щоб бачити вікторини'); a.href = '/#account'; $('picks').style.display = 'block'; $('picks').append(a);
     return;
   }
   if (!res.ok) { $('pickMsg').textContent = 'Не вдалося завантажити вікторини (код ' + res.status + '). Оновіть сторінку або напишіть у підтримку.'; return; }

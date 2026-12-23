@@ -40,7 +40,7 @@ function fakePrisma() {
 async function start(prisma, isProduction = false) {
   delete process.env.DATABASE_URL; // каталог із games.json
   const dist = fs.mkdtempSync(path.join(os.tmpdir(), "dist-"));
-  fs.writeFileSync(path.join(dist, "index.html"), "<html><head><title>FunHost</title></head><body></body></html>");
+  fs.writeFileSync(path.join(dist, "index.html"), "<html><head><title>Event Space</title></head><body></body></html>");
   const app = createApp({ isProduction, prisma, mailer: {}, jwtSecret: SECRET, frontendUrl: "https://funhost.app", admins: ["boss@x.com"], staticDir: dist });
   const server = http.createServer(app);
   const events = [];

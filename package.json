@@ -1,8 +1,8 @@
 {
-  "name": "funhost-platform",
+  "name": "event-space-platform",
   "version": "1.0.0",
   "private": true,
-  "description": "FunHost — ігрова платформа для подій (сайт, акаунти, ігри) в одному сервісі",
+  "description": "Event Space — ігрова платформа для подій (сайт, акаунти, ігри) в одному сервісі",
   "engines": {
     "node": "22.x"
   },

@@ -1,6 +1,6 @@
 // Дані про сайт. Змінюються лише тут: вони підставляються в «Умови», «Конфіденційність» і «Підтримку».
 export const siteInfo = {
-  name: 'FunHost',
+  name: 'Event Space',
   domain: 'funhost.app',
   supportEmail: 'support@funhost.app',
   telegram: 'rishnyak', // нік у Telegram без @

@@ -141,7 +141,7 @@ function createPultManager({ bot, gameHub, frontendUrl, findUserIdByChat }) {
     const chatId = q.message && q.message.chat && q.message.chat.id;
     if (!gameId || !chatId) return bot.answerCallbackQuery(q.id);
     const userId = await findUserIdByChat(chatId);
-    if (!userId) return bot.answerCallbackQuery(q.id, { text: "Цей Telegram не привʼязано до акаунту FunHost.", show_alert: true });
+    if (!userId) return bot.answerCallbackQuery(q.id, { text: "Цей Telegram не привʼязано до акаунту Event Space.", show_alert: true });
     const handle = gameHub.get(gameId);
 
     if (kind === "o") { await openPult(letter, room, userId, chatId); return bot.answerCallbackQuery(q.id); }

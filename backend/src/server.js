@@ -5,7 +5,7 @@ const { createMailer } = require("./lib/mailer");
 const prisma = require("./config/prisma");
 const { attachGames } = require("./games/registry");
 const { adminEmails, isAdmin, ensureHostAccess, claimDemo } = require("./lib/access");
-const { createBot } = require("./lib/telegram");
+const { createBot, renameBot } = require("./lib/telegram");
 const { createRemoteUser, pultUrl } = require("./lib/telegramApp");
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -22,7 +22,7 @@ if (!jwtSecret || jwtSecret.length < 32) throw new Error("JWT_SECRET must be set
 
 const mailer = createMailer({
   apiKey: process.env.RESEND_API_KEY,
-  from: process.env.MAIL_FROM || "FunHost <onboarding@resend.dev>",
+  from: process.env.MAIL_FROM || "Event Space <onboarding@resend.dev>",
   frontendUrl,
 });
 
@@ -39,7 +39,7 @@ const app = createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction, ad
 const PORT = process.env.PORT || 3000;
 
 const server = app.listen(PORT, () => {
-  console.log(`FunHost API running on http://localhost:${PORT}`);
+  console.log(`Event Space API running on http://localhost:${PORT}`);
 });
 
 // Гра «Гучні перегони» працює на тому ж сервері (вебсокет /ws/loud-races).
@@ -93,4 +93,5 @@ if (isProduction && telegramToken) {
   // Кнопка «Пульт» біля поля вводу в чаті з ботом: відкриває список запущених ігор.
   const url = pultUrl(frontendUrl);
   if (url) bot.call("setChatMenuButton", { menu_button: { type: "web_app", text: "Пульт", web_app: { url } } });
+  renameBot(bot).catch((e) => console.error("telegram:rename", e.message));
 }
