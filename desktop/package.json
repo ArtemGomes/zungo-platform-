@@ -32,6 +32,8 @@
     "mac": {
       "category": "public.app-category.entertainment",
       "icon": "build/icon-mac.png",
+      "identity": "-",
+      "hardenedRuntime": false,
       "minimumSystemVersion": "13.0",
       "target": [
         {
