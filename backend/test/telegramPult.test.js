@@ -115,7 +115,7 @@ test("Telegram-пульт: Стіна вітань — відкриття, сх�
     assert.ok(calls.some((c) => c[0] === "sendMessage" && /закрито/.test(c[1].text)));
     pultOtherOwner.close();
 
-    // Чат узагалі не привʼязаний до жодного акаунту FunHost.
+    // Чат узагалі не привʼязаний до жодного акаунту Event Space.
     const pultUnlinked = createPultManager({ bot, gameHub: s.gameHub, frontendUrl: "http://localhost:5173", findUserIdByChat: async () => null });
     calls.length = 0;
     await pultUnlinked.handleCallback({ id: "cb4", data: `o:g:${room}`, message: { chat: { id: 1 }, message_id: 1 } });

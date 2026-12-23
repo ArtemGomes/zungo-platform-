@@ -82,7 +82,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use(express.json({ limit: "10kb" }));
 
   app.get("/api/health", (req, res) => {
-    res.json({ status: "ok", platform: "FunHost", message: "API is running", storage: storage.status });
+    res.json({ status: "ok", platform: "Event Space", message: "API is running", storage: storage.status });
   });
 
   // Приєднання за кодом: який грі належить відкрита кімната (без жодних даних про гравців).

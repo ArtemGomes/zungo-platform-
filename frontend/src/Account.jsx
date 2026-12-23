@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api'
 
 const titles = {
-  login: 'Вхід до FunHost',
+  login: 'Вхід до Event Space',
   register: 'Створити акаунт',
   recovery: 'Відновлення доступу',
 }
@@ -57,7 +57,7 @@ export function AccountPage({ notice, onAuth }) {
   return (
     <main className="account-page">
       <section className="account-card">
-        <span className="eyebrow">FunHost</span>
+        <span className="eyebrow">Event Space</span>
         <h1>{titles[mode]}</h1>
         {notice && mode === 'login' && <p className="page-intro">{notice}</p>}
         {mode !== 'recovery' && <div className="account-tabs">
@@ -111,7 +111,7 @@ export function VerifyEmailPage({ token }) {
   return (
     <main className="account-page">
       <section className="account-card">
-        <span className="eyebrow">FunHost</span>
+        <span className="eyebrow">Event Space</span>
         <h1>Підтвердження пошти</h1>
         {!state && <p className="page-intro" role="status">Перевіряємо посилання…</p>}
         {state && <p className={`form-message ${state.ok ? 'success' : 'error'}`} role="status">{state.ok ? state.data.message : state.data.error}</p>}
@@ -139,7 +139,7 @@ export function ResetPasswordPage({ token }) {
   return (
     <main className="account-page">
       <section className="account-card">
-        <span className="eyebrow">FunHost</span>
+        <span className="eyebrow">Event Space</span>
         <h1>Новий пароль</h1>
         {!done && token && <form className="preview-fields" onSubmit={submit}>
           <label>Новий пароль
@@ -174,7 +174,7 @@ export function ConfirmEmailChangePage({ token }) {
   return (
     <main className="account-page">
       <section className="account-card">
-        <span className="eyebrow">FunHost</span>
+        <span className="eyebrow">Event Space</span>
         <h1>Зміна пошти</h1>
         {!state && <p className="page-intro" role="status">Перевіряємо посилання…</p>}
         {state && <p className={`form-message ${state.ok ? 'success' : 'error'}`} role="status">{state.ok ? state.data.message : state.data.error}</p>}

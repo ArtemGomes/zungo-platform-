@@ -7,7 +7,7 @@ float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*ns(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
 float sp(float x){return texture(S,vec2(clamp(x,0.,1.),.5)).r;}
-/* написи FunHost у пробному перегляді: частина самої картинки, повільно пливуть у різні боки */
+/* написи Event Space у пробному перегляді: частина самої картинки, повільно пливуть у різні боки */
 vec3 mk(vec3 c){if(wm<.5)return c;vec2 p=gl_FragCoord.xy/R.y;p=vec2(p.x*.927+p.y*.375,p.y*.927-p.x*.375);float r=floor(p.y/.18);p.x+=r*.21+t*.02*(mod(r,2.)<1.?1.:-1.);vec2 a=texture(W,vec2(fract(p.x/.56),fract(p.y/.18))).ra;return mix(c*(1.-.4*a.y),vec3(1),a.x*.36);}
 void fin(vec3 c){vec2 q=gl_FragCoord.xy/R;c*=mix(.5,1.,pow(16.*q.x*q.y*(1.-q.x)*(1.-q.y),.28));c=1.-exp(-c*1.35);c+=(h2(gl_FragCoord.xy+fract(t)*91.)-.5)*.018;o=vec4(mk(c),1.);}
 `
@@ -74,8 +74,8 @@ else{
  for(const k in SCENES){const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}'));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,SCENES[k]));gl.linkProgram(p);const u={};for(const n of 'R T t B M H K E A c0 c1 c2 c3 S V W wm'.split(' '))u[n]=gl.getUniformLocation(p,n);prog[k]={p,u}}
  gl.bindVertexArray(gl.createVertexArray());for(let i=0;i<3;i++){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());for(const w of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE);for(const f of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,f,gl.LINEAR);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))}
  const c=document.createElement('canvas'),x=c.getContext('2d');c.width=1024;c.height=330;x.font="800 190px 'Fira Sans Extra Condensed','Arial Narrow',Arial,sans-serif"
- const mark=()=>{x.clearRect(0,0,1024,330);x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';x.lineWidth=16;x.strokeStyle='#000';x.strokeText('FunHost',512,165);x.fillStyle='#fff';x.fillText('FunHost',512,165);gl.activeTexture(gl.TEXTURE2);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c)}
- mark();document.fonts.load("800 190px 'Fira Sans Extra Condensed'",'FunHost').then(mark).catch(()=>{})
+ const mark=()=>{x.clearRect(0,0,1024,330);x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';x.lineWidth=16;x.strokeStyle='#000';x.strokeText('Event Space',512,165);x.fillStyle='#fff';x.fillText('Event Space',512,165);gl.activeTexture(gl.TEXTURE2);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c)}
+ mark();document.fonts.load("800 190px 'Fira Sans Extra Condensed'",'Event Space').then(mark).catch(()=>{})
 }
 /* звук: нічого не записується, береться лише гучність частот */
 let ac,an,an2,ff,low=0,pl=0,ac2=0,fd,src,stream,demo,peak=.25,avg=0,lv={B:0,M:0,H:0,K:0,E:0},bands=new Float32Array(64),bytes=new Uint8Array(64)
@@ -114,7 +114,7 @@ function frame(ms){if(trial.over)return;requestAnimationFrame(frame);const now=m
  gl.uniform2f(u.R,cv.width,cv.height);gl.uniform1f(u.T,T);gl.uniform1f(u.t,now%1000);for(const k of'BMHKE')gl.uniform1f(u[k],lv[k]);gl.uniform1f(u.A,(vid.videoWidth||16)/(vid.videoHeight||9));col.forEach((c,i)=>gl.uniform3fv(u['c'+i],c));gl.uniform1i(u.S,0);gl.uniform1i(u.V,1);gl.uniform1i(u.W,2);gl.uniform1f(u.wm,trial.on?1:0);gl.drawArrays(gl.TRIANGLES,0,3)
  document.body.style.setProperty('--k',lv.K.toFixed(3))}
 
-/* пробний перегляд без підписки: написи FunHost, без свого логотипа, відео й повного екрана, 5 хвилин на добу */
+/* пробний перегляд без підписки: написи Event Space, без свого логотипа, відео й повного екрана, 5 хвилин на добу */
 const trial={paid:false,on:false,over:false,end:0,asked:false}
 const locked=what=>{if(trial.paid)return false;note(`${what}: відкриється з будь-яким тарифом.`,'Відкрити доступ','/#tariffs');return true}
 function startTrial(ms){if(trial.over)return;trial.end=performance.now()+ms;if(trial.on)return;trial.on=true;document.body.classList.add('trial');im.removeAttribute('src');drawLogo();if(document.fullscreenElement)document.exitFullscreen();if(scene==='video')go('beams');tickTrial()}

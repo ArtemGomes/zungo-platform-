@@ -69,7 +69,7 @@ function createHostPagesRouter({ prisma, jwtSecret, isProduction = false, admins
   const openDemo = [demoLimiter, async (req, res) => {
     const { games } = await listGames(), game = games.find((g) => g.id === req.params.game);
     res.set({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
-    const refuse = (status, { error }) => res.status(status).type("html").send(`<!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Демо FunHost</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#10101c;color:#fff;font:18px/1.6 system-ui,sans-serif"><main style="max-width:460px;padding:24px;text-align:center"><p>${error}</p><p><a style="color:#cbb6ff" href="/p/${SAMPLE_SLUG}">Подивитися інші ігри</a></p><p><a style="color:#cbb6ff" href="/">На сайт FunHost</a></p></main></body></html>`);
+    const refuse = (status, { error }) => res.status(status).type("html").send(`<!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Демо Event Space</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#10101c;color:#fff;font:18px/1.6 system-ui,sans-serif"><main style="max-width:460px;padding:24px;text-align:center"><p>${error}</p><p><a style="color:#cbb6ff" href="/p/${SAMPLE_SLUG}">Подивитися інші ігри</a></p><p><a style="color:#cbb6ff" href="/">На сайт Event Space</a></p></main></body></html>`);
     if (!game) return refuse(404, { error: "Такої гри немає." });
     startDemo(req, res, game.id, SAMPLE_SLUG, refuse, (url) => res.redirect(302, url));
   }];

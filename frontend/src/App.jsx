@@ -423,8 +423,8 @@ function App() {
     <>
       <header className="site-header">
         <div className="header-inner">
-          <a className="brand" href="#top" aria-label="FunHost, на початок">
-            <span className="brand-mark">F<i className="santa-hat" aria-hidden="true" /></span> FunHost
+          <a className="brand" href="#top" aria-label="Event Space, на початок">
+            <span className="brand-mark">E<i className="santa-hat" aria-hidden="true" /></span> Event Space
           </a>
           <nav className="main-actions" aria-label="Основна навігація">
             <a href="#games" aria-current={hashPath === 'games' ? 'page' : undefined}>{nav.play}</a>
@@ -518,7 +518,7 @@ function App() {
           <p>Перегляньте каталог, оберіть гру та ознайомтеся з її описом. Запуск ігрових сесій з’явиться пізніше.</p>
         </section>}
       </main>}
-      <footer><span>© FunHost</span><a href="#support">{foot.support}</a><a href="#terms">{foot.terms}</a><a href="#privacy">{foot.privacy}</a></footer>
+      <footer><span>© Event Space</span><a href="#support">{foot.support}</a><a href="#terms">{foot.terms}</a><a href="#privacy">{foot.privacy}</a></footer>
       {selected && (
         <div className="modal-backdrop" onClick={() => setSelected(null)}>
           <section className="modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title" onClick={(event) => event.stopPropagation()}>

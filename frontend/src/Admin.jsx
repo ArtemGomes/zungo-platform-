@@ -163,7 +163,7 @@ function SiteThemePanel() {
       try { localStorage.setItem('funhost-site-theme', next) } catch { /* ignore */ }
     } else setMessage(r.data.error || 'Не вдалося зберегти')
   }
-  const options = [['default', 'Звичайна', 'Фірмове фіолетове оформлення FunHost.'], ['newyear', 'Новорічна 🎄', 'Шапочка Діда Мороза на логотипі, гірлянда в шапці, легкий сніг.']]
+  const options = [['default', 'Звичайна', 'Фірмове фіолетове оформлення Event Space.'], ['newyear', 'Новорічна 🎄', 'Шапочка Діда Мороза на логотипі, гірлянда в шапці, легкий сніг.']]
   return (
     <>
       <h1>Тема сайту</h1>

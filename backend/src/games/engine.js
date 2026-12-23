@@ -1,4 +1,4 @@
-// Спільний ігровий рушій FunHost. Він робить усе, що однакове для будь-якої гри:
+// Спільний ігровий рушій Event Space. Він робить усе, що однакове для будь-якої гри:
 //   вебсокет /ws/<id гри>, розпізнавання користувача за cookie, перевірку доступу (canHost),
 //   одноразове демо на 5 хвилин, кімнати в пам'яті, підключення гостей без акаунта,
 //   перепідключення, прибирання старих кімнат і події для статистики.
@@ -113,7 +113,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
       const guestUntil = guest ? guestDemoUntil(ws.guestDemo, jwtSecret, game.id) : 0;
       if (guest && !guestUntil) return send(ws, { t: "err", code: "demo_end", msg: GUEST_DEMO_END });
       if (!guest && !ws.userId) {
-        return send(ws, { t: "err", code: "auth", msg: "Щоб запустити гру, увійдіть у свій акаунт FunHost." });
+        return send(ws, { t: "err", code: "auth", msg: "Щоб запустити гру, увійдіть у свій акаунт Event Space." });
       }
       let allowed = guest ? { demoUntil: guestUntil } : false;
       if (!guest) try { allowed = await canHost(ws.userId); } catch { /* вважаємо, що не можна */ }
@@ -282,7 +282,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
     },
     // Telegram відвʼязали: відкриті пульти цього акаунта більше не керують грою.
     dropRemotes(userId) {
-      for (const r of rooms.values()) if (r.hostUserId === userId) endRemotes(r, "Telegram відвʼязано від акаунта FunHost.");
+      for (const r of rooms.values()) if (r.hostUserId === userId) endRemotes(r, "Telegram відвʼязано від акаунта Event Space.");
     },
     // Лічильники для моніторингу: скільки кімнат, ведучих і гравців онлайн (без імен).
     stats() {
