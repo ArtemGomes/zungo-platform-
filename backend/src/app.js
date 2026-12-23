@@ -21,11 +21,15 @@ const { createEventGuestsRouter } = require("./routes/eventGuests");
 const { createDjRouter } = require("./routes/dj");
 const { createDjFormsRouter } = require("./routes/djForms");
 const { createNotifier } = require("./lib/djForm");
+const { createAccessReminders } = require("./lib/accessReminders");
 const { createMusic } = require("./lib/music");
 const { createStorage } = require("./lib/storage");
 const { createDjFiles } = require("./lib/djFiles");
+const { createPartnerNews } = require("./lib/partnerNews");
+const { createReferralsRouter } = require("./routes/referrals");
+const { createPromosAdminRouter } = require("./routes/promos");
 const { createHostPagesRouter } = require("./routes/hostPages");
-const { findPublicPage, withMeta, SAMPLE_SLUG } = require("./lib/hostPage");
+const { findPublicPage, withMeta, replaceMeta, SAMPLE_SLUG } = require("./lib/hostPage");
 const catalogRouter = require("./modules/catalog/catalog");
 
 // Сторінки ігор мають власні вбудовані скрипти та шрифти, тому для /games/ CSP м'якша.
@@ -81,7 +85,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use("/api/timings", express.json({ limit: "512kb" }), createTimingsRouter({ prisma, jwtSecret, admins }));
   app.use("/api/event-guests", express.json({ limit: "80kb" }), createEventGuestsRouter({ prisma, jwtSecret, admins, gameHub: { get: (id) => gameHubProxy.get(id) } }));
   app.use("/api/admin/channel", createChannelRouter({ prisma, jwtSecret, admins, channel }));
-  const payments = createPayments({ prisma, provider: wayforpay, mailer, frontendUrl });
+  const payments = createPayments({ prisma, provider: wayforpay, mailer, frontendUrl, partnerNews: createPartnerNews({ prisma, bot, frontendUrl }) });
   app.locals.payments = payments;
   app.use("/api/payments", createPaymentsRouter({ prisma, jwtSecret, admins, payments, adminOnly: paymentsAdminOnly }));
   app.use("/api/dj/a", express.json({ limit: "40kb" })); // замовник може вставити довгий список пісень
@@ -137,10 +141,15 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use("/api/host-pages", hostPages.router);
   app.get("/demo/:game", ...hostPages.openDemo);
   app.locals.djNotifier = createNotifier({ prisma, bot, frontendUrl });
+  app.locals.accessReminders = createAccessReminders({ prisma, bot, frontendUrl, admins });
   app.locals.djFiles = createDjFiles({ prisma, storage, jwtSecret });
   app.use("/api/dj", createDjFormsRouter({ prisma, jwtSecret, admins, music, notifier: app.locals.djNotifier, files: app.locals.djFiles }));
   app.use("/api/dj", createDjRouter({ prisma, jwtSecret, admins, bot, music, isProduction, frontendUrl }));
-  app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction, admins }));
+  app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction, admins, gameHub: gameHubProxy }));
+  const referrals = createReferralsRouter({ prisma, jwtSecret, admins, frontendUrl, isProduction });
+  app.use("/api/referrals", referrals.router);
+  app.use("/api/admin/referrals", referrals.adminRouter);
+  app.use("/api/admin/promos", createPromosAdminRouter({ prisma, jwtSecret, admins }));
   app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins, monitor, gameHub: gameHubProxy }));
   const tg = createTelegramRouter({ prisma, jwtSecret, bot, botToken: telegramToken, gameHub: gameHubProxy, frontendUrl, webhookSecret: telegramWebhookSecret, admins, channel });
   app.use("/api/telegram", tg.router);
@@ -151,6 +160,10 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
 
   // Сюди WayForPay повертає покупця після оплати (зазвичай методом POST).
   app.all("/pay/:id", (req, res) => res.redirect(303, `/#payment?id=${encodeURIComponent(req.params.id)}`));
+
+  // Реферальне посилання ведучого: запам'ятовуємо його й відкриваємо головну.
+  app.get("/r/:code", referrals.openLink);
+  app.get("/", referrals.keepLink);
 
   // Збірка сайту (frontend/dist): у production бекенд віддає і сам сайт, і сторінки ігор з одного домену.
   const dist = staticDir || path.join(__dirname, "..", "..", "frontend", "dist");
@@ -165,20 +178,20 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
     // Музична анкета для замовника діджея: посилання особисте, тож без пошуковиків.
     app.get("/a/pryklad", async (req, res) => {
       const html = await fs.promises.readFile(path.join(dist, "index.html"), "utf8");
-      res.set("Cache-Control", "no-cache").type("html").send(html.replace(/<title>[\s\S]*?<\/title>/, "<title>Анкета для замовника діджея: приклад</title>\n    <meta property=\"og:title\" content=\"Анкета для замовника діджея: спробуйте\" />"));
+      res.set("Cache-Control", "no-cache").type("html").send(replaceMeta(html, "<title>Анкета для замовника діджея: приклад</title>\n    <meta property=\"og:title\" content=\"Анкета для замовника діджея: спробуйте\" />"));
     });
     app.get("/a/:code", (req, res) => res.set({ "Cache-Control": "no-cache", "X-Robots-Tag": "noindex" }).sendFile(path.resolve(dist, "dj", "form.html")));
     // Таймінг за посиланням: не для пошуковиків, без подробиць у попередньому перегляді.
     app.get("/t/:token", async (req, res) => {
       const html = await fs.promises.readFile(path.join(dist, "index.html"), "utf8");
-      res.set({ "Cache-Control": "no-cache", "X-Robots-Tag": "noindex" }).type("html").send(html.replace(/<title>[\s\S]*?<\/title>/, "<title>Програма свята</title>\n    <meta property=\"og:title\" content=\"Програма свята\" />"));
+      res.set({ "Cache-Control": "no-cache", "X-Robots-Tag": "noindex" }).type("html").send(replaceMeta(html, "<title>Програма свята</title>\n    <meta property=\"og:title\" content=\"Програма свята\" />"));
     });
     // Сторінка ведучого для замовника: той самий сайт, але з ім'ям ведучого в попередньому перегляді посилання.
     app.get("/p/:slug", async (req, res) => {
       const html = await fs.promises.readFile(path.join(dist, "index.html"), "utf8");
       const found = await findPublicPage(prisma, req.params.slug, admins);
       const page = found?.frozen ? null : found; // заморожену сторінку в попередньому перегляді не показуємо
-      res.status(page || req.params.slug === SAMPLE_SLUG ? 200 : 404).set("Cache-Control", "no-cache").type("html").send(page ? withMeta(html, page, frontendUrl) : html);
+      res.status(page || req.params.slug === SAMPLE_SLUG ? 200 : 404).set("Cache-Control", "no-cache").type("html").send(page ? withMeta(html, page, frontendUrl) : replaceMeta(html, "<title>Event Space — Ігрова платформа</title>"));
     });
   }
 

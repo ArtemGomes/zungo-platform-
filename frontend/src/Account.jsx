@@ -16,27 +16,39 @@ export function AccountPage({ notice, onAuth, plan }) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [promo, setPromo] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(null)
   const [needsVerify, setNeedsVerify] = useState(false)
+  const [devices, setDevices] = useState(null) // увійшли вже на двох пристроях: список, з якого обрати, де вийти
+
+  const [invited, setInvited] = useState(false) // реєстрацію буде зараховано ведучому, за чиїм посиланням прийшла людина
+  useEffect(() => {
+    let alive = true
+    api('/api/referrals/current').then((r) => { if (alive && r.ok) setInvited(r.data.active) })
+    return () => { alive = false }
+  }, [])
 
   function switchMode(next) {
     setMode(next)
     setMessage(null)
     setNeedsVerify(false)
+    setDevices(null)
   }
 
-  async function submit(event) {
+  async function submit(event, replace) {
     event.preventDefault()
     setBusy(true)
     setMessage(null)
     setNeedsVerify(false)
     let result
-    if (mode === 'login') result = await api('/api/auth/login', { method: 'POST', body: { email, password } })
-    else if (mode === 'register') result = await api('/api/auth/register', { method: 'POST', body: { name, email, password, plan } })
+    if (mode === 'login') result = await api('/api/auth/login', { method: 'POST', body: { email, password, replace } })
+    else if (mode === 'register') result = await api('/api/auth/register', { method: 'POST', body: { name, email, password, plan, promo } })
     else result = await api('/api/auth/forgot-password', { method: 'POST', body: { email, plan } })
     setBusy(false)
 
+    if (result.data.code === 'DEVICE_LIMIT') { setDevices(result.data.devices); return }
+    setDevices(null)
     if (!result.ok) {
       setMessage({ type: 'error', text: result.data.error || 'Щось пішло не так. Спробуйте ще раз.' })
       if (result.data.code === 'EMAIL_NOT_VERIFIED') setNeedsVerify(true)
@@ -57,6 +69,26 @@ export function AccountPage({ notice, onAuth, plan }) {
     setNeedsVerify(false)
     setMessage(result.ok ? { type: 'success', text: result.data.message } : { type: 'error', text: result.data.error })
   }
+
+  if (devices) return (
+    <main className="account-page">
+      <section className="account-card">
+        <span className="eyebrow">Event Space</span>
+        <h1>Де вийти?</h1>
+        <p className="page-intro">В акаунті можна бути на двох пристроях одночасно. Оберіть, на якому вийти, щоб увійти тут.</p>
+        <ul className="device-list">
+          {devices.map((d) => (
+            <li key={d.id}>
+              <div><strong>{d.name}</strong><span>{d.game ? `Зараз веде гру «${d.game}»` : `На сайті востаннє ${new Date(d.lastSeenAt).toLocaleString('uk-UA', { dateStyle: 'medium', timeStyle: 'short' })}`}</span></div>
+              <button className="small-button" type="button" disabled={busy} onClick={(event) => submit(event, d.id)}>Вийти там</button>
+            </li>
+          ))}
+        </ul>
+        <p className="device-note">Не впізнаєте пристрій? Увійдіть і змініть пароль: це виведе з акаунта всі інші пристрої.</p>
+        <button className="text-button" type="button" onClick={() => setDevices(null)}>← Назад до входу</button>
+      </section>
+    </main>
+  )
 
   return (
     <main className="account-page">
@@ -80,6 +112,11 @@ export function AccountPage({ notice, onAuth, plan }) {
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={mode === 'register' ? 'Щонайменше 8 символів' : 'Пароль'}
               minLength={mode === 'register' ? 8 : undefined} maxLength={72} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} required />
           </label>}
+          {mode === 'register' && <label>Промокод, якщо є
+            <input value={promo} onChange={(e) => setPromo(e.target.value)} maxLength={60} autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-describedby="promo-hint" />
+            <small id="promo-hint">Спрацює, щойно ви підтвердите пошту.</small>
+          </label>}
+          {mode === 'register' && invited && <p className="device-note">Ви прийшли за посиланням нашого партнера. Він побачить ваше ім’я, частину пошти й куплені тарифи та отримає від нас відсоток. Ваша ціна від цього не змінюється. <a className="note-link" href="#privacy">Докладніше</a></p>}
           {message && <p className={`form-message ${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>{message.text}</p>}
           {needsVerify && <button className="small-button" type="button" onClick={resend} disabled={busy}>Надіслати лист ще раз</button>}
           <button className="primary-button" type="submit" disabled={busy}>

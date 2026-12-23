@@ -4,8 +4,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const DEMO_MS = 5 * 60 * 1000; // безкоштовне демо: одноразово, 5 хвилин
 
 const PLANS = {
-  DAY: { code: "day", name: "Доступ на день", interval: "DAY", priceUah: 350 },
-  WEEK: { code: "week", name: "Доступ на тиждень", interval: "WEEK", priceUah: 870 },
+  DAY: { code: "day", name: "Доступ на день", interval: "DAY", priceUah: 550 },
+  WEEK: { code: "week", name: "Доступ на тиждень", interval: "WEEK", priceUah: 1180 },
   MONTH: { code: "month", name: "Доступ на місяць", interval: "MONTH", priceUah: 2380 },
 };
 
@@ -31,7 +31,12 @@ async function listSubscriptions(prisma, userId) {
 function summarize(subs, now = new Date()) {
   const active = subs.filter((s) => s.status === "ACTIVE" && s.endsAt && s.endsAt > now && (!s.startsAt || s.startsAt <= now));
   const pendingDays = subs.filter((s) => s.status === "PENDING" && s.plan?.interval === "DAY");
-  const until = active.reduce((max, s) => (!max || s.endsAt > max ? s.endsAt : max), null);
+  let until = active.reduce((max, s) => (!max || s.endsAt > max ? s.endsAt : max), null);
+  // Продовження починається рівно в кінці поточного періоду, тож справжній кінець — у кінці ланцюжка.
+  for (let next = until; next;) {
+    until = next;
+    next = subs.find((s) => s.status === "ACTIVE" && s.startsAt && s.endsAt && s.startsAt <= until && s.endsAt > until)?.endsAt;
+  }
   return { active: active.length > 0, until, pendingDayPasses: pendingDays.length };
 }
 
@@ -84,8 +89,8 @@ async function claimDemo(prisma, userId, now = new Date()) {
 }
 
 // Ціну на момент видачі зберігаємо в журналі, щоб історія покупок не змінювалася разом із тарифами.
-// payment: { id, amountUah }, якщо доступ куплено на сайті.
-async function grant(prisma, { userId, kind, by, payment }, now = new Date()) {
+// payment: { id, amountUah }, якщо доступ куплено на сайті. promo: промокод, за яким доступ безкоштовний.
+async function grant(prisma, { userId, kind, by, payment, promo }, now = new Date()) {
   const def = PLANS[kind];
   if (!def) throw new Error("Невідомий тип доступу");
   const plan = await prisma.plan.upsert({
@@ -103,7 +108,7 @@ async function grant(prisma, { userId, kind, by, payment }, now = new Date()) {
     data = { userId, planId: plan.id, status: "ACTIVE", startsAt, endsAt: addPeriod(startsAt, kind) };
   }
   const sub = await prisma.subscription.create({ data });
-  await prisma.auditLog.create({ data: { userId, action: "admin.grant", metadata: { kind, by, subscriptionId: sub.id, amountUah: payment ? payment.amountUah : def.priceUah, ...(payment && { paymentId: payment.id }) } } });
+  await prisma.auditLog.create({ data: { userId, action: "admin.grant", metadata: { kind, by, subscriptionId: sub.id, amountUah: promo ? 0 : payment ? payment.amountUah : def.priceUah, ...(payment && { paymentId: payment.id }), ...(promo && { promo }) } } });
   return sub;
 }
 

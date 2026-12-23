@@ -29,6 +29,11 @@ enum PlanInterval {
   YEAR
 }
 
+enum PromoKind {
+  ACCESS
+  DISCOUNT
+}
+
 enum SubscriptionStatus {
   PENDING
   ACTIVE
@@ -73,6 +78,8 @@ model User {
   status          UserStatus @default(ACTIVE)
   emailVerifiedAt DateTime?
   telegramChatId  String?    @unique
+  referralLinkId  String? // за чиїм посиланням людина зареєструвалася
+  signupPromo     String? // промокод із форми реєстрації: спрацює, коли людина підтвердить пошту
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
@@ -90,6 +97,11 @@ model User {
   timings            Timing[]
   questionPresets    QuestionPreset[]
   djPage             DjPage?
+  promoRedemptions   PromoRedemption[]
+  referredBy         ReferralLink?       @relation("ReferredUsers", fields: [referralLinkId], references: [id], onDelete: SetNull)
+  referralLink       ReferralLink?       @relation("ReferralPartner")
+
+  @@index([referralLinkId, createdAt])
 }
 
 model Device {
@@ -180,6 +192,8 @@ model Payment {
   planKind          PlanInterval?
   pageUrl           String?
   consentAt         DateTime?
+  promoRedemptionId String? // знижка за промокодом, врахована в amountUah
+  commissionKop     Int? // відсоток партнера з цієї оплати, у копійках; фіксується в момент оплати
   paidAt            DateTime?
   subscriptionId    String?       @unique
   createdAt         DateTime      @default(now())
@@ -187,6 +201,7 @@ model Payment {
 
   user               User                @relation(fields: [userId], references: [id], onDelete: Restrict)
   subscription       Subscription?       @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  promoRedemption    PromoRedemption?    @relation(fields: [promoRedemptionId], references: [id], onDelete: SetNull)
   creditTransactions CreditTransaction[]
 
   @@index([userId, status])
@@ -526,4 +541,71 @@ model ChannelPost {
   publishedImage String   @default("")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+}
+
+// Реферальне посилання /r/<code>: його створює лише адміністратор для партнера, якому повертає відсоток з покупок.
+// email: пошта акаунта, якому відкривається кабінет партнера; userId з'являється, коли цей акаунт уперше його відкрив.
+model ReferralLink {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  email     String?  @unique
+  userId    String?  @unique
+  isActive  Boolean  @default(true)
+  visits    Int      @default(0)
+  percent   Int      @default(0) // діє на нові покупки: у вже зроблених відсоток записано в Payment.commissionKop
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User?  @relation("ReferralPartner", fields: [userId], references: [id], onDelete: SetNull)
+  users User[] @relation("ReferredUsers")
+
+  payouts ReferralPayout[]
+}
+
+// Виплата партнеру. Гроші адміністратор переказує сам, а тут лише записує суму.
+// planKind: партнер узяв не гроші, а доступ за тарифом (amountKop тоді — його ціна).
+model ReferralPayout {
+  id        String        @id @default(cuid())
+  linkId    String
+  amountKop Int
+  planKind  PlanInterval?
+  createdAt DateTime      @default(now())
+
+  link ReferralLink @relation(fields: [linkId], references: [id], onDelete: Restrict)
+
+  @@index([linkId, createdAt])
+}
+
+// Промокод. ACCESS відкриває тариф planKind безкоштовно, DISCOUNT дає знижку percent на одну оплату на сайті.
+model PromoCode {
+  id        String        @id @default(cuid())
+  code      String        @unique
+  kind      PromoKind
+  planKind  PlanInterval?
+  percent   Int?
+  note      String?
+  maxUses   Int? // скільки людей можуть активувати; null: без обмежень
+  expiresAt DateTime?
+  isActive  Boolean       @default(true)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  redemptions PromoRedemption[]
+}
+
+// Людина активувала промокод. usedAt: коли відкрито доступ або оплачено зі знижкою; null: знижка ще чекає на оплату.
+model PromoRedemption {
+  id        String    @id @default(cuid())
+  promoId   String
+  userId    String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  promo    PromoCode @relation(fields: [promoId], references: [id], onDelete: Restrict)
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments Payment[]
+
+  @@unique([promoId, userId])
+  @@index([userId])
 }

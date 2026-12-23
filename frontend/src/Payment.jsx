@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api'
 import { PLAN_KINDS } from './access'
 import { ContactButtons } from './Legal'
+import { PromoForm } from './Promo'
 
 const POLL_MS = 4000
 const POLL_LIMIT = 15
@@ -12,7 +13,8 @@ const TEXT = {
     legend: 'Тариф',
     plans: { DAY: ['День', '24 години з першого запуску гри. До того день не витрачається.'], WEEK: ['Тиждень', 'Необмежені запуски ігор протягом 7 днів.'], MONTH: ['Місяць', 'Необмежені запуски ігор протягом місяця.'] },
     extend: 'У вас уже є активний доступ. «Тиждень» або «Місяць» почнеться, коли він закінчиться, тож дні не згорять.',
-    consent: ['Прошу розпочати надання послуги негайно. Розумію, що після повного виконання послуги втрачаю право відмовитися від договору, а в разі часткового використання оплачую пропорційно використаний період. Погоджуюся з ', 'Умовами', '.'],
+    consent: ['Прошу надати доступ одразу після оплати. Мені відомо, що після повного використання доступу кошти не повертаються, а в разі часткового повертається вартість невикористаного періоду. Приймаю ', 'Умови користування', '.'],
+    discount: (d) => `Промокод ${d.code}: знижка ${d.percent}% на цю оплату.`, was: 'Ціна без знижки:',
     pay: (sum) => `Оплатити ${sum} ₴`, busy: 'Відкриваємо сторінку оплати…',
     note: 'Дані картки ви вводите на сторінці WayForPay, ми їх не бачимо. Оплата разова, без автоматичних списань.',
     needConsent: 'Поставте позначку згоди, щоб перейти до оплати.',
@@ -30,7 +32,8 @@ const TEXT = {
     legend: 'Plan',
     plans: { DAY: ['Day', '24 hours from your first game launch. Until then the day is not used.'], WEEK: ['Week', 'Unlimited game launches for 7 days.'], MONTH: ['Month', 'Unlimited game launches for a month.'] },
     extend: 'You already have active access. “Week” or “Month” will start when it ends, so no days are lost.',
-    consent: ['I ask you to start providing the service immediately. I understand that I lose the right to withdraw once the service has been fully performed, and that I pay proportionally for the period used if it is performed in part. I agree to the ', 'Terms', '.'],
+    consent: ['Please give me access right after payment. I understand that once the access has been fully used, the payment is not refunded, and if it has been used in part, the cost of the unused period is refunded. I accept the ', 'Terms of Use', '.'],
+    discount: (d) => `Promo code ${d.code}: ${d.percent}% off this payment.`, was: 'Price without discount:',
     pay: (sum) => `Pay ${sum} ₴`, busy: 'Opening the payment page…',
     note: 'You enter card details on the WayForPay page, we never see them. One-time payment, no automatic charges.',
     needConsent: 'Tick the consent box to continue to payment.',
@@ -47,12 +50,14 @@ const TEXT = {
 
 const money = (n) => n.toLocaleString('uk-UA')
 
-export function CheckoutPage({ kind, user, config, enabled, lang }) {
+export function CheckoutPage({ kind, user, config, enabled, lang, onUser }) {
   const t = TEXT[lang]
   const [plan, setPlan] = useState(PLAN_KINDS.includes(kind) ? kind : 'DAY')
   const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const discount = user.discount
+  const prices = discount ? discount.prices : config.prices
 
   // Повернення кнопкою «Назад» зі сторінки оплати: браузер показує стару сторінку, кнопка має знову працювати.
   useEffect(() => {
@@ -73,8 +78,12 @@ export function CheckoutPage({ kind, user, config, enabled, lang }) {
     event.preventDefault()
     if (!consent) { setError(t.needConsent); return }
     setBusy(true); setError('')
-    const r = await api('/api/payments/checkout', { method: 'POST', body: { kind: plan, consent } })
+    const r = await api('/api/payments/checkout', { method: 'POST', body: { kind: plan, consent, amountUah: prices[plan] } })
     if (r.ok) { window.location.assign(r.data.pageUrl); return }
+    if (r.data.code === 'PRICE_CHANGED') {
+      const me = await api('/api/auth/me')
+      if (me.ok) onUser(me.data.user)
+    }
     setBusy(false)
     setError(r.data.error)
   }
@@ -88,20 +97,22 @@ export function CheckoutPage({ kind, user, config, enabled, lang }) {
           {PLAN_KINDS.map((k) => (
             <label className="pay-plan" key={k}>
               <input type="radio" name="plan" value={k} checked={plan === k} onChange={() => setPlan(k)} />
-              <strong>{t.plans[k][0]}</strong><b>{money(config.prices[k])} ₴</b>
+              <strong>{t.plans[k][0]}</strong><b>{discount && <s><span className="sr-only">{t.was} </span>{money(config.prices[k])}</s>}{money(prices[k])} ₴</b>
               <span>{t.plans[k][1]}</span>
             </label>
           ))}
         </fieldset>
+        {discount && <p className="pay-note">{t.discount(discount)}</p>}
         {user.access?.active && plan !== 'DAY' && <p className="pay-note">{t.extend}</p>}
         <label className="pay-consent">
           <input type="checkbox" checked={consent} onChange={(e) => { setConsent(e.target.checked); setError('') }} />
           <span>{t.consent[0]}<a href="#terms" target="_blank" rel="noopener">{t.consent[1]}</a>{t.consent[2]}</span>
         </label>
         {error && <p className="form-message error" role="alert">{error}</p>}
-        <button className="primary-button" type="submit" disabled={busy}>{busy ? t.busy : t.pay(money(config.prices[plan]))}</button>
+        <button className="primary-button" type="submit" disabled={busy}>{busy ? t.busy : t.pay(money(prices[plan]))}</button>
       </form>
       <p className="pay-note">{t.note}</p>
+      <PromoForm onUser={onUser} lang={lang} />
     </main>
   )
 }

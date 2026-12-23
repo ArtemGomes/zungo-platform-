@@ -2,7 +2,8 @@
 const express = require("express");
 const crypto = require("crypto");
 const { createRequireAuth } = require("../middleware/requireAuth");
-const { isAdmin } = require("../lib/access");
+const { isAdmin, listSubscriptions } = require("../lib/access");
+const { accessLine } = require("../lib/accessReminders");
 const { NAV_CALLBACK } = require("../lib/channel");
 const { createPultManager } = require("../lib/telegramPult");
 const { verifyInitData, signPult } = require("../lib/telegramApp");
@@ -61,7 +62,7 @@ function createTelegramRouter({ prisma, jwtSecret, bot, botToken, gameHub, front
     if (!user) return res.status(403).json({ code: "unlinked", error: "Цей Telegram ще не привʼязано до акаунта Event Space." });
     if (user.status !== "ACTIVE") return res.status(403).json({ code: "blocked", error: "Акаунт Event Space зараз недоступний. Напишіть у підтримку." });
     const rooms = gameHub.roomsOf(user.id).map((r) => ({ game: r.game, name: GAME_NAMES[r.game] || r.game, room: r.room, laptop: r.laptop }));
-    res.json({ token: signPult(user, jwtSecret), rooms });
+    res.json({ token: signPult(user, jwtSecret), rooms, access: accessLine(await listSubscriptions(prisma, user.id), isAdmin(user, admins)) });
   });
 
   // Тіло вже розпарсив спільний express.json() у app.js до того, як запит дійшов сюди.

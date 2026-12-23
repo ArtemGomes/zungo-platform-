@@ -6,7 +6,10 @@ const { z } = require("zod");
 const { generateToken, hashToken } = require("../lib/tokens");
 const { getAccess, getDemo, isAdmin, PLANS } = require("../lib/access");
 const { createRequireAuth, COOKIE_NAME } = require("../middleware/requireAuth");
-const { SESSION_TTL_MS, createLogins } = require("../lib/logins");
+const { GAME_NAMES } = require("../lib/gameNames");
+const { referralForSignup } = require("../lib/referrals");
+const promos = require("../lib/promos");
+const { MAX_DEVICES, SESSION_TTL_MS, createLogins } = require("../lib/logins");
 
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TTL_MS = 60 * 60 * 1000;
@@ -20,9 +23,12 @@ const token = z.string().min(10).max(200);
 // Тариф, який людина хотіла оплатити: лист поверне її до нього. Невідоме значення просто ігноруємо.
 const plan = z.enum(Object.keys(PLANS)).optional().catch(undefined);
 
+const promo = z.string({ error: "Введіть промокод" }).trim().max(60, "Такого промокоду немає");
+
 const schemas = {
-  register: z.object({ name, email, password, plan }),
-  login: z.object({ email, password: z.string().min(1).max(72) }),
+  register: z.object({ name, email, password, plan, promo: promo.optional() }),
+  promo: z.object({ code: promo.min(1, "Введіть промокод") }),
+  login: z.object({ email, password: z.string().min(1).max(72), replace: z.string().max(60).optional() }),
   emailOnly: z.object({ email, plan }),
   tokenOnly: z.object({ token }),
   reset: z.object({ token, password }),
@@ -39,14 +45,17 @@ function publicUser(user) {
   return { id: user.id, email: user.email, name: user.name, emailVerified: Boolean(user.emailVerifiedAt) };
 }
 
-function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, admins = [] }) {
+function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, admins = [], gameHub }) {
   const router = express.Router();
   const logins = createLogins({ prisma });
   const requireAuth = createRequireAuth({ prisma, jwtSecret, logins });
   // Hash used to keep login timing similar when the user does not exist.
   const dummyHash = bcrypt.hashSync("funhost-dummy-password", BCRYPT_COST);
 
+  // Ліміт стримує перебір паролів і розсилку листів. Читання (GET, зокрема /me на кожній сторінці сайту) не рахуємо:
+  // інакше люди в спільному Wi-Fi чи мобільній мережі вичерпують його, і ведучий не може увійти.
   const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 50, standardHeaders: true, legacyHeaders: false,
+    skip: (req) => req.method === "GET",
     message: { error: "Забагато спроб. Спробуйте пізніше." } });
   router.use(limiter);
 
@@ -88,10 +97,15 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
   router.post("/register", async (req, res) => {
     const data = parse(schemas.register, req, res);
     if (!data) return;
+    // Помилку в промокоді показуємо одразу й до пошуку пошти: відповідь не залежить від того, чи є такий акаунт.
+    const promoCheck = data.promo ? await promos.findUsable(prisma, data.promo) : null;
+    if (promoCheck?.error) return res.status(400).json({ code: "PROMO", error: promoCheck.error });
     const existing = await prisma.user.findUnique({ where: { email: data.email } });
     if (!existing) {
       const passwordHash = await bcrypt.hash(data.password, BCRYPT_COST);
-      const user = await prisma.user.create({ data: { name: data.name, email: data.email, passwordHash } });
+      // Посилання записуємо в акаунт одразу: лист із підтвердженням часто відкривають на іншому пристрої.
+      const referralLinkId = await referralForSignup(prisma, req, data.email);
+      const user = await prisma.user.create({ data: { name: data.name, email: data.email, passwordHash, ...(referralLinkId && { referralLinkId }), ...(promoCheck && { signupPromo: promoCheck.promo.code }) } });
       const raw = await issueToken(user.id, "VERIFY_EMAIL", VERIFY_TTL_MS);
       await mailer.sendVerification(user.email, user.name || "друже", raw, data.plan);
     }
@@ -99,13 +113,26 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
     res.status(201).json({ message: "Перевірте пошту: ми надіслали лист для підтвердження." });
   });
 
+  // Промокод із реєстрації спрацьовує лише після підтвердження пошти: вигадані адреси не вичерпають ліміт.
+  async function applySignupPromo(user) {
+    if (!user?.signupPromo) return "";
+    try {
+      const done = await promos.redeem(prisma, user, user.signupPromo);
+      await prisma.user.update({ where: { id: user.id }, data: { signupPromo: null } });
+      return done.error ? `Промокод ${user.signupPromo} не спрацював. ${done.error}. ` : `${done.message} `;
+    } catch (e) {
+      console.error("Промокод після реєстрації:", e.message);
+      return `Промокод ${user.signupPromo} поки не спрацював, введіть його в кабінеті. `;
+    }
+  }
+
   router.post("/verify-email", async (req, res) => {
     const data = parse(schemas.tokenOnly, req, res);
     if (!data) return;
     const row = await consumeToken(data.token, "VERIFY_EMAIL");
     if (!row) return res.status(400).json({ error: "Посилання недійсне або застаріло" });
-    await prisma.user.update({ where: { id: row.userId }, data: { emailVerifiedAt: new Date() } });
-    res.json({ message: "Пошту підтверджено. Тепер можна увійти." });
+    const user = await prisma.user.update({ where: { id: row.userId }, data: { emailVerifiedAt: new Date() } });
+    res.json({ message: `Пошту підтверджено. ${await applySignupPromo(user)}Тепер можна увійти.` });
   });
 
   router.post("/resend-verification", async (req, res) => {
@@ -122,7 +149,8 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
   async function fullUser(user) {
     const access = await getAccess(prisma, user.id);
     const demo = await getDemo(prisma, user.id);
-    return { ...publicUser(user), isAdmin: isAdmin(user, admins), access: { active: access.active, until: access.until, pendingDayPasses: access.pendingDayPasses, demo: { available: demo.available, active: demo.active, until: demo.until } } };
+    const discount = promos.discountView(await promos.bestDiscount(prisma, user.id));
+    return { ...publicUser(user), discount, isAdmin: isAdmin(user, admins), access: { active: access.active, until: access.until, pendingDayPasses: access.pendingDayPasses, demo: { available: demo.available, active: demo.active, until: demo.until } } };
   }
 
   router.post("/login", async (req, res) => {
@@ -134,6 +162,18 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
     if (user.status === "SUSPENDED") return res.status(403).json({ error: "Акаунт заблоковано. Зверніться до підтримки." });
     if (!user.emailVerifiedAt) {
       return res.status(403).json({ code: "EMAIL_NOT_VERIFIED", error: "Підтвердіть електронну пошту перед входом" });
+    }
+    // Не більше MAX_DEVICES пристроїв: зайвий вхід не забороняємо, а питаємо, де вийти (replace — id вибраного пристрою).
+    if (data.replace) await logins.endDevice(user.id, data.replace);
+    const others = await logins.others(user.id, req.cookies?.[COOKIE_NAME]);
+    if (others.length >= MAX_DEVICES) {
+      const games = gameHub.roomsOf(user.id).filter((r) => r.laptop);
+      return res.status(409).json({
+        code: "DEVICE_LIMIT",
+        error: "Ви вже увійшли на двох пристроях. Оберіть, на якому вийти, щоб увійти тут.",
+        devices: others.map((d) => ({ id: d.id, name: d.name, lastSeenAt: d.lastSeenAt,
+          game: games.filter((r) => r.login === d.tokenHash).map((r) => GAME_NAMES[r.game] || r.game)[0] || null })),
+      });
     }
     await setSession(req, res, user);
     res.json({ user: await fullUser(user) });
@@ -156,18 +196,29 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
     res.json({ user: await fullUser(user) });
   });
 
+  // Промокод у кабінеті або на сторінці оплати.
+  const promoLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, keyGenerator: (req) => req.user.id, standardHeaders: true, legacyHeaders: false,
+    message: { error: "Забагато спроб. Спробуйте за 15 хвилин." } });
+  router.post("/promo", requireAuth, promoLimiter, async (req, res) => {
+    const data = parse(schemas.promo, req, res);
+    if (!data) return;
+    if (!req.user.emailVerifiedAt) return res.status(403).json({ error: "Спершу підтвердьте електронну пошту" });
+    const done = await promos.redeem(prisma, req.user, data.code);
+    if (done.error) return res.status(400).json({ error: done.error });
+    res.status(201).json({ message: done.message, user: await fullUser(req.user) });
+  });
+
   // Покупки: кожна видача доступу, вручну чи після оплати на сайті (дата, час, тариф).
   router.get("/purchases", requireAuth, async (req, res) => {
     const rows = await prisma.auditLog.findMany({ where: { userId: req.user.id, action: "admin.grant" }, orderBy: { createdAt: "desc" }, take: 100 });
     res.json({ purchases: rows.map((r) => {
       const kind = r.metadata && r.metadata.kind;
       const def = PLANS[kind] || {};
-      return { id: r.id, kind, name: { DAY: "День", WEEK: "Тиждень", MONTH: "Місяць", YEAR: "Рік" }[kind] || def.name || kind, priceUah: r.metadata?.amountUah || OLD_PRICES[kind] || null, at: r.createdAt };
+      return { id: r.id, kind, name: { DAY: "День", WEEK: "Тиждень", MONTH: "Місяць", YEAR: "Рік" }[kind] || def.name || kind, priceUah: r.metadata?.amountUah ?? OLD_PRICES[kind] ?? null, promo: r.metadata?.promo || null, at: r.createdAt };
     }) });
   });
 
   // Історія сесій: кожен запуск гри ведучим.
-  const { GAME_NAMES } = require("../lib/gameNames");
   router.get("/sessions", requireAuth, async (req, res) => {
     const rows = await prisma.auditLog.findMany({ where: { userId: req.user.id, action: "game.room_created" }, orderBy: { createdAt: "desc" }, take: 100 });
     res.json({ sessions: rows.map((r) => {
@@ -182,8 +233,9 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
     if (!(await bcrypt.compare(data.currentPassword, req.user.passwordHash))) return res.status(400).json({ error: "Поточний пароль невірний" });
     if (data.currentPassword === data.newPassword) return res.status(400).json({ error: "Новий пароль має відрізнятися від поточного" });
     await prisma.user.update({ where: { id: req.user.id }, data: { passwordHash: await bcrypt.hash(data.newPassword, BCRYPT_COST) } });
+    await logins.endOthers(req.user.id, req.cookies[COOKIE_NAME]);
     try { await mailer.sendPasswordChanged(req.user.email, req.user.name || "друже"); } catch { /* лист-сповіщення не блокує зміну */ }
-    res.json({ message: "Пароль змінено." });
+    res.json({ message: "Пароль змінено. На інших пристроях виконано вихід." });
   });
 
   // Зміна пошти: посилання на НОВУ адресу (підписаний токен на 1 год) + сповіщення на СТАРУ.
@@ -234,8 +286,9 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
     if (!row) return res.status(400).json({ error: "Посилання недійсне або застаріло" });
     const passwordHash = await bcrypt.hash(data.password, BCRYPT_COST);
     // A reset link proves access to the mailbox, so the email counts as verified too.
-    await prisma.user.update({ where: { id: row.userId }, data: { passwordHash, emailVerifiedAt: new Date() } });
-    res.json({ message: "Пароль змінено. Тепер можна увійти." });
+    const user = await prisma.user.update({ where: { id: row.userId }, data: { passwordHash, emailVerifiedAt: new Date() } });
+    await logins.endOthers(row.userId, null);
+    res.json({ message: `Пароль змінено. ${await applySignupPromo(user)}Тепер можна увійти.` });
   });
 
   return router;

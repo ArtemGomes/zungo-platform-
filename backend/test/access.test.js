@@ -21,6 +21,7 @@ function fakePrisma() {
       findMany: async ({ where }) => db.users.filter((u) => where?.createdAt?.gte ? u.createdAt >= where.createdAt.gte : true).filter((u) => !where?.email?.contains || u.email.includes(where.email.contains.toLowerCase())),
     },
     device: {
+      findUnique: async ({ where }) => db.devices.find((d) => match(d, where)) ?? null,
       upsert: async ({ where, update, create }) => { const d = db.devices.find((x) => match(x, where)); if (d) return Object.assign(d, update); db.devices.push({ id: `d${++seq}`, status: "ACTIVE", ...create }); return db.devices.at(-1); },
       updateMany: async ({ where, data }) => { const hit = db.devices.filter((d) => match(d, where)); hit.forEach((d) => Object.assign(d, data)); return { count: hit.length }; },
       findMany: async ({ where: { createdAt, ...rest } }) => db.devices.filter((d) => match(d, rest) && d.createdAt > createdAt.gt),
@@ -36,6 +37,7 @@ function fakePrisma() {
       update: async ({ where, data }) => Object.assign(db.subs.find((s) => match(s, where)), data),
       updateMany: async ({ where, data }) => { const hit = db.subs.filter((s) => match(s, where)); hit.forEach((s) => Object.assign(s, data)); return { count: hit.length }; },
     },
+    promoRedemption: { findMany: async () => [] },
     trialUsage: {
       findUnique: async ({ where }) => db.trials.find((t) => t.userId === where.userId) ?? null,
       create: async ({ data }) => { if (db.trials.some((t) => t.userId === data.userId)) throw new Error("unique"); db.trials.push({ ...data }); return data; },
@@ -80,7 +82,7 @@ test("week grant lasts seven days and stacks after current access", async () => 
   assert.deepEqual([w.status, w.endsAt.toISOString()], ["ACTIVE", "2027-01-04T12:00:00.000Z"]);
   const w2 = await grant(prisma, { userId: "u1", kind: "WEEK", by: "admin" }, now);
   assert.equal(w2.startsAt.getTime(), w.endsAt.getTime());
-  assert.equal(prisma.db.audit[0].metadata.amountUah, 870, "the price at the time of sale is kept");
+  assert.equal(prisma.db.audit[0].metadata.amountUah, 1180, "the price at the time of sale is kept");
 });
 
 async function start({ admins = ["boss@x.com"] } = {}) {

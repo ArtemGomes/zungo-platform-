@@ -15,6 +15,8 @@ import { HostPageEditor } from './HostPage'
 import { TimingsPage } from './Timing'
 import { DjPage } from './Dj'
 import { CheckoutPage, PaymentResultPage } from './Payment'
+import { PartnerSection } from './Referrals'
+import { PromoForm } from './Promo'
 import { hasPaidAccess } from './access'
 import { readLang, saveLang } from './lang'
 
@@ -156,16 +158,18 @@ function TelegramLinkForm({ onDone, onLinkChange }) {
   )
 }
 
-function Cabinet({ name, email, access, onNameChange }) {
+function Cabinet({ name, email, access, discount, onNameChange, onAccessChange, onUser, tab }) {
   const [draft, setDraft] = useState(name)
   const [editing, setEditing] = useState(false)
-  const [section, setSection] = useState('subscriptions')
+  const [section, setSection] = useState(tab === 'partner' ? 'partner' : 'subscriptions') // tab: посилання з бота відкриває «Запрошених»
   const [form, setForm] = useState(null)
   const [tgLinked, setTgLinked] = useState(null)
+  const [partner, setPartner] = useState(null) // є лише в ведучих, яким адміністратор створив реферальне посилання
   const sections = [
     ['subscriptions', 'Підписки'],
     ['purchases', 'Покупки'],
     ['history', 'Історія сесій'],
+    ...(partner ? [['partner', 'Запрошені']] : []),
     ['profile', 'Профіль'],
   ]
   const purchases = useList('/api/auth/purchases', 'purchases', section === 'purchases')
@@ -174,6 +178,7 @@ function Cabinet({ name, email, access, onNameChange }) {
   useEffect(() => {
     let alive = true
     api('/api/telegram/status').then((r) => { if (alive && r.ok) setTgLinked(r.data.linked) })
+    api('/api/referrals/mine').then((r) => { if (!alive) return; if (r.ok && r.data.link) setPartner(r.data); else setSection((s) => (s === 'partner' ? 'subscriptions' : s)) })
     return () => { alive = false }
   }, [])
 
@@ -242,14 +247,21 @@ function Cabinet({ name, email, access, onNameChange }) {
             <a className="small-button panel-link" href="#tariffs">Переглянути тарифи →</a>
           </div>
         )}
+        {discount && <div className="empty-panel">
+          <strong>Ваша знижка: {discount.percent}%</strong>
+          <p>Промокод {discount.code} діє на одну оплату на сайті{discount.until ? `, до ${fmtDate(discount.until)}` : ''}.</p>
+          <a className="small-button panel-link" href="#checkout">Оплатити зі знижкою →</a>
+        </div>}
+        <PromoForm onUser={onUser} />
       </section>}
+      {section === 'partner' && partner && <PartnerSection data={partner} onChange={(next) => { setPartner(next); onAccessChange() }} onLinkTelegram={tgLinked === false ? () => { setSection('profile'); setForm('telegram') } : null} />}
       {section === 'purchases' && <section className="cabinet-section" aria-labelledby="purchases-title">
         <span className="eyebrow">Оплата</span>
         <h2 id="purchases-title">Покупки</h2>
         {purchases === null ? <p className="empty" role="status">Завантаження…</p> : purchases.length ? (
           <ul className="history-list">
             {purchases.map((p) => (
-              <li key={p.id}><strong>Тариф «{p.name}»{p.priceUah ? ` · ${p.priceUah} ₴` : ''}</strong><span>{fmtDate(p.at)}</span></li>
+              <li key={p.id}><strong>Тариф «{p.name}»{p.promo ? ` · промокод ${p.promo}` : p.priceUah ? ` · ${p.priceUah} ₴` : ''}</strong><span>{fmtDate(p.at)}</span></li>
             ))}
           </ul>
         ) : (
@@ -282,7 +294,7 @@ function Cabinet({ name, email, access, onNameChange }) {
 
 const paidPages = ['my-page', 'timings', 'dj']
 // Після входу людина лишається на цих сторінках, а не йде в кабінет.
-const stayAfterLogin = [...paidPages, 'checkout', 'payment']
+const stayAfterLogin = [...paidPages, 'cabinet', 'checkout', 'payment']
 
 function App() {
   const [games, setGames] = useState(readCachedGames)
@@ -396,6 +408,11 @@ function App() {
     return result.ok
   }
 
+  async function refreshUser() {
+    const result = await api('/api/auth/me')
+    if (result.ok) setUser(result.data.user)
+  }
+
   function handleAuth(nextUser) {
     setUser(nextUser)
     // Прийшли по власну сторінку — після входу лишаємось у конструкторі.
@@ -458,7 +475,7 @@ function App() {
       </header>
       {inCabinet ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
-          : user ? <Cabinet name={user.name || 'Гравець'} email={user.email} access={user.access} onNameChange={saveName} />
+          : user ? <Cabinet name={user.name || 'Гравець'} email={user.email} access={user.access} discount={user.discount} onNameChange={saveName} onAccessChange={refreshUser} onUser={setUser} tab={hashQuery.get('tab')} />
             : <AccountPage notice="Увійдіть, щоб відкрити особистий кабінет." onAuth={handleAuth} />
       ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} plan={hashQuery.get('plan')} /> : inConfirmEmail ? <ConfirmEmailChangePage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} plan={hashQuery.get('plan')} /> : inQuizzes ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
@@ -475,7 +492,7 @@ function App() {
       ) : inCheckout || inPayment ? (
         authStatus === 'loading' || !payConfig ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
           : !user ? <AccountPage notice={inCheckout ? 'Увійдіть або зареєструйтесь, щоб оплатити доступ.' : 'Увійдіть, щоб побачити стан оплати.'} plan={inCheckout ? hashQuery.get('plan') || undefined : undefined} onAuth={handleAuth} />
-            : inCheckout ? <CheckoutPage key={hashQuery.get('plan')} kind={hashQuery.get('plan')} user={user} config={payConfig} enabled={payOnline} lang={lang} />
+            : inCheckout ? <CheckoutPage key={hashQuery.get('plan')} kind={hashQuery.get('plan')} user={user} config={payConfig} enabled={payOnline} lang={lang} onUser={setUser} />
               : <PaymentResultPage key={hashQuery.get('id')} id={hashQuery.get('id') || ''} lang={lang} onPaid={setUser} />
       ) : inJoin ? <JoinPage lang={lang} /> : (inAdmin || inAccount) && authPending ? (
         <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>

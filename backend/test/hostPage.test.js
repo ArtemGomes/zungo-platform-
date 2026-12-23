@@ -8,7 +8,7 @@ const jwt = require("jsonwebtoken");
 const WebSocket = require("ws");
 const { createApp } = require("../src/app");
 const { attachGames } = require("../src/games/registry");
-const { slugify, hostPageSchema } = require("../src/lib/hostPage");
+const { slugify, hostPageSchema, replaceMeta } = require("../src/lib/hostPage");
 const { claim, demoUntil, createNetworkLimit, DEMO_COOKIE, COOLDOWN_MS } = require("../src/lib/guestDemo");
 const { DEMO_MS } = require("../src/lib/access");
 
@@ -167,4 +167,14 @@ test("network limit counts visitors by X-Real-IP behind the proxy", async () => 
     assert.equal(await demo("photo-tree", "1.1.1.1"), 429);
     assert.equal(await demo("photo-tree", "2.2.2.2"), 200, "інша мережа не заблокована");
   } finally { s.close(); }
+});
+
+test("preview tags of the main page do not leak into other pages", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "..", "frontend", "index.html"), "utf8");
+  assert.match(html, /property="og:image" content="https:\/\/[^"]+\/og\.jpg"/);
+  assert.ok(fs.existsSync(path.join(__dirname, "..", "..", "frontend", "public", "og.jpg")));
+  const out = replaceMeta(html, "<title>Програма свята</title>");
+  assert.match(out, /<title>Програма свята<\/title>/);
+  assert.doesNotMatch(out, /og:|twitter:|name="description"/);
+  assert.match(out, /name="viewport"/);
 });

@@ -7,7 +7,8 @@ const { attachGame } = require("../src/games/engine");
 const { games } = require("../src/games/registry");
 
 const SECRET = "x".repeat(40);
-const cookie = (sub) => `funhost_token=${jwt.sign({ sub }, SECRET)}`;
+const iat = Math.floor(Date.now() / 1000); // той самий cookie протягом усього файлу: один браузер
+const cookie = (sub, jti = "laptop") => `funhost_token=${jwt.sign({ sub, iat, jti }, SECRET)}`;
 
 // Мінімальна друга гра «Тапалка»: доводить, що рушій не прив'язаний до «Гучних перегонів».
 const tapGame = {
@@ -145,4 +146,52 @@ test("every registered game implements the module contract", () => {
     assert.ok(catalog.includes(g.id), `${g.id} має бути в каталозі games.json`);
   }
   assert.equal(new Set(games.map((g) => g.id)).size, games.length, "id ігор мають бути унікальні");
+});
+
+test("one computer at a time: other tabs are fine, another computer asks first, the game can be taken back", async () => {
+  const server = http.createServer((q, r) => r.end("ok"));
+  const ended = new Set(); // cookie, які вивели з акаунта
+  let launches = 0;
+  const hub = require("../src/games/registry").attachGames(server, { jwtSecret: SECRET, frontendUrl: "http://x", canHost: async () => { launches++; return true; }, loginActive: async (t) => !ended.has(t) });
+  await new Promise((r) => server.listen(0, r));
+  const port = server.address().port;
+  const conns = [];
+  const host = async (path, ck, extra) => { const c = open(port, path, ck); conns.push(c.ws); await c.ready; c.send({ t: "host", ...extra }); return c; };
+  const isRoom = (m) => m.t === "room", isErr = (m) => m.t === "err";
+  try {
+    const a = await host("/ws/loud-races", cookie("u1", "a"));
+    const room = await a.wait(isRoom);
+    const guest = open(port, "/ws/loud-races"); conns.push(guest.ws); await guest.ready;
+    guest.send({ t: "join", room: room.id, name: "Оля" }); await guest.wait((m) => m.t === "joined");
+    const tab = await host("/ws/photo-tree", cookie("u1", "a"));
+    await tab.wait(isRoom);
+    await (await host("/ws/photo-tree", cookie("u2", "z"))).wait(isRoom); // чужий акаунт ні на що не впливає
+
+    const before = launches;
+    const b = await host("/ws/greetings-wall", cookie("u1", "b"));
+    const busy = await b.wait(isErr);
+    assert.equal(busy.code, "busy");
+    assert.match(busy.msg, /Гучні перегони/);
+    assert.equal(launches, before, "«день» і демо не починаються, доки не підтвердили");
+
+    b.send({ t: "host", takeover: true });
+    await b.wait(isRoom);
+    assert.equal((await a.wait(isErr)).code, "moved");
+    assert.equal((await tab.wait(isErr)).code, "moved", "зупиняються всі ігри того компʼютера");
+    assert.deepEqual(hub.roomsOf("u1").filter((r) => r.laptop).map((r) => r.game), ["greetings-wall"]);
+    assert.equal(hub.roomsOf("u2")[0].laptop, true);
+
+    // Перенесли помилково: перший компʼютер повертає ту саму кімнату разом із гостями.
+    const again = await host("/ws/loud-races", cookie("u1", "a"), { room: room.id, key: room.key, takeover: true });
+    assert.equal((await again.wait(isRoom)).id, room.id);
+    assert.equal((await again.wait((m) => m.t === "state")).players.length, 1);
+    assert.equal((await b.wait(isErr)).code, "moved");
+
+    // Вивели з акаунта: гра, що йде, переживає обрив звʼязку, а нову не почати.
+    ended.add(cookie("u1", "a").split("=")[1]);
+    again.ws.terminate();
+    const back = await host("/ws/loud-races", cookie("u1", "a"), { room: room.id, key: room.key });
+    assert.equal((await back.wait(isRoom)).id, room.id);
+    assert.equal((await (await host("/ws/photo-tree", cookie("u1", "a"))).wait(isErr)).code, "auth");
+  } finally { conns.forEach((c) => c.terminate()); hub.close(); server.close(); }
 });
