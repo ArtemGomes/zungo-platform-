@@ -98,9 +98,10 @@ function openLive(url, kind) {
 }
 
 // Вивести на другий екран або прибрати звідти. Без другого екрана сторінка пояснює, що зробити.
-function output(live, on) {
-  live.on = on && Boolean(targetOf(live));
-  if (on && !live.on) live.win.webContents.send("screens:none");
+// Якщо проєктор від'єднали, V не скасовує вивід: екран для гостей повернеться разом із проєктором.
+function toggleOutput(live) {
+  if (!targetOf(live)) return live.win.webContents.send("screens:none");
+  live.on = !live.on;
   arrange(live);
 }
 
@@ -156,7 +157,7 @@ function pickScreen(id) {
 function listenToPages() {
   const from = (e) => (e.senderFrame && isOurs(e.senderFrame.url) ? liveOf(BrowserWindow.fromWebContents(e.sender)) : null);
   ipcMain.on("screens:hello", (e) => { const live = from(e); if (live) tell(live); });
-  ipcMain.on("screens:toggle", (e) => { const live = from(e); if (live) output(live, !live.on); });
+  ipcMain.on("screens:toggle", (e) => { const live = from(e); if (live) toggleOutput(live); });
   ipcMain.on("screens:pick", (e, id) => { if (from(e) && screen.getAllDisplays().some((d) => d.id === id)) pickScreen(id); });
 }
 
@@ -270,7 +271,7 @@ function setupMenu() {
     const live = liveNow(), target = live && targetOf(live);
     if (target) pickScreen(nextDisplay(screen.getAllDisplays(), target.id).id);
   };
-  const toggleShow = () => { const live = liveNow(); if (live) output(live, !live.on); };
+  const toggleShow = () => { const live = liveNow(); if (live) toggleOutput(live); };
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(isMac ? [{ label: "FunHost", submenu: [
       { role: "about", label: "Про FunHost" }, { type: "separator" },
