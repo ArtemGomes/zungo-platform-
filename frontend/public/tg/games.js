@@ -6,7 +6,7 @@
 // Тексти гостей вставляємо лише через textContent.
 window.PULT = (function () {
   const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const PATHS = { back: 'M15 5l-7 7 7 7', go: 'M9 5l7 7-7 7', ok: 'M4 12.5l5.5 5.5L20 6.5', no: 'M6 6l12 12M18 6L6 18', edit: 'M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19z' };
+  const PATHS = { back: 'M15 5l-7 7 7 7', go: 'M9 5l7 7-7 7', ok: 'M4 12.5l5.5 5.5L20 6.5', no: 'M6 6l12 12M18 6L6 18', edit: 'M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19z', note: 'M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z' };
   function icon(name) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', PATHS[name]); s.append(p); return s; }
   function key(text, cls, go, off) { const b = h('button', 'key ' + (cls || ''), text); b.type = 'button'; b.disabled = Boolean(off); b.onclick = go; return b; }
   function sq(name, label, go, cls) { const b = h('button', cls || 'ic'); b.type = 'button'; b.setAttribute('aria-label', label); b.title = label; b.append(icon(name)); b.onclick = go; return b; }
@@ -246,7 +246,7 @@ window.PULT = (function () {
     };
   };
 
-  return { h, icon, key, games: {
+  return { h, icon, key, ui: { sec, now, hint, pick, danger }, games: {
     'loud-races': { name: 'Гучні перегони', view: races }, 'evening-quiz': { name: 'Вікторина вечора', view: quiz }, 'greetings-wall': { name: 'Стіна вітань', view: wall }, 'photo-tree': { name: 'Ялинка гостей', view: tree },
     ceremony: { name: 'Церемонія нагородження', view: ceremony }, 'catch-moment': { name: 'Лови мить', view: moment }, 'who-among-us': { name: 'Хто серед нас', view: who },
   } };

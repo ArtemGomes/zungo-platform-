@@ -1,9 +1,11 @@
 const express = require("express");
 const { rateLimit } = require("express-rate-limit");
 const { createRequireAuth } = require("../middleware/requireAuth");
-const { ensureHostAccess, isAdmin } = require("../lib/access");
+const { ensureHostAccess, getAccess, isAdmin } = require("../lib/access");
 const { trackKey } = require("../lib/music");
 const { DEMO_COOKIE, COOLDOWN_MS, claim, demoUntil, createNetworkLimit, networkKey } = require("../lib/guestDemo");
+const { createPultUser } = require("../lib/telegramApp");
+const { createSongNews } = require("../lib/djSongNews");
 const D = require("../lib/dj");
 
 const LIVE = ["new", "take"];
@@ -14,7 +16,7 @@ const isPublic = (r) => LIVE.includes(r.status) && Boolean(r.artist || r.status 
 const byVotes = (a, b) => b.votes - a.votes || new Date(a.createdAt) - new Date(b.createdAt);
 
 // /mine — діджей (власник акаунта), /q/:code — гість за QR-кодом, без акаунта.
-function createDjRouter({ prisma, jwtSecret, admins = [], bot, music, isProduction = false }) {
+function createDjRouter({ prisma, jwtSecret, admins = [], bot, music, isProduction = false, frontendUrl, news = createSongNews({ prisma, bot, frontendUrl }) }) {
   const router = express.Router();
   const requireAuth = createRequireAuth({ prisma, jwtSecret });
   const bad = (res, parsed) => res.status(400).json({ error: parsed.error.issues[0]?.message || "Перевірте поля" });
@@ -22,6 +24,16 @@ function createDjRouter({ prisma, jwtSecret, admins = [], bot, music, isProducti
 
   // ---- Діджей ----
   const own = D.ownPage({ prisma, requireAuth, admins });
+  // Те саме з телефона (Telegram, /tg/): ключ пульта відкриває лише чергу й перегляд відгуків, а не профіль чи анкети.
+  const pultUser = createPultUser({ prisma, jwtSecret });
+  const ownOrPult = D.ownPage({ prisma, admins, requireAuth: async (req, res, next) => {
+    const key = /^Bearer (.+)$/.exec(req.headers.authorization || "")?.[1];
+    if (!key) return requireAuth(req, res, next);
+    req.user = await pultUser(key);
+    if (!req.user) return res.status(401).json({ code: "auth", error: "Закрийте пульт і відкрийте його ще раз кнопкою в боті." });
+    req.pult = true;
+    next();
+  } });
   const settings = (p) => ({ code: p.code, name: p.name, phone: p.phone, telegram: p.telegram, instagram: p.instagram, tipUrl: p.tipUrl, ban: p.ban });
   async function state(p) {
     const on = D.isOn(p);
@@ -36,7 +48,19 @@ function createDjRouter({ prisma, jwtSecret, admins = [], bot, music, isProducti
   }
 
   router.get("/mine", own, async (req, res) => res.json({ page: settings(req.page), state: await state(req.page), telegram: Boolean(req.user.telegramChatId) }));
-  router.get("/mine/state", own, async (req, res) => res.json({ state: await state(req.page) }));
+  router.get("/mine/state", ownOrPult, async (req, res) => {
+    if (req.pult) news.watching(req.page.id);
+    res.json({ state: await state(req.page) });
+  });
+  // Для екрана «Почати вечір» у телефоні: найближчі свята з таймінгів і чи почнеться зараз «день» доступу.
+  router.get("/mine/start", ownOrPult, async (req, res) => {
+    const day = (shift) => D.kyivDay(Date.now() + shift * 24 * 60 * 60 * 1000);
+    const [access, timings] = await Promise.all([
+      isAdmin(req.user, admins) ? { active: true } : getAccess(prisma, req.user.id),
+      prisma.timing.findMany({ where: { userId: req.user.id, date: { lte: day(1) }, endDate: { gte: day(-1) } }, select: { id: true, title: true }, orderBy: { date: "asc" }, take: 20 }),
+    ]);
+    res.json({ startsDay: !access.active && access.pendingDayPasses > 0, events: timings.map((t) => ({ id: t.id, title: t.title })) });
+  });
   // Великий екран: лише те, що потрібно йому, раз на кілька секунд.
   router.get("/mine/screen", own, (req, res) => res.json({ code: req.page.code, on: D.isOn(req.page), tips: Boolean(req.page.tipUrl), shown: D.shownNow(req.page), playing: D.playingNow(req.page) }));
 
@@ -46,7 +70,7 @@ function createDjRouter({ prisma, jwtSecret, admins = [], bot, music, isProducti
     res.json({ page: settings(await prisma.djPage.update({ where: { id: req.page.id }, data: parsed.data })) });
   });
 
-  router.post("/mine/evening", own, async (req, res) => {
+  router.post("/mine/evening", ownOrPult, async (req, res) => {
     const id = req.page.id;
     if (!req.body?.on) {
       await prisma.songRequest.deleteMany({ where: { pageId: id } });
@@ -67,7 +91,7 @@ function createDjRouter({ prisma, jwtSecret, admins = [], bot, music, isProducti
     res.json({ state: await state(p) });
   });
 
-  router.post("/mine/songs/:id", own, async (req, res) => {
+  router.post("/mine/songs/:id", ownOrPult, async (req, res) => {
     const status = String(req.body?.status);
     if (!["new", "take", "done", "no"].includes(status)) return res.status(400).json({ error: "Некоректний запит" });
     const where = { id: String(req.params.id), pageId: req.page.id }, live = LIVE.includes(status);
@@ -79,8 +103,8 @@ function createDjRouter({ prisma, jwtSecret, admins = [], bot, music, isProducti
     else if (r && page.playing && page.playing.id === r.id) page = await prisma.djPage.update({ where: { id: page.id }, data: { playing: null } });
     res.json({ state: await state(page) });
   });
-  router.delete("/mine/playing", own, async (req, res) => res.json({ state: await state(await prisma.djPage.update({ where: { id: req.page.id }, data: { playing: null } })) }));
-  router.post("/mine/songs/:id/show", own, async (req, res) => {
+  router.delete("/mine/playing", ownOrPult, async (req, res) => res.json({ state: await state(await prisma.djPage.update({ where: { id: req.page.id }, data: { playing: null } })) }));
+  router.post("/mine/songs/:id/show", ownOrPult, async (req, res) => {
     const r = await prisma.songRequest.findFirst({ where: { id: String(req.params.id), pageId: req.page.id } });
     if (!r || !r.dedication) return res.status(404).json({ error: "Присвяти вже немає" });
     await prisma.djPage.update({ where: { id: req.page.id }, data: { shown: { title: r.title, by: r.by, text: r.dedication, at: Date.now() } } });
@@ -150,7 +174,8 @@ function createDjRouter({ prisma, jwtSecret, admins = [], bot, music, isProducti
     if ((await prisma.songRequest.count({ where: { pageId, guest: req.guest, createdAt: { gt: new Date(Date.now() - D.SONG_WINDOW_MS) } } })) >= D.SONGS_PER_GUEST)
       return res.status(429).json({ error: "Ви вже замовили 3 пісні. Нову можна буде за кілька хвилин.", code: "limit" });
     if ((await prisma.songRequest.count({ where: { pageId, status: { in: LIVE } } })) >= D.MAX_QUEUE) return res.status(429).json({ error: "Черга вже повна. Проголосуйте за пісню зі списку." });
-    await prisma.songRequest.create({ data: { pageId, key, title: t.title, artist: t.artist, cover: t.cover, by: name, dedication, guest: req.guest, voteList: { create: { guest: req.guest } } } });
+    const added = await prisma.songRequest.create({ data: { pageId, key, title: t.title, artist: t.artist, cover: t.cover, by: name, dedication, guest: req.guest, voteList: { create: { guest: req.guest } } } });
+    if (req.page.user.telegramChatId) news.add(pageId, added.id);
     res.status(201).json({ joined: false, ...(await guestState(req.page, req.guest)) });
   });
 
