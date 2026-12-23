@@ -11,6 +11,7 @@ function createRequireAuth({ prisma, jwtSecret, logins = createLogins({ prisma }
       const payload = jwt.verify(token, jwtSecret);
       const user = await prisma.user.findUnique({ where: { id: payload.sub } });
       if (!user || user.status === "SUSPENDED") return res.status(401).json({ error: "Потрібен вхід" });
+      if (!(await logins.isActive(token))) return res.status(401).json({ error: "На цьому пристрої вийшли з акаунта. Увійдіть ще раз." });
       req.user = user;
       logins.touch({ token, userId: user.id, issuedAt: payload.iat, userAgent: req.headers["user-agent"] }); // не чекаємо: запит не має гальмувати
       next();

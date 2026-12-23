@@ -5,6 +5,7 @@ const { createMailer } = require("./lib/mailer");
 const prisma = require("./config/prisma");
 const { attachGames } = require("./games/registry");
 const { adminEmails, isAdmin, ensureHostAccess, claimDemo } = require("./lib/access");
+const { createLogins } = require("./lib/logins");
 const { createBot, renameBot } = require("./lib/telegram");
 const { createRemoteUser, pultUrl } = require("./lib/telegramApp");
 
@@ -48,6 +49,7 @@ const gameHub = attachGames(server, {
   jwtSecret,
   services: { prisma },
   remoteUser: createRemoteUser({ prisma, jwtSecret }),
+  loginActive: createLogins({ prisma }).isActive,
   onEvent: (e) => {
     prisma.auditLog.create({
       data: { userId: e.userId || null, action: `game.${e.type}`, metadata: { game: e.game, demo: Boolean(e.demo), players: e.players } },

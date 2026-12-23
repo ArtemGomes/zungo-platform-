@@ -19,24 +19,28 @@ export function AccountPage({ notice, onAuth, plan }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(null)
   const [needsVerify, setNeedsVerify] = useState(false)
+  const [devices, setDevices] = useState(null) // увійшли вже на двох пристроях: список, з якого обрати, де вийти
 
   function switchMode(next) {
     setMode(next)
     setMessage(null)
     setNeedsVerify(false)
+    setDevices(null)
   }
 
-  async function submit(event) {
+  async function submit(event, replace) {
     event.preventDefault()
     setBusy(true)
     setMessage(null)
     setNeedsVerify(false)
     let result
-    if (mode === 'login') result = await api('/api/auth/login', { method: 'POST', body: { email, password } })
+    if (mode === 'login') result = await api('/api/auth/login', { method: 'POST', body: { email, password, replace } })
     else if (mode === 'register') result = await api('/api/auth/register', { method: 'POST', body: { name, email, password, plan } })
     else result = await api('/api/auth/forgot-password', { method: 'POST', body: { email, plan } })
     setBusy(false)
 
+    if (result.data.code === 'DEVICE_LIMIT') { setDevices(result.data.devices); return }
+    setDevices(null)
     if (!result.ok) {
       setMessage({ type: 'error', text: result.data.error || 'Щось пішло не так. Спробуйте ще раз.' })
       if (result.data.code === 'EMAIL_NOT_VERIFIED') setNeedsVerify(true)
@@ -57,6 +61,26 @@ export function AccountPage({ notice, onAuth, plan }) {
     setNeedsVerify(false)
     setMessage(result.ok ? { type: 'success', text: result.data.message } : { type: 'error', text: result.data.error })
   }
+
+  if (devices) return (
+    <main className="account-page">
+      <section className="account-card">
+        <span className="eyebrow">Event Space</span>
+        <h1>Де вийти?</h1>
+        <p className="page-intro">В акаунті можна бути на двох пристроях одночасно. Оберіть, на якому вийти, щоб увійти тут.</p>
+        <ul className="device-list">
+          {devices.map((d) => (
+            <li key={d.id}>
+              <div><strong>{d.name}</strong><span>{d.game ? `Зараз веде гру «${d.game}»` : `На сайті востаннє ${new Date(d.lastSeenAt).toLocaleString('uk-UA', { dateStyle: 'medium', timeStyle: 'short' })}`}</span></div>
+              <button className="small-button" type="button" disabled={busy} onClick={(event) => submit(event, d.id)}>Вийти там</button>
+            </li>
+          ))}
+        </ul>
+        <p className="device-note">Не впізнаєте пристрій? Увійдіть і змініть пароль: це виведе з акаунта всі інші пристрої.</p>
+        <button className="text-button" type="button" onClick={() => setDevices(null)}>← Назад до входу</button>
+      </section>
+    </main>
+  )
 
   return (
     <main className="account-page">

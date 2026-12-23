@@ -6,6 +6,7 @@ const { createApp } = require("../src/app");
 function createFakePrisma() {
   const users = [];
   const tokens = [];
+  const devices = [];
   let seq = 0;
   const prismaLogs = [];
   const match = (row, where) => Object.entries(where).every(([k, v]) => row[k] === v);
@@ -23,6 +24,13 @@ function createFakePrisma() {
     },
     subscription: { findMany: async () => [] },
     trialUsage: { findUnique: async () => null },
+    devices,
+    device: {
+      findUnique: async ({ where }) => devices.find((d) => match(d, where)) ?? null,
+      findMany: async ({ where: { userId } }) => devices.filter((d) => d.userId === userId && d.status === "ACTIVE"),
+      upsert: async ({ where, update, create }) => { const d = devices.find((x) => match(x, where)); if (d) return Object.assign(d, update); devices.push({ id: `d${++seq}`, status: "ACTIVE", ...create }); return devices.at(-1); },
+      updateMany: async ({ where, data }) => { devices.filter((d) => match(d, where)).forEach((d) => Object.assign(d, data)); },
+    },
     emailToken: {
       create: async ({ data }) => { const t = { id: `t${++seq}`, usedAt: null, ...data }; tokens.push(t); return t; },
       findUnique: async ({ where }) => tokens.find((t) => match(t, where)) ?? null,
@@ -201,7 +209,7 @@ test("cabinet: change password, change email with notice to old address, purchas
     // покупки й сесії
     logs.push({ id: "g1", userId: uid, action: "admin.grant", metadata: { kind: "MONTH" }, createdAt: new Date("2026-12-21T00:04:00Z") });
     logs.push({ id: "s1", userId: uid, action: "game.room_created", metadata: { game: "loud-races", demo: false }, createdAt: new Date() });
-    const login2 = await call("/auth/login", { email: "new@example.com", password: "brandnewpass1" });
+    const login2 = await call("/auth/login", { email: "new@example.com", password: "brandnewpass1" }, { cookie });
     const c2 = login2.setCookie.split(";")[0];
     const pur = await call("/auth/purchases", null, { cookie: c2 });
     assert.equal(pur.json.purchases.length, 1);
@@ -209,5 +217,42 @@ test("cabinet: change password, change email with notice to old address, purchas
     assert.equal(pur.json.purchases[0].priceUah, 749);
     const ses = await call("/auth/sessions", null, { cookie: c2 });
     assert.equal(ses.json.sessions[0].game, "Гучні перегони");
+  } finally { close(); }
+});
+
+test("two devices: the third sign-in asks where to sign out, a new password signs out the rest", async () => {
+  const { prisma, sent, call, close } = await start();
+  try {
+    await call("/auth/register", { name: "Іра", email: "ira@example.com", password: "supersecret1" });
+    await call("/auth/verify-email", { token: sent[0].token });
+    const login = (extra, cookie) => call("/auth/login", { email: "ira@example.com", password: "supersecret1", ...extra }, { cookie });
+    const ck = (r) => r.setCookie.split(";")[0];
+    const me = async (cookie) => (await call("/auth/me", null, { cookie })).status;
+
+    const a = ck(await login()), b = ck(await login());
+    assert.equal((await login({}, b)).status, 200, "повторний вхід у тому самому браузері не рахується новим пристроєм");
+    assert.equal(await me(b), 401, "старий cookie цього браузера вже не чинний");
+
+    const third = await login();
+    assert.equal(third.status, 409);
+    assert.equal(third.json.code, "DEVICE_LIMIT");
+    assert.equal(third.setCookie, null);
+    assert.equal(third.json.devices.length, 2);
+    assert.equal(JSON.stringify(third.json).includes("tokenHash"), false);
+    assert.equal((await login({ password: "wrong-password" })).status, 401, "список пристроїв бачить лише той, хто знає пароль");
+    assert.equal((await login({ replace: "чужий-id" })).status, 409);
+
+    const c = ck(await login({ replace: prisma.devices[0].id }));
+    assert.equal(await me(a), 401, "вибраний пристрій вийшов");
+    assert.equal(await me(c), 200);
+
+    assert.equal(prisma.devices.filter((d) => d.status === "ACTIVE").length, 2);
+    assert.equal((await call("/auth/change-password", { currentPassword: "supersecret1", newPassword: "brandnewpass1" }, { cookie: c })).status, 200);
+    assert.equal(await me(c), 200);
+    assert.equal(prisma.devices.filter((d) => d.status === "ACTIVE").length, 1);
+
+    await call("/auth/forgot-password", { email: "ira@example.com" });
+    await call("/auth/reset-password", { token: sent.at(-1).token, password: "brandnewpass2" });
+    assert.equal(await me(c), 401, "відновлення пароля виводить усіх");
   } finally { close(); }
 });

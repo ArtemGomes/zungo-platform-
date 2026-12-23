@@ -21,6 +21,7 @@ function fakePrisma() {
       findMany: async ({ where }) => db.users.filter((u) => where?.createdAt?.gte ? u.createdAt >= where.createdAt.gte : true).filter((u) => !where?.email?.contains || u.email.includes(where.email.contains.toLowerCase())),
     },
     device: {
+      findUnique: async ({ where }) => db.devices.find((d) => match(d, where)) ?? null,
       upsert: async ({ where, update, create }) => { const d = db.devices.find((x) => match(x, where)); if (d) return Object.assign(d, update); db.devices.push({ id: `d${++seq}`, status: "ACTIVE", ...create }); return db.devices.at(-1); },
       updateMany: async ({ where, data }) => { const hit = db.devices.filter((d) => match(d, where)); hit.forEach((d) => Object.assign(d, data)); return { count: hit.length }; },
       findMany: async ({ where: { createdAt, ...rest } }) => db.devices.filter((d) => match(d, rest) && d.createdAt > createdAt.gt),

@@ -5,6 +5,7 @@ const { hashToken } = require("./tokens");
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // стільки живе cookie входу
 const TOUCH_MS = 60 * 1000; // час останнього запиту пишемо в базу не частіше
 const SEEN_MAX = 10_000;
+const MAX_DEVICES = 2; // на стількох пристроях можна бути в акаунті одночасно
 
 // «Chrome, Windows» з рядка User-Agent. Порядок важливий: Edge та Opera теж називають себе Chrome.
 function deviceName(userAgent) {
@@ -49,7 +50,32 @@ function createLogins({ prisma }) {
     } catch (e) { console.error("logins", e.message); }
   }
 
-  return { touch, end };
+  // Чи не вивели цей вхід з акаунта. Невідомий cookie (вхід до появи обліку) чинний: touch запише його з цього ж запиту.
+  async function isActive(token) {
+    try {
+      const row = await prisma.device.findUnique({ where: { tokenHash: hashToken(token) } });
+      return !row || row.status === "ACTIVE";
+    } catch (e) { console.error("logins", e.message); return true; }
+  }
+
+  // Активні входи на інших пристроях, без цього браузера.
+  async function others(userId, token) {
+    const own = token ? hashToken(token) : null;
+    const rows = await prisma.device.findMany({ where: { userId, ...activeWhere(new Date()) }, orderBy: { lastSeenAt: "desc" } });
+    return rows.filter((d) => d.tokenHash !== own);
+  }
+
+  // Вивести з акаунта один пристрій. userId не дає зачепити чужий вхід.
+  async function endDevice(userId, id) {
+    await prisma.device.updateMany({ where: { id, userId, status: "ACTIVE" }, data: { status: "REVOKED", revokedAt: new Date() } });
+  }
+
+  // Змінили пароль: усі входи, крім цього браузера, більше не чинні.
+  async function endOthers(userId, token) {
+    for (const d of await others(userId, token)) await endDevice(userId, d.id);
+  }
+
+  return { touch, end, isActive, others, endDevice, endOthers };
 }
 
 // Скільки активних входів у кожного з акаунтів: Map(userId -> число).
@@ -63,4 +89,4 @@ async function listLogins(prisma, userId, now = new Date()) {
   return rows.map((d) => ({ id: d.id, name: d.name, since: d.createdAt, lastSeenAt: d.lastSeenAt }));
 }
 
-module.exports = { SESSION_TTL_MS, createLogins, countLogins, listLogins, deviceName };
+module.exports = { MAX_DEVICES, SESSION_TTL_MS, createLogins, countLogins, listLogins, deviceName };

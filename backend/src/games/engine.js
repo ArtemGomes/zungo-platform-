@@ -7,6 +7,8 @@ const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 const { WebSocketServer } = require("ws");
 const { COOKIE_NAME } = require("../middleware/requireAuth");
+const { GAME_NAMES } = require("../lib/gameNames");
+const { hashToken } = require("../lib/tokens");
 const { DEMO_COOKIE, demoUntil: guestDemoUntil } = require("../lib/guestDemo");
 
 const TICK_MS = 33;
@@ -51,7 +53,7 @@ function readCookie(header, name) {
  *   сама надсилає повідомленням ui, а команди cmd від пульта рушій передає їй.
  * api: { send, kick(pid, msg), clearPlayers(msg), emit(event) }
  */
-function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, services, codeTaken, remoteUser, hostGoneMs = HOST_GONE_MS }) {
+function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, services, codeTaken, remoteUser, loginActive, elsewhere, hostGoneMs = HOST_GONE_MS }) {
   const wsPath = `/ws/${game.id}`;
   const wss = new WebSocketServer({ noServer: true, maxPayload: game.maxPayload || 2048 });
   const rooms = new Map();
@@ -80,7 +82,8 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
       return socket.destroy();
     }
     const userId = userIdFrom(req);
-    wss.handleUpgrade(req, socket, head, (ws) => { ws.userId = userId; ws.guestDemo = readCookie(req.headers.cookie, DEMO_COOKIE); wss.emit("connection", ws, req); });
+    const token = userId && readCookie(req.headers.cookie, COOKIE_NAME);
+    wss.handleUpgrade(req, socket, head, (ws) => { ws.userId = userId; ws.token = token; ws.login = token ? hashToken(token) : null; ws.guestDemo = readCookie(req.headers.cookie, DEMO_COOKIE); wss.emit("connection", ws, req); });
   });
 
   const api = {
@@ -115,28 +118,45 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
       if (!guest && !ws.userId) {
         return send(ws, { t: "err", code: "auth", msg: "Щоб запустити гру, увійдіть у свій акаунт Event Space." });
       }
+      const own = () => { const x = m.room && rooms.get(String(m.room)); return x && x.key === m.key ? x : null; };
+      // Вхід завершили з іншого пристрою. Гру, яка вже йде, це не обриває: її сторінка підключається далі.
+      if (!guest && !own() && loginActive && !(await loginActive(ws.token))) {
+        return send(ws, { t: "err", code: "auth", msg: "На цьому пристрої вийшли з акаунта. Увійдіть ще раз, щоб запустити гру." });
+      }
+      // Ігри акаунта йдуть лише з одного компʼютера. Кілька вкладок одного браузера — це той самий компʼютер.
+      const otherHosts = () => (guest ? [] : (elsewhere || handle.elsewhere)(ws.userId, ws.login));
+      const busy = () => {
+        const other = m.takeover === true ? null : otherHosts()[0];
+        if (other) send(ws, { t: "err", code: "busy", msg: `Гра «${GAME_NAMES[other.game] || other.game}» вже йде на іншому комп’ютері з цього акаунта. Вести ігри можна лише з одного комп’ютера одночасно. Якщо почати тут, там гра зупиниться.` });
+        return Boolean(other);
+      };
+      if (busy()) return; // до canHost: він запускає відлік «дня» й демо
       let allowed = guest ? { demoUntil: guestUntil } : false;
       if (!guest) try { allowed = await canHost(ws.userId); } catch { /* вважаємо, що не можна */ }
       if (!allowed) {
         return send(ws, { t: "err", code: "forbidden", msg: "Для запуску гри потрібен активний доступ і підтверджена пошта. Тарифи — на головній сторінці, питання — support@funhost.app." });
       }
-      let r = m.room && rooms.get(String(m.room));
-      if (!(r && r.key === m.key)) {
-        let extra = {};
+      let r = own(), extra;
+      if (!r) {
+        extra = {};
         if (guest && game.prepareDemo) extra = game.prepareDemo(m);
         else if (game.prepare) {
           try { extra = await game.prepare(m, ws.userId, services || {}); } catch { extra = { error: "Не вдалося підготувати гру. Спробуйте ще раз." }; }
           if (extra && extra.error) return send(ws, { t: "err", code: "setup", msg: extra.error });
         }
+      }
+      if (busy()) return; // поки готували гру, її могли почати на іншому компʼютері
+      for (const other of otherHosts()) other.stop();
+      if (!r) {
         let id; do { id = rid(); } while (rooms.has(id) || (codeTaken && codeTaken(id)));
         r = { id, key: crypto.randomBytes(8).toString("hex"), host: null, players: new Map(), touched: Date.now(),
-          remotes: new Set(), ui: null, rset: 0,
+          remotes: new Set(), ui: null, rset: 0, hostLogin: null,
           hostUserId: guest ? null : ws.userId, guest, demoUntil: 0, ...game.createState(extra) };
         rooms.set(id, r);
         emit({ type: "room_created", userId: guest ? null : ws.userId, room: id, demo: Boolean(allowed && allowed.demoUntil) });
       }
       r.demoUntil = allowed && allowed.demoUntil ? allowed.demoUntil : 0;
-      r.host = ws; r.touched = Date.now(); r.hostLeftAt = null; // повернувся (перезавантажив сторінку) — «завершено» більше не спрацює
+      r.host = ws; r.hostLogin = ws.login; r.touched = Date.now(); r.hostLeftAt = null; // повернувся (перезавантажив сторінку) — «завершено» більше не спрацює
       ws.ctx = { role: "host", room: r.id };
       return send(ws, { t: "room", id: r.id, key: r.key });
     }
@@ -252,7 +272,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
     return r;
   }
 
-  return {
+  const handle = {
     wsPath,
     gameId: game.id,
     hasRoom: (code) => rooms.has(String(code)),
@@ -278,7 +298,19 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
     // Кімнати цього акаунта для списку в пульті.
     roomsOf(userId) {
       return [...rooms.values()].filter((r) => userId && r.hostUserId === userId)
-        .map((r) => ({ game: game.id, room: r.id, laptop: Boolean(r.host), touched: r.touched }));
+        .map((r) => ({ game: game.id, room: r.id, laptop: Boolean(r.host), login: r.hostLogin, touched: r.touched }));
+    },
+    // Кімнати цього акаунта, які зараз веде інший компʼютер. stop() відпускає сторінку ведучого, а кімната з гостями
+    // лишається: якщо гру перенесли помилково, на першому компʼютері її можна продовжити.
+    elsewhere(userId, login) {
+      return [...rooms.values()].filter((r) => r.host && r.hostUserId && r.hostUserId === userId && r.hostLogin !== login).map((r) => ({
+        game: game.id,
+        stop() {
+          const ws = r.host;
+          r.host = null; r.hostLeftAt = Date.now(); ws.ctx = null;
+          send(ws, { t: "err", code: "moved", msg: "Ігри з цього акаунта щойно почали вести на іншому комп’ютері, тому тут гру зупинено. Якщо це були не ви, змініть пароль у профілі." });
+        },
+      }));
     },
     // Telegram відвʼязали: відкриті пульти цього акаунта більше не керують грою.
     dropRemotes(userId) {
@@ -310,6 +342,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
       wss.close();
     },
   };
+  return handle;
 }
 
 module.exports = { attachGame };

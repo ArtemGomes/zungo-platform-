@@ -31,14 +31,16 @@
 
   function host(opts) {
     keepAwake();
-    var game = opts.game, ws, noReconnect = false, uiNow = null, saveKey = 'funhost_host_' + game + (demoSlug ? '_demo' : '');
+    var game = opts.game, ws, noReconnect = false, takeover = false, uiNow = null, saveKey = 'funhost_host_' + game + (demoSlug ? '_demo' : '');
     var helloNow = function () { return Object.assign({}, typeof opts.hello === 'function' ? opts.hello() : opts.hello); };
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     var gate = el('<div id="fh-gate" hidden role="alert"><h1 id="fh-gate-title"></h1><p id="fh-gate-msg"></p><div class="row">' +
-      '<a class="go" id="fh-login" href="/#account">Увійти в Event Space</a><a class="go" id="fh-pricing" href="/#tariffs" hidden>Відкрити доступ</a><a class="go" id="fh-setup" href="/" hidden></a><a href="/">← На головну</a></div></div>');
+      '<a class="go" id="fh-login" href="/#account">Увійти в Event Space</a><a class="go" id="fh-pricing" href="/#tariffs" hidden>Відкрити доступ</a><a class="go" id="fh-setup" href="/" hidden></a><a class="go" id="fh-take" href="#" hidden></a><a href="/">← На головну</a></div></div>');
     if (demoSlug) document.addEventListener('click', function (e) { // жодних виходів на сайт Event Space: замовник бачить послугу ведучого
       var a = e.target.closest && e.target.closest('a[href="/"]'); if (a) a.href = home;
     }, true);
+    // Гра йде на іншому комп'ютері: перенести її сюди можна лише свідомим натисканням.
+    gate.querySelector('#fh-take').addEventListener('click', function (e) { e.preventDefault(); gate.hidden = true; noReconnect = false; takeover = true; connect(); });
     var demo = el('<div id="fh-demo" hidden></div>'), status = el('<div id="fh-status">з’єднання…</div>');
     document.body.append(gate, demo, status);
     var homeBtn = document.getElementById('bHome'); if (demoSlug && homeBtn) homeBtn.textContent = '← До всіх ігор';
@@ -50,6 +52,9 @@
       document.getElementById('fh-gate-msg').textContent = m.msg || 'Запуск гри недоступний.';
       document.getElementById('fh-login').style.display = m.code === 'auth' ? '' : 'none';
       document.getElementById('fh-pricing').hidden = !!demoSlug || !(m.code === 'forbidden' || m.code === 'demo_end');
+      var take = document.getElementById('fh-take');
+      take.hidden = m.code !== 'busy' && m.code !== 'moved';
+      take.textContent = m.code === 'moved' ? 'Продовжити тут' : 'Вести гру тут';
       var setup = document.getElementById('fh-setup');
       setup.hidden = !(m.code === 'setup' && opts.setupLink);
       if (!setup.hidden) { setup.href = opts.setupLink.href; setup.textContent = opts.setupLink.text; }
@@ -57,16 +62,17 @@
       try { ws.close(); } catch (e) { /* ignore */ }
     }
     function connect() {
-      ws = new WebSocket(WS(game));
+      var me = ws = new WebSocket(WS(game));
       ws.onopen = function () {
         status.textContent = 'підключено';
         var hello = helloNow(); if (demoSlug) hello.guestDemo = true; else saveKey = 'funhost_host_' + game + (hello.quiz ? '_' + hello.quiz : '');
         var saved = {}; try { saved = JSON.parse(localStorage.getItem(saveKey) || '{}'); } catch (e) { /* ignore */ }
-        ws.send(JSON.stringify(Object.assign({ t: 'host', room: saved.id, key: saved.key }, hello)));
+        ws.send(JSON.stringify(Object.assign({ t: 'host', room: saved.id, key: saved.key, takeover: takeover }, hello)));
       };
       ws.onmessage = function (e) {
         var m = JSON.parse(e.data);
         if (m.t === 'room') {
+          takeover = false;
           try { localStorage.setItem(saveKey, JSON.stringify({ id: m.id, key: m.key })); } catch (err) { /* ignore */ }
           var url = location.origin + '/games/' + game + '/play.html?r=' + m.id;
           if (window.qrcode && document.getElementById('qr')) {
@@ -88,7 +94,7 @@
         }
         if (m.t === 'err') showGate(m);
       };
-      ws.onclose = function () { if (noReconnect) return; status.textContent = 'зв’язок втрачено, підключаюсь…'; setTimeout(connect, 1500); };
+      ws.onclose = function () { if (noReconnect || me !== ws) return; status.textContent = 'зв’язок втрачено, підключаюсь…'; setTimeout(connect, 1500); };
     }
     var send = function (o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
     var ui = function (o) { uiNow = Object.assign({}, uiNow, o); send({ t: 'ui', ui: uiNow }); };
