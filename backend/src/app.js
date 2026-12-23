@@ -19,6 +19,8 @@ const { createDjRouter } = require("./routes/dj");
 const { createDjFormsRouter } = require("./routes/djForms");
 const { createNotifier } = require("./lib/djForm");
 const { createMusic } = require("./lib/music");
+const { createStorage } = require("./lib/storage");
+const { createDjFiles } = require("./lib/djFiles");
 const { createHostPagesRouter } = require("./routes/hostPages");
 const { findPublicPage, withMeta, SAMPLE_SLUG } = require("./lib/hostPage");
 const catalogRouter = require("./modules/catalog/catalog");
@@ -39,11 +41,13 @@ const gameHelmet = helmet({
 });
 // Обкладинки пісень (розділ «Для діджея») приходять із каталогів Deezer та Apple.
 const covers = ["https://*.dzcdn.net", "https://*.mzstatic.com"];
-const siteHelmet = helmet({ contentSecurityPolicy: { directives: { imgSrc: ["'self'", "data:", ...covers] } } });
+// Власні пісні в анкетах: браузер надсилає їх прямо у сховище й звідти ж слухає.
+const siteHelmetFor = (origin) => helmet({ contentSecurityPolicy: { directives: { imgSrc: ["'self'", "data:", ...covers], ...(origin && { connectSrc: ["'self'", origin], mediaSrc: ["'self'", origin] }) } } });
 // Великий екран діджея: власне відео з комп'ютера відкривається як blob:.
 const djHelmet = helmet({ contentSecurityPolicy: { directives: { imgSrc: ["'self'", "data:", "blob:", ...covers], mediaSrc: ["'self'", "blob:"] } } });
 
-function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false, staticDir, admins = [], telegramToken, telegramWebhookSecret, telegramApi, music = createMusic() }) {
+function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false, staticDir, admins = [], telegramToken, telegramWebhookSecret, telegramApi, music = createMusic(), storage = createStorage() }) {
+  const siteHelmet = siteHelmetFor(storage.origin);
   const app = express();
   const bot = createBot({ token: telegramToken, api: telegramApi });
   const channel = createChannel({ prisma, bot });
@@ -69,7 +73,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use(express.json({ limit: "10kb" }));
 
   app.get("/api/health", (req, res) => {
-    res.json({ status: "ok", platform: "FunHost", message: "API is running" });
+    res.json({ status: "ok", platform: "FunHost", message: "API is running", storage: storage.status });
   });
 
   // Приєднання за кодом: який грі належить відкрита кімната (без жодних даних про гравців).
@@ -112,7 +116,8 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use("/api/host-pages", hostPages.router);
   app.get("/demo/:game", ...hostPages.openDemo);
   app.locals.djNotifier = createNotifier({ prisma, bot, frontendUrl });
-  app.use("/api/dj", createDjFormsRouter({ prisma, jwtSecret, admins, music, notifier: app.locals.djNotifier }));
+  app.locals.djFiles = createDjFiles({ prisma, storage, jwtSecret });
+  app.use("/api/dj", createDjFormsRouter({ prisma, jwtSecret, admins, music, notifier: app.locals.djNotifier, files: app.locals.djFiles }));
   app.use("/api/dj", createDjRouter({ prisma, jwtSecret, admins, bot, music, isProduction }));
   app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction, admins }));
   app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins, monitor }));

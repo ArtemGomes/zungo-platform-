@@ -14,7 +14,7 @@ const listName = (form, key) => (key === 'stop' ? 'Стоп-лист' : form.typ
 const where = (form, id, v) => (form.exits.includes(id) ? (v.at || ['cer', 'hall']).map((p, i) => (i ? PLACES[p].toLowerCase() : PLACES[p])).join(' і ') : '')
 
 function asText(form) {
-  const song = (s) => (s.link ? `${s.title}: ${s.link}` : s.artist ? `${s.artist} - ${s.title}` : s.title)
+  const song = (s) => (s.file ? `${s.title} (файл замовника)` : s.link ? `${s.title}: ${s.link}` : s.artist ? `${s.artist} - ${s.title}` : s.title)
   const out = [form.names, fullDate(form.date), form.place].filter(Boolean)
   for (const [name, moms] of form.groups) {
     const rows = moms.filter(([id]) => form.mom[id]?.song).map(([id, title]) => { const v = form.mom[id]; return `${title}: ${[song(v.song), where(form, id, v), v.note].filter(Boolean).join('. ')}` })
@@ -34,13 +34,14 @@ function CopyButton({ text, children, className }) {
   return <button type="button" className={className} onClick={copy}>{done ? 'Скопійовано' : children}</button>
 }
 
-function Song({ song, label, place, note, fresh, open = true }) {
+function Song({ song, src, label, place, note, fresh, open = true }) {
   return (
     <li className={label ? 'dj-song-row with-label' : 'dj-song-row'}>
       {label && <div className="dj-moment">{label}{place && <small>{place}</small>}{fresh && <small className="dj-fresh">Змінено</small>}</div>}
-      {song.cover ? <img className="dj-art" src={song.cover} alt="" loading="lazy" /> : <span className="dj-art" aria-hidden="true">{song.link ? '♪' : (song.artist || song.title).slice(0, 1).toUpperCase()}</span>}
-      <div className="dj-song"><b>{song.title}</b>{song.artist && <p>{song.artist}</p>}{!label && fresh && <small className="dj-fresh">Нове</small>}{note && <p className="dj-song-note">{note}</p>}</div>
-      {open && (song.link ? <a className="dj-open" href={song.link} target="_blank" rel="noopener noreferrer">Відкрити</a> : <a className="dj-spotify" href={spotify(song)} target="_blank" rel="noopener noreferrer" aria-label={`Відкрити в Spotify: ${song.title}`}>Spotify</a>)}
+      {song.cover ? <img className="dj-art" src={song.cover} alt="" loading="lazy" /> : <span className="dj-art" aria-hidden="true">{song.link || song.file ? '♪' : (song.artist || song.title).slice(0, 1).toUpperCase()}</span>}
+      <div className="dj-song"><b>{song.title}</b>{song.artist && <p>{song.artist}</p>}{song.file && <p>Файл замовника, {Math.max(0.1, song.file.size / 1048576).toFixed(1).replace('.', ',')} МБ</p>}{song.expired && <p>Файл видалено після свята</p>}{!label && fresh && <small className="dj-fresh">Нове</small>}{note && <p className="dj-song-note">{note}</p>}</div>
+      {open && !song.expired && (song.file ? <a className="dj-open" href={`${src}?download=1`}>Завантажити</a> : song.link ? <a className="dj-open" href={song.link} target="_blank" rel="noopener noreferrer">Відкрити</a> : <a className="dj-spotify" href={spotify(song)} target="_blank" rel="noopener noreferrer" aria-label={`Відкрити в Spotify: ${song.title}`}>Spotify</a>)}
+      {song.file && <audio controls preload="none" src={src} aria-label={`Послухати: ${song.title}`} />}
     </li>
   )
 }
@@ -73,6 +74,7 @@ function FormView({ id, back, telegram }) {
   // Ключ зміни в списку складає сервер, тому шукаємо за текстом запису.
   const freshSong = (key, s) => form.changes.some((c) => c.k.startsWith(`${key}:`) && c.t.includes(s.link || `«${s.title}»`))
   const moms = form.groups.flatMap(([, l]) => l)
+  const fileUrl = (s) => `/api/dj/mine/forms/${form.id}/file/${s.id}`
   const missing = moms.filter(([m]) => !form.mom[m]?.song && !form.mom[m]?.off).map(([, n]) => n)
   const off = moms.filter(([m]) => form.mom[m]?.off).map(([, n]) => n)
   return (
@@ -86,8 +88,8 @@ function FormView({ id, back, telegram }) {
       <div className="dj-form-cols">
         <div>
           {!form.type && <p className="dj-empty">Замовник ще не заповнив анкету. Надішліть йому посилання:<br /><b>{link(form)}</b></p>}
-          {form.groups.map(([name, list]) => { const rows = list.filter(([m]) => form.mom[m]?.song); return rows.length > 0 && <section key={name}><h3>{name}</h3><ul>{rows.map(([m, title]) => <Song key={m} label={title} song={form.mom[m].song} note={form.mom[m].note} place={where(form, m, form.mom[m])} fresh={fresh(`m:${m}`)} />)}</ul></section> })}
-          {form.type && ['want', 'stop'].map((key) => <section key={key}><h3>{listName(form, key)}{form[key].length > 0 && ` (${form[key].length})`}</h3>{form[key].length ? <ul>{form[key].map((s) => <Song key={s.id} song={s} fresh={freshSong(key, s)} open={key === 'want' || Boolean(s.link)} />)}</ul> : <p className="dj-note">Поки порожньо.</p>}</section>)}
+          {form.groups.map(([name, list]) => { const rows = list.filter(([m]) => form.mom[m]?.song); return rows.length > 0 && <section key={name}><h3>{name}</h3><ul>{rows.map(([m, title]) => <Song key={form.mom[m].song.id} label={title} song={form.mom[m].song} src={fileUrl(form.mom[m].song)} note={form.mom[m].note} place={where(form, m, form.mom[m])} fresh={fresh(`m:${m}`)} />)}</ul></section> })}
+          {form.type && ['want', 'stop'].map((key) => <section key={key}><h3>{listName(form, key)}{form[key].length > 0 && ` (${form[key].length})`}</h3>{form[key].length ? <ul>{form[key].map((s) => <Song key={s.id} song={s} src={fileUrl(s)} fresh={freshSong(key, s)} open={key === 'want' || Boolean(s.link)} />)}</ul> : <p className="dj-note">Поки порожньо.</p>}</section>)}
           {form.style && <section><h3>Виконавці та стилі</h3><p className="dj-wish">{form.style}</p></section>}
           {form.text && <section><h3>Побажання</h3><p className="dj-wish">{form.text}</p></section>}
         </div>

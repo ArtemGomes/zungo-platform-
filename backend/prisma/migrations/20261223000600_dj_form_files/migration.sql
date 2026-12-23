@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "DjForm" ADD COLUMN "hasFiles" BOOLEAN NOT NULL DEFAULT false;

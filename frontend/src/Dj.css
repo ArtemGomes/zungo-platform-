@@ -126,3 +126,4 @@
   .dj-event .dj-tag { grid-column: 2; justify-self: start; }
   .dj-new label, .dj-new button { flex: 1 1 100%; }
 }
+.dj-song-row audio { grid-column: 1 / -1; width: 100%; height: 40px; }

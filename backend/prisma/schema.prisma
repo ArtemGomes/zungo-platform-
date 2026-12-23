@@ -459,6 +459,7 @@ model DjForm {
   changes   Json // чого діджей ще не переглянув
   version   Int       @default(0) // анкету можуть правити двоє одночасно
   notifyAt  DateTime? // коли надіслати зміни в Telegram
+  hasFiles  Boolean   @default(false) // є власні пісні у сховищі R2
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 

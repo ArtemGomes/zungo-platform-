@@ -97,10 +97,22 @@
 Знайдіть пісню ще раз і виберіть її зі списку.=Search for the song again and pick it from the list.
 Забагато запитів. Спробуйте за хвилину.=Too many requests. Try again in a minute.
 Ця анкета більше не працює. Напишіть своєму діджею.=This form no longer works. Please write to your DJ.
+Завантажити свою пісню=Upload your own track
+Підійде ваш уривок, ремікс чи нарізка: MP3, WAV або M4A, до 50 МБ.=A cut, remix or edit is fine: MP3, WAV or M4A, up to 50 MB.
+Свій файл=Your file
+МБ=MB
+Файл видалено після свята=File removed after the event
+Завантажуємо:=Uploading:
+Скасувати=Cancel
+Це не схоже на пісню. Оберіть файл MP3, WAV або M4A.=This does not look like a track. Choose an MP3, WAV or M4A file.
+Файл завеликий. Оберіть пісню до 50 МБ.=The file is too large. Choose a track under 50 MB.
+Файл не завантажився. Спробуйте ще раз.=The file did not upload. Try again.
+Можна завантажити до 10 своїх пісень.=You can upload up to 10 of your own tracks.
+Завантаження зараз не працює. Спробуйте пізніше.=Uploads are not working right now. Try later.
 Не вийшло. Спробуйте ще раз.=That did not work. Try again.`.split('\n').map((l) => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1)] }))
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
   const store = { get: (k) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch { /* сховище недоступне */ } } }
-  const S = { d: null, dj: '', view: 'form', add: null, q: '', found: null, err: '', draft: '', lang: store.get('fh-lang') || (/^(uk|ru)/.test(navigator.language || 'uk') ? 'uk' : 'en') }
+  const S = { d: null, dj: '', view: 'form', add: null, q: '', found: null, err: '', draft: '', files: false, up: null, lang: store.get('fh-lang') || (/^(uk|ru)/.test(navigator.language || 'uk') ? 'uk' : 'en') }
   const t = (s) => (S.lang === 'en' && EN[s]) || s
   const TYPES = { wedding: ['Весілля', 'Улюблені пісні, виходи, танці, традиції та стоп-лист'], birthday: ['День народження', 'Короткий список: бажані пісні та стоп-лист'], corporate: ['Корпоратив', 'Короткий список: бажані пісні та стоп-лист'] }
   const PLACES = { cer: 'На церемонії', hall: 'У залі' }
@@ -120,7 +132,7 @@
   let chain = Promise.resolve()
   const send = (body) => (chain = chain.then(async () => {
     const r = await call('', body)
-    if (r.ok) { S.d = r.data.form; S.dj = r.data.dj }
+    if (r.ok) { S.d = r.data.form; S.dj = r.data.dj; S.files = r.data.files }
     return r
   }))
   const reason = (r) => t(r.data.error || 'Не вийшло. Спробуйте ще раз.')
@@ -149,8 +161,9 @@
   const val = (key) => (dirty.has(key) ? dirty.get(key) : key.startsWith('note:') ? S.d.mom[key.slice(5)]?.note : S.d[key]) || ''
 
   /* ---- вигляд ---- */
-  const art = (x) => (x.cover ? `<img class="art" src="${esc(x.cover)}" alt="" loading="lazy">` : `<span class="art" aria-hidden="true">${x.link ? '♪' : esc((x.artist || x.title || '?')[0].toUpperCase())}</span>`)
-  const song = (x) => `${art(x)}<span class="tt"><b>${esc(x.title)}</b><small>${x.link ? t('Посилання') : esc(x.artist)}</small></span>`
+  const art = (x) => (x.cover ? `<img class="art" src="${esc(x.cover)}" alt="" loading="lazy">` : `<span class="art" aria-hidden="true">${x.link || x.file ? '♪' : esc((x.artist || x.title || '?')[0].toUpperCase())}</span>`)
+  const mb = (n) => Math.max(0.1, n / 1048576).toFixed(1).replace('.', S.lang === 'en' ? '.' : ',')
+  const song = (x) => `${art(x)}<span class="tt"><b>${esc(x.title)}</b><small>${x.link ? t('Посилання') : x.file ? `${t('Свій файл')}, ${mb(x.file.size)} ${t('МБ')}` : x.expired ? t('Файл видалено після свята') : esc(x.artist)}</small></span>`
   const back = () => `<button class="back" data-a="form">${BACK}${t('Назад')}</button>`
   const err = () => (S.err ? `<p class="err" role="alert">${esc(S.err)}</p>` : '')
   const field = (n, label, attrs = '') => `<label class="fld">${t(label)}<input data-f="${n}" value="${esc(val(n))}" ${attrs}></label>`
@@ -180,7 +193,7 @@
       <button class="main" data-a="done">${t('Готово')}</button><button class="quiet" data-a="retype">${t('Змінити тип свята')}</button>`
     },
     own: () => `${back()}<h1>${t('Свій момент')}</h1><form data-form="own"><label class="fld">${t('Що відбувається')}<input name="name" required maxlength="60" placeholder="${t('Наприклад: сюрприз від друзів')}"></label>${err()}<button class="main">${t('Додати')}</button></form>`,
-    add: () => `${back()}<h1>${S.add.id ? esc(momName(S.add.id)) : listName(S.add.k)}</h1><label class="fld">${t('Назва або виконавець')}<input id="q" type="search" enterkeyhint="search" autocomplete="off" maxlength="80" value="${esc(S.q)}"></label><div id="res">${results()}</div>${S.add.k ? `<button class="main" data-a="form">${t('Готово')}</button>` : ''}`,
+    add: () => `${back()}<h1>${S.add.id ? esc(momName(S.add.id)) : listName(S.add.k)}</h1><label class="fld">${t('Назва або виконавець')}<input id="q" type="search" enterkeyhint="search" autocomplete="off" maxlength="80" value="${esc(S.q)}"></label><div id="res">${results()}</div><div id="up">${S.add.k === 'stop' || !S.files ? '' : upload()}</div>${S.add.k ? `<button class="main" data-a="form">${t('Готово')}</button>` : ''}`,
     pl: () => `${back()}<h1>${t('Список або плейлист')}</h1><p>${t('Вставте посилання на свій плейлист або список пісень, кожну з нового рядка.')}</p><form data-form="pl"><label class="fld">${t('Посилання або пісні')}<textarea name="t" rows="8" required maxlength="8000" placeholder="Океан Ельзи - Обійми&#10;ABBA - Dancing Queen">${esc(S.draft)}</textarea></label>${err()}<button class="main">${t('Додати в анкету')}</button></form><p class="hint">${t('Плейлист має бути відкритим для всіх: діджей відкриє його за посиланням.')}</p>`,
     done: () => `<h1>${t('Дякуємо, все збережено')}</h1><p>${t('Ваші відповіді побачить')} ${esc(S.dj)}. ${t('Збережіть посилання: за ним анкету можна змінити до самого свята.')}</p><p class="saved">${esc(location.host + location.pathname)}</p><button class="main" data-a="copy">${t('Скопіювати посилання')}</button><button class="ghost" data-a="form">${t('Повернутися до анкети')}</button>`,
   }
@@ -194,6 +207,33 @@
       return `<button class="hit" data-a="take" data-i="${i}" ${on ? 'data-on disabled' : ''}>${song(x)}<span class="plus">${t(on ? 'Додано' : k ? 'Додати' : 'Обрати')}</span></button>`
     }).join('') + `<button class="ghost words" data-a="words">${t('Записати своїми словами:')} ${esc(q)}</button>`
   }
+  const upload = () => (S.up
+    ? `<div class="saved" role="status"><b>${t('Завантажуємо:')} ${esc(S.up.name)}</b><progress max="100" value="${S.up.pct}"></progress><button class="quiet" data-a="stop">${t('Скасувати')}</button></div>`
+    : `<label class="ghost up">${t('Завантажити свою пісню')}<input type="file" id="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg,.aif,.aiff"></label><p class="hint">${t('Підійде ваш уривок, ремікс чи нарізка: MP3, WAV або M4A, до 50 МБ.')}</p>`)
+  const showUpload = () => { const el = document.getElementById('up'); if (el) el.innerHTML = upload() }
+  // Файл іде з телефона прямо у сховище; анкета отримує лише квиток на нього.
+  async function sendFile(file) {
+    const up = S.up = { name: file.name, pct: 0, xhr: new XMLHttpRequest() }, add = S.add
+    showUpload()
+    const over = (text) => { if (S.up !== up) return; S.up = null; showUpload(); if (text) toast(text) }
+    const r = await call('/upload', { name: file.name, size: file.size })
+    if (S.up !== up) return
+    if (!r.ok) { over(reason(r)); return }
+    const ok = await new Promise((done) => {
+      const x = up.xhr
+      x.open('PUT', r.data.url)
+      x.upload.onprogress = (e) => { up.pct = Math.round(e.loaded / e.total * 100); const bar = document.querySelector('#up progress'); if (bar) bar.value = up.pct }
+      x.onload = () => done(x.status === 200); x.onerror = x.onabort = () => done(false); x.send(file)
+    })
+    if (S.up !== up) return
+    if (!ok) { over(t('Файл не завантажився. Спробуйте ще раз.')); return }
+    const saved = await send(add.id ? { op: 'song', mom: add.id, song: { file: r.data.ticket } } : { op: 'add', list: add.k, song: { file: r.data.ticket } })
+    if (S.up !== up) { if (saved.ok && S.view === 'form') keep(); return }
+    S.up = null
+    if (saved.ok) go('form'); else showUpload()
+    toast(saved.ok ? t('Пісню збережено') : reason(saved))
+  }
+  const cancel = () => { const up = S.up; S.up = null; if (up) up.xhr.abort() }
   function draw() {
     // Те, що людина саме набирає, переживає перемальовування разом із курсором.
     const a = document.activeElement, key = a?.dataset?.f || (a?.id === 'q' ? '#q' : ''), sel = key && a.type !== 'date' ? [a.selectionStart, a.selectionEnd] : null
@@ -207,6 +247,7 @@
   function go(view) {
     const from = S.view
     if (from === 'form') pos = scrollY
+    cancel()
     S.view = view; S.err = ''; S.q = ''; S.found = null; seq++
     draw(); scrollTo(0, view === 'form' && from !== 'done' && from !== 'type' ? pos : 0)
     root.querySelector(view === 'add' ? '#q' : view === 'own' || view === 'pl' ? 'form :is(input,textarea)' : 'none')?.focus({ preventScroll: true })
@@ -238,6 +279,7 @@
     try { await navigator.clipboard.writeText(url); toast(t('Посилання скопійовано')) } catch { prompt(t('Скопіювати посилання'), url) }
   }
   const A = {
+    stop: () => { cancel(); showUpload() },
     lang: () => { S.lang = S.lang === 'en' ? 'uk' : 'en'; store.set('fh-lang', S.lang); keep() },
     type: (d) => act({ op: 'type', type: d.k }, () => go('form')), retype: () => go('type'), form: () => go('form'),
     done: async () => { if (await flush()) go('done') }, own: () => go('own'), pl: () => go('pl'), copy, retry: () => { toast(''); flush() },
@@ -252,7 +294,9 @@
     const key = e.target.dataset.f
     if (key) { dirty.set(key, e.target.value); clearTimeout(typing); typing = setTimeout(flush, 1500) }
   })
-  document.addEventListener('change', (e) => { if (e.target.dataset.f && dirty.has(e.target.dataset.f)) flush() })
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'file') { if (e.target.files[0]) sendFile(e.target.files[0]); return }
+    if (e.target.dataset.f && dirty.has(e.target.dataset.f)) flush() })
   document.addEventListener('visibilitychange', () => { if (document.hidden) for (const key of dirty.keys()) call('', textOp(key), { keepalive: true }) })
   document.addEventListener('submit', (e) => {
     e.preventDefault()
@@ -264,7 +308,7 @@
   async function start() {
     root.innerHTML = `<p class="hint" role="status">${t('Завантаження…')}</p>`
     const r = await call('')
-    if (r.ok) { S.d = r.data.form; S.dj = r.data.dj; draw(); return }
+    if (r.ok) { S.d = r.data.form; S.dj = r.data.dj; S.files = r.data.files; draw(); return }
     root.innerHTML = `<p class="err" role="alert">${esc(r.status ? reason(r) : t('Не вийшло. Спробуйте ще раз.'))}</p>${r.status === 404 ? '' : `<button class="main" id="again">${t('Спробувати ще раз')}</button>`}`
     document.getElementById('again')?.addEventListener('click', start)
   }
