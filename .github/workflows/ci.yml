@@ -43,3 +43,15 @@ jobs:
             backend/package-lock.json
       # Та сама команда збірки, що й у кореневому package.json для Railway.
       - run: npm run build
+
+  desktop-tests:
+    name: Тести застосунку
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # Тести не потребують Electron, тож залежності не встановлюємо.
+      - run: npm --prefix desktop test

@@ -1,0 +1,72 @@
+{
+  "name": "funhost-desktop",
+  "productName": "FunHost",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FunHost для комп'ютера: сайт в окремому вікні, ігри одразу на проєкторі",
+  "author": "FunHost",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "publish": null,
+    "appId": "app.funhost.desktop",
+    "productName": "FunHost",
+    "files": [
+      "src/**/*"
+    ],
+    "electronLanguages": [
+      "uk",
+      "en",
+      "en-US"
+    ],
+    "artifactName": "FunHost-${os}-${arch}.${ext}",
+    "mac": {
+      "category": "public.app-category.entertainment",
+      "icon": "build/icon-mac.png",
+      "minimumSystemVersion": "13.0",
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "extendInfo": {
+        "CFBundleDevelopmentRegion": "uk",
+        "NSMicrophoneUsageDescription": "Щоб фон на екрані діджея рухався під музику в залі. Звук ніде не записується.",
+        "NSAudioCaptureUsageDescription": "Щоб фон на екрані діджея рухався під музику з комп’ютера. Звук ніде не записується."
+      }
+    },
+    "win": {
+      "icon": "build/icon-win.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "installerLanguages": [
+        "uk_UA",
+        "en_US"
+      ],
+      "artifactName": "FunHost-Setup.${ext}"
+    }
+  }
+}
