@@ -36,6 +36,7 @@ function fakePrisma() {
     subscription: table(db.subs, "s"),
     payment: table(db.payments, "pay", { status: "PENDING", currency: "UAH", pageUrl: null, subscriptionId: null }),
     plan: { upsert: async ({ where, create }) => db.plans.find((p) => p.code === where.code) ?? (db.plans.push({ id: `p${++seq}`, ...create }), db.plans.at(-1)) },
+    promoRedemption: { findMany: async () => [] },
     trialUsage: { findUnique: async () => null },
     auditLog: { create: async ({ data }) => { db.audit.push({ id: `a${++seq}`, createdAt: new Date(), ...data }); }, findMany: async ({ where }) => db.audit.filter((a) => match(a, where)) },
     $queryRaw: async () => [],
