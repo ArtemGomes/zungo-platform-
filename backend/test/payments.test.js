@@ -104,7 +104,7 @@ run("a paid order opens the plan exactly once even when the message repeats", {}
   const p = await buy("MONTH");
   assert.equal(p.pageUrl, "https://pay.example/1");
   const form = wfp.forms[0];
-  assert.deepEqual([form.amount, form.merchantDomainName, form.returnUrl, form.serviceUrl], ["749", "site.example", `https://site.example/pay/${p.id}`, "https://site.example/api/payments/wayforpay/notice"]);
+  assert.deepEqual([form.amount, form.merchantDomainName, form.returnUrl, form.serviceUrl], ["2380", "site.example", `https://site.example/pay/${p.id}`, "https://site.example/api/payments/wayforpay/notice"]);
   assert.equal((await getAccess(prisma, "u1")).active, false, "no access before payment");
 
   await hook(1, "InProcessing");
@@ -119,7 +119,7 @@ run("a paid order opens the plan exactly once even when the message repeats", {}
   assert.equal(mails.length, 1);
   assert.equal((await call(`/payments/${p.id}`, user)).json.payment.status, "PAID");
   const { purchases } = (await call("/auth/purchases", user)).json;
-  assert.deepEqual(purchases.map((x) => [x.name, x.priceUah]), [["Місяць", 749]]);
+  assert.deepEqual(purchases.map((x) => [x.name, x.priceUah]), [["Місяць", 2380]]);
 });
 
 run("day pass bought online waits for the first launch", {}, async ({ prisma, buy, hook }) => {
@@ -148,7 +148,7 @@ run("forged messages and wrong amounts open nothing", {}, async ({ prisma, wfp, 
 run("checkout needs sign-in, consent and a known plan; unfinished payment is reused", {}, async ({ wfp, user, call, buy }) => {
   assert.equal((await call("/payments/checkout", null, { kind: "DAY", consent: true })).status, 401);
   assert.equal((await call("/payments/checkout", user, { kind: "DAY" })).status, 400);
-  assert.equal((await call("/payments/checkout", user, { kind: "WEEK", consent: true })).status, 400);
+  assert.equal((await call("/payments/checkout", user, { kind: "DECADE", consent: true })).status, 400);
   const first = await buy("DAY"); const second = await buy("DAY");
   assert.equal(first.id, second.id);
   assert.equal(wfp.forms.length, 1);

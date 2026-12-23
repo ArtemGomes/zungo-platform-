@@ -7,7 +7,7 @@ const SWEEP_MIN_AGE_MS = 10 * 60 * 1000;
 const SWEEP_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 const ABANDONED_MS = 2 * 60 * 60 * 1000; // сторінка оплати діє годину, далі платити вже нічого
 
-const PLAN_NAMES = { DAY: "День", MONTH: "Місяць", YEAR: "Рік" };
+const PLAN_NAMES = { DAY: "День", WEEK: "Тиждень", MONTH: "Місяць", YEAR: "Рік" };
 const fmtDate = (d) => new Date(d).toLocaleDateString("uk-UA", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Kyiv" });
 
 // Оплата доступу на сайті. provider: клієнт платіжного сервісу (lib/wayforpay.js).

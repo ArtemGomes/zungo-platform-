@@ -3,8 +3,8 @@ import { api } from './api'
 import { ChannelPanel } from './Channel'
 import './Channel.css'
 
-const kinds = [['DAY', 'День'], ['MONTH', 'Місяць'], ['YEAR', 'Рік']]
-const kindName = { DAY: 'День', MONTH: 'Місяць', YEAR: 'Рік' }
+const kinds = [['DAY', 'День'], ['WEEK', 'Тиждень'], ['MONTH', 'Місяць'], ['YEAR', 'Рік']]
+const kindName = { DAY: 'День', WEEK: 'Тиждень', MONTH: 'Місяць', YEAR: 'Рік' }
 const fmt = (value) => (value ? new Date(value).toLocaleString('uk-UA', { dateStyle: 'medium', timeStyle: 'short' }) : '—')
 
 function accessText(user) {

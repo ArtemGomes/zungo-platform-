@@ -29,6 +29,9 @@ const schemas = {
   changeEmail: z.object({ newEmail: email, password: z.string().min(1).max(72) }),
 };
 
+// Ціни до 23.12.2026: у старих записах журналу суми немає.
+const OLD_PRICES = { DAY: 249, MONTH: 749, YEAR: 4990 };
+
 function publicUser(user) {
   return { id: user.id, email: user.email, name: user.name, emailVerified: Boolean(user.emailVerifiedAt) };
 }
@@ -151,7 +154,7 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
     res.json({ purchases: rows.map((r) => {
       const kind = r.metadata && r.metadata.kind;
       const def = PLANS[kind] || {};
-      return { id: r.id, kind, name: { DAY: "День", MONTH: "Місяць", YEAR: "Рік" }[kind] || def.name || kind, priceUah: r.metadata?.amountUah || def.priceUah || null, at: r.createdAt };
+      return { id: r.id, kind, name: { DAY: "День", WEEK: "Тиждень", MONTH: "Місяць", YEAR: "Рік" }[kind] || def.name || kind, priceUah: r.metadata?.amountUah || OLD_PRICES[kind] || null, at: r.createdAt };
     }) });
   });
 

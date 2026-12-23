@@ -24,6 +24,7 @@ enum DeviceStatus {
 
 enum PlanInterval {
   DAY
+  WEEK
   MONTH
   YEAR
 }

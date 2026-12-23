@@ -66,6 +66,16 @@ test("month and year grants start now and extend instead of overlapping", async 
   assert.equal(prisma.db.audit.filter((a) => a.action === "admin.grant").length, 3);
 });
 
+test("week grant lasts seven days and stacks after current access", async () => {
+  const prisma = fakePrisma(); addUser(prisma, "u1", "a@x.com");
+  const now = new Date("2026-12-28T12:00:00Z");
+  const w = await grant(prisma, { userId: "u1", kind: "WEEK", by: "admin" }, now);
+  assert.deepEqual([w.status, w.endsAt.toISOString()], ["ACTIVE", "2027-01-04T12:00:00.000Z"]);
+  const w2 = await grant(prisma, { userId: "u1", kind: "WEEK", by: "admin" }, now);
+  assert.equal(w2.startsAt.getTime(), w.endsAt.getTime());
+  assert.equal(prisma.db.audit[0].metadata.amountUah, 870, "the price at the time of sale is kept");
+});
+
 async function start({ admins = ["boss@x.com"] } = {}) {
   const prisma = fakePrisma();
   const boss = addUser(prisma, "boss", "boss@x.com");
@@ -93,7 +103,7 @@ test("admin API: only admins can list users, grant and revoke access", async () 
     assert.equal(list.json.users[0].access.active, false);
 
     assert.equal((await call("/admin/users/u1/grant", user, { kind: "YEAR" })).status, 403);
-    assert.equal((await call("/admin/users/u1/grant", boss, { kind: "WEEK" })).status, 400);
+    assert.equal((await call("/admin/users/u1/grant", boss, { kind: "DECADE" })).status, 400);
     const g = await call("/admin/users/u1/grant", boss, { kind: "MONTH" });
     assert.equal(g.status, 201);
     assert.equal(g.json.user.access.active, true);
