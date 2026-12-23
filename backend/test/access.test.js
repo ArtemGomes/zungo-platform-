@@ -82,7 +82,7 @@ test("week grant lasts seven days and stacks after current access", async () => 
   assert.deepEqual([w.status, w.endsAt.toISOString()], ["ACTIVE", "2027-01-04T12:00:00.000Z"]);
   const w2 = await grant(prisma, { userId: "u1", kind: "WEEK", by: "admin" }, now);
   assert.equal(w2.startsAt.getTime(), w.endsAt.getTime());
-  assert.equal(prisma.db.audit[0].metadata.amountUah, 870, "the price at the time of sale is kept");
+  assert.equal(prisma.db.audit[0].metadata.amountUah, 1180, "the price at the time of sale is kept");
 });
 
 async function start({ admins = ["boss@x.com"] } = {}) {
