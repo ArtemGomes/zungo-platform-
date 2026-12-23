@@ -23,6 +23,14 @@ function showUrl(url, origin) {
   return `${u.origin}${u.pathname}?show=1${demo ? `&demo=${encodeURIComponent(demo)}` : ""}`;
 }
 
+// Файл гри, який у беті застосунок бере в себе замість сайту (див. ownGames.js), або null.
+function ownGameFile(url, origin) {
+  let u;
+  try { u = new URL(url); } catch { return null; }
+  const m = u.origin === origin && /^\/games\/([a-z0-9-]+\/host\.html|_shared\/funhost-game\.js)$/.exec(u.pathname);
+  return m ? m[1] : null;
+}
+
 // Куди виводити: екран, який вибрав ведучий, поки він під'єднаний, інакше визначаємо самі. Спершу шукаємо зовнішній
 // екран, де немає вікна ведучого, потім будь-який зовнішній (вікно ведучого звідти перейде). Якщо екран один, null.
 function guestDisplay(displays, hostDisplayId, pickedId) {
@@ -46,4 +54,4 @@ function isOn(win, { bounds: d }) {
 
 const nextDisplay = (displays, currentId) => displays[(displays.findIndex((d) => d.id === currentId) + 1) % displays.length];
 
-module.exports = { kindOf, showUrl, guestDisplay, screenNames, isOn, nextDisplay };
+module.exports = { kindOf, showUrl, ownGameFile, guestDisplay, screenNames, isOn, nextDisplay };

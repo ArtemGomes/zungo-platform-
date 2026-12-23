@@ -1,7 +1,7 @@
 {
   "name": "event-space-desktop",
   "productName": "Event Space",
-  "version": "1.0.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "Event Space для комп'ютера: сайт в окремому вікні, ігри одразу на проєкторі",
   "author": "Event Space",
@@ -21,7 +21,12 @@
     "appId": "app.funhost.desktop",
     "productName": "Event Space",
     "files": [
-      "src/**/*"
+      "src/**/*",
+      {
+        "from": "../frontend/public/games",
+        "to": "games",
+        "filter": ["*/host.html", "_shared/funhost-game.js"]
+      }
     ],
     "electronLanguages": [
       "uk",

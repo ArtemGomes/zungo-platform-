@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { kindOf, showUrl, guestDisplay, screenNames, isOn, nextDisplay } = require("../src/routes");
+const { kindOf, showUrl, ownGameFile, guestDisplay, screenNames, isOn, nextDisplay } = require("../src/routes");
 
 const SITE = "https://funhost.app";
 const kind = (url) => kindOf(url, SITE);
@@ -19,6 +19,14 @@ test("решта сторінок Event Space лишається звичайн�
 test("чужі адреси йдуть у систему, небезпечні блокуються", () => {
   for (const u of ["https://t.me/funhost", "mailto:support@funhost.app", "tel:+380", "https://funhost.app.evil.com/games/x/host.html", "http://funhost.app/"]) assert.equal(kind(u), "external", u);
   for (const u of ["file:///etc/passwd", "javascript:alert(1)", "smb://host/x", "не адреса"]) assert.equal(kind(u), "blocked", u);
+});
+
+test("із застосунку беруться лише сторінка ведучого та спільний скрипт", () => {
+  const own = (path) => ownGameFile(SITE + path, SITE);
+  assert.equal(own("/games/evening-quiz/host.html?show=1"), "evening-quiz/host.html");
+  assert.equal(own("/games/_shared/funhost-game.js"), "_shared/funhost-game.js");
+  for (const p of ["/games/evening-quiz/play.html", "/games/_shared/qrcode.js", "/games/x/../../etc/host.html", "/dj/screen.html"]) assert.equal(own(p), null, p);
+  assert.equal(ownGameFile("https://evil.com/games/evening-quiz/host.html", SITE), null);
 });
 
 test("адреса екрана для гостей", () => {

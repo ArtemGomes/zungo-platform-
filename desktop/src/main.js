@@ -2,6 +2,7 @@
 // а екран для гостей він виводить на проєктор кнопкою «Вивести» або клавішею V. Власної логіки ігор тут немає.
 const path = require("path");
 const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, net, powerSaveBlocker, screen, session, shell, systemPreferences } = require("electron");
+const { useOwnGames } = require("./ownGames");
 const { kindOf, showUrl, guestDisplay, screenNames, isOn, nextDisplay } = require("./routes");
 
 // Іншу адресу (наприклад, локальну копію сайту) можна задати лише під час розробки.
@@ -29,7 +30,9 @@ function createWindow(url, options = {}) {
   win.webContents.on("dom-ready", () => win.webContents.insertCSS("html{scrollbar-color:#8f86b8 #171626}").catch(() => {}));
   guard(win);
   keepOnline(win, url);
-  load(win, url);
+  // Ігри відкриваємо лише після того, як застосунок готовий віддати свої сторінки.
+  if (options.webPreferences === LIVE) useOwnGames(win.webContents, SITE).catch(() => {}).then(() => { if (!win.isDestroyed()) load(win, url); });
+  else load(win, url);
   return win;
 }
 
