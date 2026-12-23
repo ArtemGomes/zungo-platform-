@@ -10,7 +10,7 @@ const DAY = 24 * 3600 * 1000;
 // Мінімальна підробна база для Plan, Subscription, User та AuditLog.
 function fakePrisma() {
   let seq = 0;
-  const db = { users: [], plans: [], subs: [], audit: [], trials: [] };
+  const db = { users: [], plans: [], subs: [], audit: [], trials: [], devices: [] };
   const match = (row, where = {}) => Object.entries(where).every(([k, v]) => row[k] === v);
   const withPlan = (s) => ({ ...s, plan: db.plans.find((p) => p.id === s.planId) });
   return {
@@ -19,6 +19,12 @@ function fakePrisma() {
       findUnique: async ({ where }) => db.users.find((u) => match(u, where)) ?? null,
       count: async ({ where } = {}) => db.users.filter((u) => !where?.emailVerifiedAt || u.emailVerifiedAt).length,
       findMany: async ({ where }) => db.users.filter((u) => where?.createdAt?.gte ? u.createdAt >= where.createdAt.gte : true).filter((u) => !where?.email?.contains || u.email.includes(where.email.contains.toLowerCase())),
+    },
+    device: {
+      upsert: async ({ where, update, create }) => { const d = db.devices.find((x) => match(x, where)); if (d) return Object.assign(d, update); db.devices.push({ id: `d${++seq}`, status: "ACTIVE", ...create }); return db.devices.at(-1); },
+      updateMany: async ({ where, data }) => { const hit = db.devices.filter((d) => match(d, where)); hit.forEach((d) => Object.assign(d, data)); return { count: hit.length }; },
+      findMany: async ({ where: { createdAt, ...rest } }) => db.devices.filter((d) => match(d, rest) && d.createdAt > createdAt.gt),
+      groupBy: async ({ where: { createdAt, userId, status } }) => userId.in.map((id) => ({ userId: id, _count: { _all: db.devices.filter((d) => d.userId === id && d.status === status && d.createdAt > createdAt.gt).length } })).filter((r) => r._count._all),
     },
     plan: {
       upsert: async ({ where, create }) => db.plans.find((p) => p.code === where.code) ?? (db.plans.push({ id: `p${++seq}`, ...create }), db.plans.at(-1)),
@@ -89,7 +95,7 @@ async function start({ admins = ["boss@x.com"] } = {}) {
     const res = await fetch(base + path, { method: body ? "POST" : "GET", headers: { "content-type": "application/json", ...(who ? { cookie: cookie(who) } : {}) }, body: body ? JSON.stringify(body) : undefined });
     return { status: res.status, json: await res.json().catch(() => ({})) };
   };
-  return { prisma, boss, user, call, close: () => server.close() };
+  return { prisma, base, boss, user, call, close: () => server.close() };
 }
 
 test("admin API: only admins can list users, grant and revoke access", async () => {
@@ -183,5 +189,37 @@ test("admin monitor: admins only, no personal data, counts requests and games", 
     assert.equal(m.json.dbOk, true);
     assert.ok(Array.isArray(m.json.history) && m.json.history.length >= 1);
     assert.ok(!JSON.stringify(m.json).includes("@"));
+  } finally { close(); }
+});
+
+test("admin sees active logins: each sign-in counts, sign-out and expiry remove it", async () => {
+  const { prisma, base, boss, user, call, close } = await start();
+  try {
+    user.passwordHash = require("bcryptjs").hashSync("supersecret1", 4);
+    const login = async (userAgent, cookie = "") => {
+      const res = await fetch(`${base}/auth/login`, { method: "POST", headers: { "content-type": "application/json", "user-agent": userAgent, cookie }, body: JSON.stringify({ email: user.email, password: "supersecret1" }) });
+      assert.equal(res.status, 200);
+      return res.headers.get("set-cookie").split(";")[0];
+    };
+    const count = async () => (await call("/admin/users?q=client", boss)).json.users[0].logins;
+    assert.equal(await count(), 0);
+
+    const laptop = await login("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36");
+    await login("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1");
+    assert.equal(await count(), 2, "same second, two devices");
+    const again = await login("Chrome/140.0 Windows", laptop);
+    assert.equal(await count(), 2, "signing in again in the same browser replaces the old login");
+
+    const list = await call("/admin/users/u1/logins", boss);
+    assert.deepEqual(list.json.logins.map((l) => l.name).sort(), ["Chrome, Windows", "Safari, iPhone"]);
+    assert.deepEqual(list.json.games, []);
+    assert.equal(JSON.stringify(list.json).includes("tokenHash"), false);
+    assert.equal((await call("/admin/users/u1/logins", user)).status, 403, "admins only");
+    assert.equal(await count(), 3, "a cookie issued before this feature is counted from its first request");
+
+    await fetch(`${base}/auth/logout`, { method: "POST", headers: { cookie: again } });
+    assert.equal(await count(), 2);
+    for (const d of prisma.db.devices) d.createdAt = new Date(Date.now() - 8 * DAY);
+    assert.equal(await count(), 0, "cookies live 7 days");
   } finally { close(); }
 });

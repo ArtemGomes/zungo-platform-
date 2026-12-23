@@ -3,7 +3,10 @@ const { z } = require("zod");
 const { createRequireAuth } = require("../middleware/requireAuth");
 const { collectStats } = require("../lib/stats");
 const { SITE_THEMES, getSiteTheme, setSiteTheme } = require("../lib/siteTheme");
+const { countLogins, listLogins } = require("../lib/logins");
 const { PLANS, isAdmin, listSubscriptions, summarize, grant, revoke } = require("../lib/access");
+
+const { GAME_NAMES } = require("../lib/gameNames");
 
 const grantSchema = z.object({ kind: z.enum(Object.keys(PLANS)) });
 
@@ -19,7 +22,7 @@ function view(user, subs) {
   };
 }
 
-function createAdminRouter({ prisma, jwtSecret, admins, monitor }) {
+function createAdminRouter({ prisma, jwtSecret, admins, monitor, gameHub }) {
   const router = express.Router();
   const requireAuth = createRequireAuth({ prisma, jwtSecret });
   router.use(requireAuth, (req, res, next) => {
@@ -62,9 +65,17 @@ function createAdminRouter({ prisma, jwtSecret, admins, monitor }) {
       orderBy: { createdAt: "desc" },
       take: 50,
     });
+    const logins = await countLogins(prisma, users.map((u) => u.id));
     const out = [];
-    for (const u of users) out.push(view(u, await listSubscriptions(prisma, u.id)));
+    for (const u of users) out.push({ ...view(u, await listSubscriptions(prisma, u.id)), logins: logins.get(u.id) || 0 });
     res.json({ users: out });
+  });
+
+  // Активні входи акаунта та ігри, які він веде саме зараз (сторінка ведучого відкрита).
+  router.get("/users/:id/logins", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const games = gameHub.roomsOf(req.params.id).filter((r) => r.laptop).map((r) => GAME_NAMES[r.game] || r.game);
+    res.json({ logins: await listLogins(prisma, req.params.id), games });
   });
 
   router.post("/users/:id/grant", async (req, res) => {

@@ -6,10 +6,10 @@ const { z } = require("zod");
 const { generateToken, hashToken } = require("../lib/tokens");
 const { getAccess, getDemo, isAdmin, PLANS } = require("../lib/access");
 const { createRequireAuth, COOKIE_NAME } = require("../middleware/requireAuth");
+const { SESSION_TTL_MS, createLogins } = require("../lib/logins");
 
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TTL_MS = 60 * 60 * 1000;
-const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const BCRYPT_COST = 12;
 
 const email = z.string().trim().toLowerCase().email("Некоректна електронна пошта").max(254);
@@ -41,7 +41,8 @@ function publicUser(user) {
 
 function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, admins = [] }) {
   const router = express.Router();
-  const requireAuth = createRequireAuth({ prisma, jwtSecret });
+  const logins = createLogins({ prisma });
+  const requireAuth = createRequireAuth({ prisma, jwtSecret, logins });
   // Hash used to keep login timing similar when the user does not exist.
   const dummyHash = bcrypt.hashSync("funhost-dummy-password", BCRYPT_COST);
 
@@ -74,8 +75,11 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
     return count === 1 ? row : null;
   }
 
-  function setSession(res, user) {
-    const jwtToken = jwt.sign({ sub: user.id }, jwtSecret, { expiresIn: Math.floor(SESSION_TTL_MS / 1000) });
+  // jwtid робить кожен вхід унікальним, навіть якщо два пристрої увійшли в ту саму секунду.
+  async function setSession(req, res, user) {
+    const jwtToken = jwt.sign({ sub: user.id }, jwtSecret, { expiresIn: Math.floor(SESSION_TTL_MS / 1000), jwtid: generateToken() });
+    await logins.end(req.cookies?.[COOKIE_NAME]);
+    await logins.touch({ token: jwtToken, userId: user.id, userAgent: req.headers["user-agent"] });
     res.cookie(COOKIE_NAME, jwtToken, { httpOnly: true, sameSite: "lax", secure: isProduction, maxAge: SESSION_TTL_MS, path: "/" });
   }
 
@@ -131,11 +135,12 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
     if (!user.emailVerifiedAt) {
       return res.status(403).json({ code: "EMAIL_NOT_VERIFIED", error: "Підтвердіть електронну пошту перед входом" });
     }
-    setSession(res, user);
+    await setSession(req, res, user);
     res.json({ user: await fullUser(user) });
   });
 
-  router.post("/logout", (req, res) => {
+  router.post("/logout", async (req, res) => {
+    await logins.end(req.cookies?.[COOKIE_NAME]);
     res.clearCookie(COOKIE_NAME, { httpOnly: true, sameSite: "lax", secure: isProduction, path: "/" });
     res.json({ message: "Ви вийшли з акаунта" });
   });
