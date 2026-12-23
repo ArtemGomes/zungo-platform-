@@ -193,6 +193,8 @@ footer a:hover, nav a[aria-current="page"] { color: #b696ff; }
 .admin-none { color: #b6b2ca; }
 .admin-flag { color: #f0b37e; font-size: 14px; }
 .admin-subs { list-style: none; margin: 8px 0 0; padding: 0; color: #b6b2ca; font-size: 14px; }
+.admin-logins-toggle { margin-top: 8px; }
+.admin-logins strong { color: #fff; font-weight: 600; }
 .admin-actions { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
 
 .plan-card .plan-price { font-size: 34px; font-weight: 800; color: #fff; flex: 0; line-height: 1; }

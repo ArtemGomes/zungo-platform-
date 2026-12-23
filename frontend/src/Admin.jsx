@@ -14,6 +14,34 @@ function accessText(user) {
   return 'Немає доступу'
 }
 
+const loginsWord = (n) => ({ one: 'активний вхід', few: 'активні входи' })[new Intl.PluralRules('uk').select(n)] || 'активних входів'
+
+// Активні входи одного акаунта; завантажуються, коли адмін розкриває рядок.
+function UserLogins({ userId, onCount }) {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let alive = true
+    api(`/api/admin/users/${userId}/logins`).then((result) => {
+      if (!alive) return
+      if (result.ok) { setData(result.data); onCount(result.data.logins.length) }
+      else setError(result.data.error || 'Не вдалося завантажити')
+    })
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId])
+  if (error) return <p className="form-message" role="status">{error}</p>
+  if (!data) return <p className="admin-none">Завантаження…</p>
+  return (
+    <div className="admin-logins">
+      {data.games.length > 0 && <p className="admin-ok">Зараз веде: {data.games.join(', ')}</p>}
+      {data.logins.length === 0 ? <p className="admin-none">Зараз ніхто не увійшов.</p> : <ul className="admin-subs">
+        {data.logins.map((l) => <li key={l.id}><strong>{l.name}</strong> · на сайті востаннє {fmt(l.lastSeenAt)} · увійшли {fmt(l.since)}</li>)}
+      </ul>}
+    </div>
+  )
+}
+
 function Stat({ label, value, hint }) {
   return <div className="stat"><strong>{value}</strong><span>{label}</span>{hint && <small>{hint}</small>}</div>
 }
@@ -184,6 +212,7 @@ export function AdminPage() {
   const [users, setUsers] = useState(null)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [opened, setOpened] = useState(null) // акаунт, у якого розкрито активні входи
 
   async function load(q = query) {
     const result = await api(`/api/admin/users?q=${encodeURIComponent(q)}`)
@@ -199,7 +228,7 @@ export function AdminPage() {
     return () => { alive = false }
   }, [])
 
-  function replace(updated) { setUsers((list) => list.map((u) => (u.id === updated.id ? updated : u))) }
+  function replace(updated) { setUsers((list) => list.map((u) => (u.id === updated.id ? { ...u, ...updated } : u))) }
 
   async function grant(user, kind) {
     if (busy) return
@@ -250,6 +279,10 @@ export function AdminPage() {
                     </li>
                   ))}
                 </ul>}
+                <button className="text-button admin-logins-toggle" type="button" aria-expanded={opened === user.id} onClick={() => setOpened(opened === user.id ? null : user.id)}>
+                  {user.logins} {loginsWord(user.logins)} {opened === user.id ? '▴' : '▾'}
+                </button>
+                {opened === user.id && <UserLogins userId={user.id} onCount={(logins) => replace({ id: user.id, logins })} />}
               </div>
               <div className="admin-actions">
                 {kinds.map(([kind, label]) => (
