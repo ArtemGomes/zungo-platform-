@@ -171,7 +171,7 @@ async function downloadQr(url, slug) {
   const c = document.createElement('canvas'); c.width = c.height = size
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, size, size); x.fillStyle = '#000'
   for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect((k + 4) * cell, (r + 4) * cell, cell, cell)
-  const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = `funhost-${slug}.png`; a.click()
+  const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = `event-space-${slug}.png`; a.click()
 }
 
 const fields = [

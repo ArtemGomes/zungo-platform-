@@ -111,7 +111,7 @@ button.on{border-color:var(--accent);background:#2e3550;color:var(--accent)}
   <canvas id="fx" width="1280" height="720"></canvas>
   <div id="orns"></div>
   <div id="panel">
-    <div class="tag">FunHost · Ялинка гостей</div>
+    <div class="tag">Event Space · Ялинка гостей</div>
     <h1>Скануй, роби селфі й повісь себе на ялинку</h1>
     <div class="qrcard"><div class="qrbox" id="qr"></div><div><small>Код кімнати</small><div class="code" id="code">······</div><small id="link"></small></div></div>
     <div class="count"><b id="cnt">0</b><span id="cmax">з 100 прикрас</span></div>
@@ -419,7 +419,7 @@ async function savePic() {
     x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, 1080 - 64, 1920, 64);
     x.fillStyle = '#fff'; x.font = '800 30px Onest, Arial, sans-serif'; x.textAlign = 'left';
     x.fillText('Ялинка гостей · ' + S.orns.length + ' ' + (S.orns.length === 1 ? 'гість' : 'гостей') + ' · ' + new Date().toLocaleDateString('uk-UA'), 32, 1080 - 22);
-    x.textAlign = 'right'; x.fillStyle = acc; x.fillText('FunHost', 1920 - 32, 1080 - 22);
+    x.textAlign = 'right'; x.fillStyle = acc; x.fillText('Event Space', 1920 - 32, 1080 - 22);
     c.toBlob((b) => {
       if (!b) { toast('Не вдалося зберегти'); $('bSave').disabled = false; return; }
       const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'yalynka-gostey-' + new Date().toISOString().slice(0, 10) + '.png';

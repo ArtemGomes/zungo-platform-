@@ -176,7 +176,7 @@ async function library() {
   let list;
   try { list = (await api('/')).ceremonies; }
   catch (e) {
-    box.append(h('p', 'err', e.status === 401 ? 'Щоб користуватися, увійдіть у свій акаунт FunHost.' : e.message));
+    box.append(h('p', 'err', e.status === 401 ? 'Щоб користуватися, увійдіть у свій акаунт Event Space.' : e.message));
     const a = h('a', null, 'Увійти'); a.href = '/#account'; a.style.color = 'var(--yellow)'; box.append(a); return;
   }
   if (!list.length) box.append(h('p', 'msg', 'Поки що порожньо. Створіть першу церемонію.'));

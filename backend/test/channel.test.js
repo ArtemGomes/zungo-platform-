@@ -47,7 +47,7 @@ async function fakeTelegram() {
     const no = (description, parameters) => { res.statusCode = 400; res.end(JSON.stringify({ ok: false, description, parameters })); };
     if (state.next) { const f = state.next; state.next = null; return no(...f); }
     if (method === "getMe") return ok({ id: 5, username: "funhost_bot" });
-    if (method === "getChat") return ok({ id: -1001234567890, type: "channel", title: "FunHost ігри" });
+    if (method === "getChat") return ok({ id: -1001234567890, type: "channel", title: "Event Space ігри" });
     if (method === "getChatMember") return ok(state.rights);
     if (/^send/.test(method)) { messages.set(++id, p); return ok({ message_id: id }); }
     if (/^edit/.test(method)) { if (!messages.has(Number(p.message_id))) return no("Bad Request: message to edit not found"); messages.set(Number(p.message_id), p); return ok({ message_id: Number(p.message_id) }); }
@@ -116,7 +116,7 @@ test("channel: connect, publish everything, edit in place, add and delete a post
     assert.equal(r.status, 409); assert.match(r.json.error, /редагувати/);
     tg.state.rights.can_edit_messages = true;
     r = await call("/connect", "POST", { ref: "https://t.me/c/1234567890/2" });
-    assert.equal(r.json.channel.title, "FunHost ігри");
+    assert.equal(r.json.channel.title, "Event Space ігри");
 
     // Як кнопка «Опублікувати все»: навігація, пости, ще раз навігація.
     await call("/nav/publish", "POST", {});
@@ -201,7 +201,7 @@ test("channel: only a linked admin connects the channel by adding the bot", asyn
     await add(888); await wait();
     assert.equal((await s.call("/")).json.channel, null);
     await add(777); await wait();
-    assert.equal((await s.call("/")).json.channel.title, "FunHost ігри");
+    assert.equal((await s.call("/")).json.channel.title, "Event Space ігри");
   } finally { s.close(); }
 });
 
@@ -222,6 +222,26 @@ test("channel: content of the first version gets pictures, buttons and sub-secti
     assert.ok(next.some((x) => x.label === "Купити зараз")); assert.ok(!next.some((x) => x.postId === "guide-screen"), "прибрану кнопку не повертаємо");
     assert.equal(next[next.findIndex((x) => x.id === "head-dj") + 1].postId, "dj-songs");
     assert.equal((await s.call("/")).json.nav.length, next.length, "другий раз нічого не додається");
+  } finally { s.close(); }
+});
+
+test("channel: the new platform name reaches saved posts, and published pictures wait for an update", async () => {
+  const row = (o) => ({ text: "Вхід у FunHost: https://funhost.app", section: "guides", photo: null, publishedSig: "x", ...o });
+  const posts = [
+    row({ id: "a", title: "Про FunHost", image: "site:start", publishedImage: "site:start", messageId: 11, buttons: [{ label: "🌐 Відкрити FunHost", url: "https://funhost.app" }] }),
+    row({ id: "b", title: "Своє фото", image: "upload:1", publishedImage: "upload:1", messageId: 12, buttons: [] }),
+  ];
+  const nav = [{ id: "nav-a", label: "Про FunHost", half: false, postId: "a", url: "", header: false }];
+  const s = await start({ posts, channel: { chatId: "-1001", title: "Мій", username: "", navText: "**НАВІГАЦІЯ FUNHOST**", nav, navMessageId: 9, navSig: "x", seedVersion: 2 } });
+  try {
+    s.tg.messages.set(11, {}); s.tg.messages.set(12, {});
+    const { posts: [a, b], navText, nav: [button] } = (await s.call("/")).json;
+    assert.equal(a.text, "Вхід у Event Space: https://funhost.app"); assert.equal(a.title, "Про Event Space");
+    assert.deepEqual(a.buttons, [{ label: "🌐 Відкрити Event Space", url: "https://funhost.app" }]);
+    assert.equal(navText, "**НАВІГАЦІЯ EVENT SPACE**"); assert.equal(button.label, "Про Event Space");
+    assert.equal(a.state, "changed"); assert.equal(b.state, "changed");
+    for (const id of ["a", "b"]) assert.equal((await s.call(`/posts/${id}/publish`, "POST", { bulk: true })).status, 200);
+    assert.deepEqual(s.tg.calls.map((c) => c[0]).filter((m) => m.startsWith("edit")), ["editMessageMedia", "editMessageCaption"], "готову картинку замінено на місці, своє фото лишилося");
   } finally { s.close(); }
 });
 

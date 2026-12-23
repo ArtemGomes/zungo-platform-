@@ -366,7 +366,7 @@ function BlockRow({ block, index, count, row, games, owner, set, remove, move })
         <form className="tm-new-item" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { addItem(newItem(draft.trim())); setDraft('') } }}>
           <input value={draft} maxLength={200} list="tm-ideas" placeholder="Додати пункт і натиснути Enter" aria-label="Новий пункт" onChange={(e) => setDraft(e.target.value)} />
           {draft.trim() && <button type="submit">Додати</button>}
-          {games.length > 0 && <select value="" aria-label="Додати гру FunHost" onChange={(e) => { const g = games.find((x) => x.id === e.target.value); if (g) addItem(newItem(g.name, { game: g.id })) }}><option value="">+ Гра FunHost</option>{games.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>}
+          {games.length > 0 && <select value="" aria-label="Додати гру Event Space" onChange={(e) => { const g = games.find((x) => x.id === e.target.value); if (g) addItem(newItem(g.name, { game: g.id })) }}><option value="">+ Гра Event Space</option>{games.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>}
           {!block.place && !placeOpen && <button type="button" className="tm-ghost" onClick={() => setPlaceOpen(true)}>+ Місце</button>}
         </form>
       </div>

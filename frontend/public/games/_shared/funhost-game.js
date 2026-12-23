@@ -1,4 +1,4 @@
-// Спільна клієнтська частина ігор FunHost (підключається на сторінках ведучого й гравця).
+// Спільна клієнтська частина ігор Event Space (підключається на сторінках ведучого й гравця).
 //   FunHost.host({ game, onState, onRoom, hello, setupLink, manual }) — екран ведучого: вебсокет, кімната, QR, екран-заглушка
 //     (немає входу / немає доступу), таймер демо, статус зв'язку. hello — об'єкт або функція з додатковими полями для повідомлення «host» (напр. { quiz }); manual: true — не підключатись само, викликайте connect().
 //     setupLink { href, text } — кнопка на екрані помилки налаштування. Повертає { send, connect, ui }.
@@ -94,8 +94,8 @@
     var helloNow = function () { return Object.assign({}, typeof opts.hello === 'function' ? opts.hello() : opts.hello); };
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     var gate = el('<div id="fh-gate" hidden role="alert"><h1 id="fh-gate-title"></h1><p id="fh-gate-msg"></p><div class="row">' +
-      '<a class="go" id="fh-login" href="/#account">Увійти в FunHost</a><a class="go" id="fh-pricing" href="/#tariffs" hidden>Відкрити доступ</a><a class="go" id="fh-setup" href="/" hidden></a><a href="/">← На головну</a></div></div>');
-    if (demoSlug) document.addEventListener('click', function (e) { // жодних виходів на сайт FunHost: замовник бачить послугу ведучого
+      '<a class="go" id="fh-login" href="/#account">Увійти в Event Space</a><a class="go" id="fh-pricing" href="/#tariffs" hidden>Відкрити доступ</a><a class="go" id="fh-setup" href="/" hidden></a><a href="/">← На головну</a></div></div>');
+    if (demoSlug) document.addEventListener('click', function (e) { // жодних виходів на сайт Event Space: замовник бачить послугу ведучого
       var a = e.target.closest && e.target.closest('a[href="/"]'); if (a) a.href = home;
     }, true);
     var demo = el('<div id="fh-demo" hidden></div>'), status = el('<div id="fh-status">з’єднання…</div>');

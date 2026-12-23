@@ -1,10 +1,10 @@
-// Закритий Telegram-канал FunHost: пости й закріплена навігація з кнопками.
+// Закритий Telegram-канал Event Space: пости й закріплена навігація з кнопками.
 // Бот має бути адміністратором каналу з правами публікувати й редагувати повідомлення.
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { z } = require("zod");
-const { SEED_VERSION, POSTS, NAV_TEXT, OLD_NAV_TEXT, NAV, withTry, postButton, withHeaders } = require("./channelSeed");
+const { SEED_VERSION, POSTS, NAV_TEXT, OLD_NAV_TEXT, NAV, renameBrand, withTry, postButton, withHeaders } = require("./channelSeed");
 
 const ID = "main";
 const SECTIONS = ["games", "helpers", "dj", "guides", "buy", "other"];
@@ -131,7 +131,8 @@ function createChannel({ prisma, bot }) {
       await prisma.channelPost.createMany({ data: POSTS.map((p, i) => ({ ...p, position: i })), skipDuplicates: true });
       channel = await prisma.telegramChannel.upsert({ where: { id: ID }, create: { id: ID, navText: NAV_TEXT, nav: NAV, seedVersion: SEED_VERSION }, update: {} });
     }
-    return channel.seedVersion < SEED_VERSION ? upgrade(channel) : channel;
+    if (channel.seedVersion < 2) channel = await upgrade(channel);
+    return channel.seedVersion < SEED_VERSION ? rename(channel) : channel;
   }
 
   // Канал, заповнений першою версією: додаємо картинки, кнопки, пости для діджея й підрозділи.
@@ -147,7 +148,23 @@ function createChannel({ prisma, bot }) {
     }
     const section = new Map([...old.values(), ...added].map((p) => [p.id, p.section]));
     const nav = withHeaders([...channel.nav, ...added.map(postButton)], (id) => section.get(id));
-    await prisma.telegramChannel.updateMany({ where: { id: ID, seedVersion: channel.seedVersion }, data: { nav, seedVersion: SEED_VERSION, ...(channel.navText === OLD_NAV_TEXT ? { navText: NAV_TEXT } : {}) } });
+    await prisma.telegramChannel.updateMany({ where: { id: ID, seedVersion: channel.seedVersion }, data: { nav, seedVersion: 2, ...(channel.navText === OLD_NAV_TEXT ? { navText: NAV_TEXT } : {}) } });
+    return prisma.telegramChannel.findUnique({ where: { id: ID } });
+  }
+
+  // Нова назва платформи: замінюємо її в збережених постах, кнопках і навігації. Решту тексту не чіпаємо.
+  // На готових картинках назва теж інша, тож опубліковані пости з ними чекають повторної публікації.
+  async function rename(channel) {
+    const label = (b) => ({ ...b, label: renameBrand(b.label).slice(0, 64) });
+    for (const p of await listPosts()) {
+      const text = renameBrand(p.text);
+      await prisma.channelPost.update({ where: { id: p.id }, data: {
+        title: renameBrand(p.title).slice(0, 64), buttons: (p.buttons || []).map(label),
+        ...(plainLength(text) <= (p.image ? CAPTION_MAX : TEXT_MAX) ? { text } : {}),
+        ...(p.messageId && /^(game|site):/.test(p.publishedImage) ? { publishedImage: "old", publishedSig: "" } : {}),
+      } });
+    }
+    await prisma.telegramChannel.updateMany({ where: { id: ID, seedVersion: channel.seedVersion }, data: { nav: channel.nav.map(label), navText: renameBrand(channel.navText), seedVersion: SEED_VERSION } });
     return prisma.telegramChannel.findUnique({ where: { id: ID } });
   }
   const listPosts = () => prisma.channelPost.findMany({ orderBy: [{ position: "asc" }, { createdAt: "asc" }], omit: { photo: true } });

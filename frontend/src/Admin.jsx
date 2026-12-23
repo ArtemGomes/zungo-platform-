@@ -3,8 +3,9 @@ import { api } from './api'
 import { ChannelPanel } from './Channel'
 import './Channel.css'
 
-const kinds = [['DAY', 'День'], ['MONTH', 'Місяць'], ['YEAR', 'Рік']]
-const kindName = { DAY: 'День', MONTH: 'Місяць', YEAR: 'Рік' }
+const kinds = [['DAY', 'День'], ['WEEK', 'Тиждень'], ['MONTH', 'Місяць']]
+// «Рік» більше не продаємо, але назва потрібна для вже виданих доступів.
+const kindName = { DAY: 'День', WEEK: 'Тиждень', MONTH: 'Місяць', YEAR: 'Рік' }
 const fmt = (value) => (value ? new Date(value).toLocaleString('uk-UA', { dateStyle: 'medium', timeStyle: 'short' }) : '—')
 
 function accessText(user) {
@@ -61,7 +62,7 @@ function StatsPanel() {
         <li><strong>{funnel.signups}</strong> зареєструвалось</li>
         <li><strong>{funnel.verified}</strong> підтвердили пошту <small>{pct(funnel.verified, funnel.signups)}</small></li>
         <li><strong>{funnel.demos}</strong> спробували демо <small>{pct(funnel.demos, funnel.verified)} від підтверджених</small></li>
-        <li><strong>{funnel.grants}</strong> отримали доступ (видано вручну)</li>
+        <li><strong>{funnel.grants}</strong> отримали доступ (вручну або оплатою на сайті)</li>
         <li><strong>{funnel.hosts}</strong> різних ведучих запускали гру</li>
       </ol>
       <Bars data={daily} field="signups" title="Реєстрації по днях" />
@@ -163,7 +164,7 @@ function SiteThemePanel() {
       try { localStorage.setItem('funhost-site-theme', next) } catch { /* ignore */ }
     } else setMessage(r.data.error || 'Не вдалося зберегти')
   }
-  const options = [['default', 'Звичайна', 'Фірмове фіолетове оформлення FunHost.'], ['newyear', 'Новорічна 🎄', 'Шапочка Діда Мороза на логотипі, гірлянда в шапці, легкий сніг.']]
+  const options = [['default', 'Звичайна', 'Фірмове фіолетове оформлення Event Space.'], ['newyear', 'Новорічна 🎄', 'Шапочка Діда Мороза на логотипі, гірлянда в шапці, легкий сніг.']]
   return (
     <>
       <h1>Тема сайту</h1>

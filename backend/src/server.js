@@ -5,7 +5,7 @@ const { createMailer } = require("./lib/mailer");
 const prisma = require("./config/prisma");
 const { attachGames } = require("./games/registry");
 const { adminEmails, isAdmin, ensureHostAccess, claimDemo } = require("./lib/access");
-const { createBot } = require("./lib/telegram");
+const { createBot, renameBot } = require("./lib/telegram");
 const { createRemoteUser, pultUrl } = require("./lib/telegramApp");
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -22,19 +22,24 @@ if (!jwtSecret || jwtSecret.length < 32) throw new Error("JWT_SECRET must be set
 
 const mailer = createMailer({
   apiKey: process.env.RESEND_API_KEY,
-  from: process.env.MAIL_FROM || "FunHost <onboarding@resend.dev>",
+  from: process.env.MAIL_FROM || "Event Space <onboarding@resend.dev>",
   frontendUrl,
 });
 
 const admins = adminEmails();
 const telegramToken = process.env.TELEGRAM_BOT_TOKEN;
 const telegramWebhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
-const app = createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction, admins, telegramToken, telegramWebhookSecret });
+// PAYMENTS_ADMIN_ONLY=1: кнопки оплати бачать лише адміністратори (перевірка з тестовим ключем).
+const paymentsAdminOnly = process.env.PAYMENTS_ADMIN_ONLY === "1";
+// Продавець у «Умовах»: адреса й код ФОП не зберігаються в коді, бо репозиторій публічний.
+const env = (name) => (process.env[name] || "").trim();
+const seller = { name: env("SELLER_NAME"), taxId: env("SELLER_TAX_ID"), address: env("SELLER_ADDRESS") };
+const app = createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction, admins, telegramToken, telegramWebhookSecret, paymentsAdminOnly, seller });
 
 const PORT = process.env.PORT || 3000;
 
 const server = app.listen(PORT, () => {
-  console.log(`FunHost API running on http://localhost:${PORT}`);
+  console.log(`Event Space API running on http://localhost:${PORT}`);
 });
 
 // Гра «Гучні перегони» працює на тому ж сервері (вебсокет /ws/loud-races).
@@ -77,6 +82,7 @@ app.locals.monitor.start();
 require("./lib/eventGuests").startPurge(prisma);
 require("./lib/dj").startPurge(prisma);
 app.locals.djFiles.start();
+app.locals.payments.start(); // оплати, про які WayForPay не зміг повідомити (наприклад, під час перезапуску)
 app.locals.djNotifier.sweep(); // повідомлення, які не встигли піти до перезапуску
 
 // Вебхук реєструємо автоматично лише в проді (потрібна публічна https-адреса).
@@ -87,4 +93,5 @@ if (isProduction && telegramToken) {
   // Кнопка «Пульт» біля поля вводу в чаті з ботом: відкриває список запущених ігор.
   const url = pultUrl(frontendUrl);
   if (url) bot.call("setChatMenuButton", { menu_button: { type: "web_app", text: "Пульт", web_app: { url } } });
+  renameBot(bot).catch((e) => console.error("telegram:rename", e.message));
 }

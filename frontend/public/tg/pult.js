@@ -1,4 +1,4 @@
-// Пульт FunHost у Telegram (Mini App). Вхід: підписані дані Telegram -> ключ пульта -> вебсокет гри в ролі «remote»
+// Пульт Event Space у Telegram (Mini App). Вхід: підписані дані Telegram -> ключ пульта -> вебсокет гри в ролі «remote»
 // (backend/src/games/engine.js). Самі екрани ігор описано в games.js, тут спільне: вхід, список ігор, зв'язок, оновлення сторінки.
 // Розділи діджея «Пісні» (songs.js) і «Анкети» (forms.js) відкриваються так само, але дані беруть звичайними запитами, як сторінка діджея на сайті.
 (function () {
@@ -114,24 +114,24 @@
     } catch (e) { return { code: 'net', error: 'Немає зв’язку із сервером. Перевірте інтернет на телефоні.' }; }
   }
   function message(title, text, buttons) {
-    clear(); patch($('head'), [{ id: 'h', build: () => h('h1', '', 'Пульт FunHost') }]);
+    clear(); patch($('head'), [{ id: 'h', build: () => h('h1', '', 'Пульт Event Space') }]);
     patch($('main'), [{ id: 'msg' + title, build: () => { const d = h('section', 'sec'), n = h('div', 'now'); n.append(h('p', 'big', title), h('p', '', text)); d.append(n, ...(buttons || [])); return d; } }]);
   }
   async function openList() {
     closeSocket(); closeSongs(); room = null; S = null; tab = ''; paint.last = ''; paintBack(); clear();
-    patch($('head'), [{ id: 'h', build: () => h('h1', '', 'Пульт FunHost') }]); patch($('main'), [{ id: 'load', build: loading }]);
+    patch($('head'), [{ id: 'h', build: () => h('h1', '', 'Пульт Event Space') }]); patch($('main'), [{ id: 'load', build: loading }]);
     await refreshList();
   }
   async function refreshList(notice) {
     clearTimeout(listTimer);
-    if (!initData()) return message('Відкрийте пульт у Telegram', 'Ця сторінка працює лише всередині бота FunHost.');
+    if (!initData()) return message('Відкрийте пульт у Telegram', 'Ця сторінка працює лише всередині бота Event Space.');
     const j = await session(); if (room) return;
     if (j.code === 'unlinked') return message('Привʼяжіть акаунт', 'На сайті відкрийте «Акаунт», потім «Telegram», і натисніть «Привʼязати Telegram». Після цього поверніться сюди.', [link('Відкрити сайт', '/#cabinet'), key('Я вже привʼязав акаунт', '', openList)]);
     if (j.code) return message(j.code === 'net' ? 'Немає зв’язку' : 'Пульт не відкрився', j.error, j.code === 'net' ? [key('Спробувати ще раз', '', openList)] : []);
     if (go) { const to = go; go = ''; if (to === 'songs') return openRoom(SONGS); if (to === 'form') { formId = goForm; return openRoom(FORMS); } }
     if (wanted) { const r = j.rooms.find((x) => x.room === wanted); wanted = null; if (r) return openRoom(r); notice = 'Гру, яку ви відкривали, вже закрито.'; }
     $('notes').textContent = '';
-    patch($('head'), [{ id: 'h', build: () => h('h1', '', 'Пульт FunHost') }]);
+    patch($('head'), [{ id: 'h', build: () => h('h1', '', 'Пульт Event Space') }]);
     if (notice) patch($('notes'), [{ id: 'gone', data: notice, build: () => h('p', 'note', notice) }]);
     const rooms = j.rooms.filter((r) => PULT.games[r.game]);
     patch($('main'), [{ id: 'list', data: rooms, build: () => {

@@ -14,6 +14,7 @@ import { JoinPage } from './Join'
 import { HostPageEditor } from './HostPage'
 import { TimingsPage } from './Timing'
 import { DjPage } from './Dj'
+import { CheckoutPage, PaymentResultPage } from './Payment'
 import { hasPaidAccess } from './access'
 import { readLang, saveLang } from './lang'
 
@@ -280,6 +281,8 @@ function Cabinet({ name, email, access, onNameChange }) {
 }
 
 const paidPages = ['my-page', 'timings', 'dj']
+// Після входу людина лишається на цих сторінках, а не йде в кабінет.
+const stayAfterLogin = [...paidPages, 'checkout', 'payment']
 
 function App() {
   const [games, setGames] = useState(readCachedGames)
@@ -292,6 +295,7 @@ function App() {
   const [lang, setLang] = useState(readLang)
   const [user, setUser] = useState(null)
   const [authStatus, setAuthStatus] = useState('loading')
+  const [payConfig, setPayConfig] = useState(null)
   const [signedInHint] = useState(wasSignedIn)
   // Людина була увійшовши, але сервер ще не відповів: не показуємо їй вигляд для гостя.
   const authPending = authStatus === 'loading' && signedInHint
@@ -328,6 +332,11 @@ function App() {
   }, [])
 
   useEffect(() => {
+    api('/api/payments/config').then((result) => setPayConfig(result.ok ? result.data : { enabled: false }))
+  }, [])
+  const payOnline = Boolean(payConfig?.enabled && (!payConfig.adminOnly || user?.isAdmin))
+
+  useEffect(() => {
     api('/api/auth/me').then((result) => {
       setUser(result.ok ? result.data.user : null)
       setAuthStatus('ready')
@@ -355,6 +364,9 @@ function App() {
   const inDj = hashPath === 'dj'
   const timingId = new URLSearchParams(hash.split('?')[1] || '').get('id') || ''
   const inJoin = hashPath === 'join'
+  const hashQuery = new URLSearchParams(hash.split('?')[1] || '')
+  const inCheckout = hashPath === 'checkout'
+  const inPayment = hashPath === 'payment'
   const inInfo = hashPath === 'support' || hashPath === 'terms' || hashPath === 'privacy'
 
   useEffect(() => {
@@ -387,7 +399,7 @@ function App() {
   function handleAuth(nextUser) {
     setUser(nextUser)
     // Прийшли по власну сторінку — після входу лишаємось у конструкторі.
-    if (!paidPages.includes(hashPath)) window.location.hash = '#cabinet'
+    if (!stayAfterLogin.includes(hashPath)) window.location.hash = '#cabinet'
   }
 
   async function logout() {
@@ -423,8 +435,8 @@ function App() {
     <>
       <header className="site-header">
         <div className="header-inner">
-          <a className="brand" href="#top" aria-label="FunHost, на початок">
-            <span className="brand-mark">F<i className="santa-hat" aria-hidden="true" /></span> FunHost
+          <a className="brand" href="#top" aria-label="Event Space, на початок">
+            <span className="brand-mark">E<i className="santa-hat" aria-hidden="true" /></span> Event Space
           </a>
           <nav className="main-actions" aria-label="Основна навігація">
             <a href="#games" aria-current={hashPath === 'games' ? 'page' : undefined}>{nav.play}</a>
@@ -448,7 +460,7 @@ function App() {
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
           : user ? <Cabinet name={user.name || 'Гравець'} email={user.email} access={user.access} onNameChange={saveName} />
             : <AccountPage notice="Увійдіть, щоб відкрити особистий кабінет." onAuth={handleAuth} />
-      ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} /> : inConfirmEmail ? <ConfirmEmailChangePage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} /> : inQuizzes ? (
+      ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} plan={hashQuery.get('plan')} /> : inConfirmEmail ? <ConfirmEmailChangePage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} plan={hashQuery.get('plan')} /> : inQuizzes ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
           : user ? <QuizzesPage /> : <AccountPage notice="Увійдіть, щоб складати вікторини." onAuth={handleAuth} />
       ) : inMyPage ? (
@@ -460,6 +472,11 @@ function App() {
       ) : inDj ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
           : user ? <DjPage user={user} view={hash.split('?')[1] || ''} /> : <AccountPage notice="Увійдіть, щоб відкрити розділ для діджея." onAuth={handleAuth} />
+      ) : inCheckout || inPayment ? (
+        authStatus === 'loading' || !payConfig ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
+          : !user ? <AccountPage notice={inCheckout ? 'Увійдіть або зареєструйтесь, щоб оплатити доступ.' : 'Увійдіть, щоб побачити стан оплати.'} plan={inCheckout ? hashQuery.get('plan') || undefined : undefined} onAuth={handleAuth} />
+            : inCheckout ? <CheckoutPage key={hashQuery.get('plan')} kind={hashQuery.get('plan')} user={user} config={payConfig} enabled={payOnline} lang={lang} />
+              : <PaymentResultPage key={hashQuery.get('id')} id={hashQuery.get('id') || ''} lang={lang} onPaid={setUser} />
       ) : inJoin ? <JoinPage lang={lang} /> : (inAdmin || inAccount) && authPending ? (
         <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
       ) : inAdmin ? (
@@ -470,7 +487,7 @@ function App() {
         user ? <main className="cabinet"><p className="page-intro">Ви вже увійшли як {user.email}. <a className="text-button" href="#cabinet">Перейти до кабінету →</a></p></main>
           : <AccountPage onAuth={handleAuth} />
       ) : !inCatalog ? (
-        <Home lang={lang} user={user} authPending={authPending} games={games} catalogStatus={catalogStatus} onRetry={retryCatalog} />
+        <Home lang={lang} user={user} authPending={authPending} games={games} catalogStatus={catalogStatus} onRetry={retryCatalog} payOnline={payOnline} />
       ) : <main id="top">
         {!inCatalog && <section className="hero-section">
           <div className="hero-copy">
@@ -518,7 +535,7 @@ function App() {
           <p>Перегляньте каталог, оберіть гру та ознайомтеся з її описом. Запуск ігрових сесій з’явиться пізніше.</p>
         </section>}
       </main>}
-      <footer><span>© FunHost</span><a href="#support">{foot.support}</a><a href="#terms">{foot.terms}</a><a href="#privacy">{foot.privacy}</a></footer>
+      <footer><span>© Event Space</span><a href="#support">{foot.support}</a><a href="#terms">{foot.terms}</a><a href="#privacy">{foot.privacy}</a></footer>
       {selected && (
         <div className="modal-backdrop" onClick={() => setSelected(null)}>
           <section className="modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title" onClick={(event) => event.stopPropagation()}>
