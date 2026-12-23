@@ -5,6 +5,7 @@ const { rateLimit } = require("express-rate-limit");
 const { hostPageSchema } = require("./hostPage");
 const { hasPaidAccess, listSubscriptions } = require("./access");
 const { norm } = require("./music");
+const { createPultUser } = require("./telegramApp");
 
 const EVENING_MS = 16 * 60 * 60 * 1000; // забутий вечір закривається сам
 const SONGS_PER_GUEST = 3, SONG_WINDOW_MS = 15 * 60 * 1000;
@@ -86,6 +87,18 @@ const ownPage = ({ prisma, requireAuth, admins }) => [requireAuth, async (req, r
   req.page = page || (await ensureDjPage(prisma, req.user));
   next();
 }];
+// Те саме з телефона (Telegram, /tg/): вхід за ключем пульта. Ставимо лише на дії, які є в пульті; профіль і видалення лишаються на сайті.
+const ownOrPult = ({ prisma, requireAuth, jwtSecret, admins }) => {
+  const pultUser = createPultUser({ prisma, jwtSecret });
+  return ownPage({ prisma, admins, requireAuth: async (req, res, next) => {
+    const key = /^Bearer (.+)$/.exec(req.headers.authorization || "")?.[1];
+    if (!key) return requireAuth(req, res, next);
+    req.user = await pultUser(key);
+    if (!req.user) return res.status(401).json({ code: "auth", error: "Закрийте пульт і відкрийте його ще раз кнопкою в боті." });
+    req.pult = true;
+    next();
+  } });
+};
 const perPage = (n) => rateLimit({ windowMs: 60 * 1000, limit: n, standardHeaders: true, legacyHeaders: false, keyGenerator: (req) => `${req.method}${req.route?.path}${req.params.code}`, message: { error: "Забагато запитів. Спробуйте за хвилину." } });
 
 async function purge(prisma, now = Date.now()) {
@@ -103,4 +116,4 @@ function startPurge(prisma) {
   setInterval(run, 60 * 60 * 1000).unref();
 }
 
-module.exports = { SONGS_PER_GUEST, SONG_WINDOW_MS, MAX_QUEUE, MAX_FEEDBACK, SHOW_MS, PLAYING_MS, EVENING_MS, settingsSchema, songSchema, reviewSchema, leadSchema, hashGuest, ensureDjPage, ownPage, perPage, line, kyivDay, isOn, shownNow, playingNow, isBanned, canUse, findGuestPage, purge, startPurge };
+module.exports = { SONGS_PER_GUEST, SONG_WINDOW_MS, MAX_QUEUE, MAX_FEEDBACK, SHOW_MS, PLAYING_MS, EVENING_MS, settingsSchema, songSchema, reviewSchema, leadSchema, hashGuest, ensureDjPage, ownPage, ownOrPult, perPage, line, kyivDay, isOn, shownNow, playingNow, isBanned, canUse, findGuestPage, purge, startPurge };

@@ -4,7 +4,6 @@ const { createRequireAuth } = require("../middleware/requireAuth");
 const { ensureHostAccess, getAccess, isAdmin } = require("../lib/access");
 const { trackKey } = require("../lib/music");
 const { DEMO_COOKIE, COOLDOWN_MS, claim, demoUntil, createNetworkLimit, networkKey } = require("../lib/guestDemo");
-const { createPultUser } = require("../lib/telegramApp");
 const { createSongNews } = require("../lib/djSongNews");
 const D = require("../lib/dj");
 
@@ -24,16 +23,7 @@ function createDjRouter({ prisma, jwtSecret, admins = [], bot, music, isProducti
 
   // ---- Діджей ----
   const own = D.ownPage({ prisma, requireAuth, admins });
-  // Те саме з телефона (Telegram, /tg/): ключ пульта відкриває лише чергу й перегляд відгуків, а не профіль чи анкети.
-  const pultUser = createPultUser({ prisma, jwtSecret });
-  const ownOrPult = D.ownPage({ prisma, admins, requireAuth: async (req, res, next) => {
-    const key = /^Bearer (.+)$/.exec(req.headers.authorization || "")?.[1];
-    if (!key) return requireAuth(req, res, next);
-    req.user = await pultUser(key);
-    if (!req.user) return res.status(401).json({ code: "auth", error: "Закрийте пульт і відкрийте його ще раз кнопкою в боті." });
-    req.pult = true;
-    next();
-  } });
+  const ownOrPult = D.ownOrPult({ prisma, requireAuth, jwtSecret, admins });
   const settings = (p) => ({ code: p.code, name: p.name, phone: p.phone, telegram: p.telegram, instagram: p.instagram, tipUrl: p.tipUrl, ban: p.ban });
   async function state(p) {
     const on = D.isOn(p);
