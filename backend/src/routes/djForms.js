@@ -19,26 +19,28 @@ function createDjFormsRouter({ prisma, jwtSecret, admins = [], music, notifier, 
   const view = (f) => ({ type: f.type, names: f.names, date: f.date, ...data(f.data), groups: F.groups(f), exits: F.EXITS });
 
   // ---- Діджей ----
-  const own = D.ownPage({ prisma, requireAuth: createRequireAuth({ prisma, jwtSecret }), admins });
-  const mine = [...own, async (req, res, next) => {
+  const requireAuth = createRequireAuth({ prisma, jwtSecret });
+  const own = D.ownPage({ prisma, requireAuth, admins }), ownOrPult = D.ownOrPult({ prisma, requireAuth, jwtSecret, admins });
+  const findMine = async (req, res, next) => {
     req.form = await prisma.djForm.findFirst({ where: { id: String(req.params.id), pageId: req.page.id } });
     return req.form ? next() : res.status(404).json({ error: "Цю анкету вже видалено." });
-  }];
+  };
+  const mine = [...own, findMine], mineOrPult = [...ownOrPult, findMine];
   const full = (f) => ({ ...view(f), id: f.id, code: f.code, version: f.version, changes: f.changes.map(({ k, t }) => ({ k, t })) });
   const rows = async (pageId) => (await prisma.djForm.findMany({ where: { pageId }, orderBy: { date: "asc" }, take: F.MAX.forms }))
     .map((f) => ({ id: f.id, code: f.code, type: f.type, names: f.names, date: f.date, place: f.data.place, changes: f.changes.length }));
 
-  router.get("/mine/forms", own, async (req, res) => res.json({ forms: await rows(req.page.id), telegram: Boolean(req.user.telegramChatId) }));
-  router.post("/mine/forms", own, async (req, res) => {
+  router.get("/mine/forms", ownOrPult, async (req, res) => res.json({ forms: await rows(req.page.id), telegram: Boolean(req.user.telegramChatId) }));
+  router.post("/mine/forms", ownOrPult, async (req, res) => {
     const parsed = F.createSchema.safeParse(req.body ?? {});
     if (!parsed.success) return bad(res, parsed);
     if ((await prisma.djForm.count({ where: { pageId: req.page.id } })) >= F.MAX.forms) return res.status(429).json({ error: `Можна мати до ${F.MAX.forms} анкет. Видаліть старі.` });
     const f = await prisma.djForm.create({ data: { pageId: req.page.id, code: F.newCode(), ...parsed.data, data: F.emptyData(), changes: [] } });
     res.status(201).json({ form: full(f) });
   });
-  router.get("/mine/forms/:id", mine, (req, res) => res.json({ form: full(req.form) }));
+  router.get("/mine/forms/:id", mineOrPult, (req, res) => res.json({ form: full(req.form) }));
   // Прибираємо лише ті зміни, які діджей справді бачив: замовник міг щойно щось дописати.
-  router.post("/mine/forms/:id/seen", mine, async (req, res) => {
+  router.post("/mine/forms/:id/seen", mineOrPult, async (req, res) => {
     const seen = Number(req.body?.version) || 0;
     for (let i = 0; i < 5; i++) {
       const f = await prisma.djForm.findFirst({ where: { id: req.form.id } });
@@ -54,11 +56,15 @@ function createDjFormsRouter({ prisma, jwtSecret, admins = [], music, notifier, 
     res.json({ forms: await rows(req.page.id) });
   });
 
-  router.get("/mine/forms/:id/file/:song", mine, (req, res) => {
-    const d = req.form.data, s = [...d.want, ...Object.values(d.mom).map((m) => m.song)].find((x) => x?.id === req.params.song);
-    if (!s?.file || !files.enabled) return res.status(404).json({ error: "Файл уже видалено." });
-    res.redirect(302, files.link(s, req.query.download === "1"));
-  });
+  const songFile = (req, res, next) => {
+    const d = req.form.data;
+    req.song = [...d.want, ...Object.values(d.mom).map((m) => m.song)].find((x) => x?.id === req.params.song);
+    if (!req.song?.file || !files.enabled) return res.status(404).json({ error: "Файл уже видалено." });
+    next();
+  };
+  router.get("/mine/forms/:id/file/:song", mine, songFile, (req, res) => res.redirect(302, files.link(req.song, req.query.download === "1")));
+  // Пульт відкриває файл у браузері телефона, де входу немає, тож бере готове тимчасове посилання.
+  router.get("/mine/forms/:id/file/:song/link", mineOrPult, songFile, (req, res) => res.json({ url: files.link(req.song, false) }));
 
   // ---- Приклад без підписки ----
   const perVisitor = rateLimit({ windowMs: 60 * 1000, limit: 120, keyGenerator: networkKey, standardHeaders: true, legacyHeaders: false, message: { error: "Забагато запитів. Спробуйте за хвилину." } });
