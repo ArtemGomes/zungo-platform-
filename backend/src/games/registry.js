@@ -19,6 +19,9 @@ function attachGames(server, opts) {
     },
     // Повертає id гри, у якої зараз відкрита кімната з таким кодом (або null).
     findRoom(code) { const h = handles.find((x) => x.hasRoom(code)); return h ? h.gameId : null; },
+    // Усі кімнати акаунта для пульта: спершу ті, де відкрито сторінку ведучого, потім найсвіжіші.
+    roomsOf(userId) { return handles.flatMap((h) => h.roomsOf(userId)).sort((a, b) => b.laptop - a.laptop || b.touched - a.touched); },
+    dropRemotes(userId) { handles.forEach((h) => h.dropRemotes(userId)); },
     // Пульт модератора з Telegram: handle конкретної гри за її id (undefined, якщо такої немає).
     get(gameId) { return handles.find((h) => h.gameId === gameId); },
   };

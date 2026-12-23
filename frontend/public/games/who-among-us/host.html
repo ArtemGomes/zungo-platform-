@@ -187,9 +187,9 @@ function currentSet() { const saved = mem.get('who_set_' + (eventId || 'quick'))
 function drawSets() {
   const s = $('set'); s.textContent = ''; presets.forEach((p) => { const o = h('option', '', p.title + (p.mine ? ' (мій)' : '')); o.value = p.id; s.append(o); });
   if (!FunHost.demo) { const o = h('option', '', '+ Створити свій набір'); o.value = '+'; s.append(o); }
-  s.value = currentSet().id; qSig = ''; if (S) drawQuestions();
+  s.value = currentSet().id; qSig = ''; if (S) drawQuestions(); shareUi();
 }
-$('set').onchange = () => { if ($('set').value === '+') { drawSets(); return editPresets({ title: '', questions: [] }); } mem.set('who_set_' + (eventId || 'quick'), $('set').value); qSig = ''; drawQuestions(); };
+$('set').onchange = () => { if ($('set').value === '+') { drawSets(); return editPresets({ title: '', questions: [] }); } mem.set('who_set_' + (eventId || 'quick'), $('set').value); qSig = ''; drawQuestions(); shareUi(); };
 function editPresets(item) {
   const d = $('dlg'); d.textContent = '';
   if (!item) {
@@ -214,10 +214,18 @@ function editPresets(item) {
 /* ======== гра ======== */
 function launch(id) {
   clearInterval(poll); eventId = id; if (!FunHost.show) run.set(id || 'quick'); menu.hidden = true; $('stage').hidden = $('bar').hidden = false; document.body.dataset.phase = 'lobby'; drawSets();
-  host = FunHost.host({ game: 'who-among-us', title: 'Хто серед нас', manual: true, hello: () => (id ? { event: id, quiz: 'ev_' + id } : { quiz: 'quick' }), onState: render, onShare: (x) => { sound = x.sound; if (x.qr) $('qr').innerHTML = qrSvg(x.qr); }, setupLink: { href: location.pathname, text: 'До списку свят' },
+  host = FunHost.host({ game: 'who-among-us', title: 'Хто серед нас', manual: true, hello: () => (id ? { event: id, quiz: 'ev_' + id } : { quiz: 'quick' }), onState: render, onCmd, onShare: (x) => { sound = x.sound; if (x.qr) $('qr').innerHTML = qrSvg(x.qr); }, setupLink: { href: location.pathname, text: 'До списку свят' },
     onRoom: (m) => { $('code').textContent = m.id.replace(/(\d{3})(\d{3})/, '$1 $2'); if (id) $('qr').innerHTML = qrSvg(guestUrl()); FunHost.share({ sound, qr: id ? guestUrl() : '' }); if (FunHost.demo && !FunHost.show) setTimeout(() => { if (S && !S.online) send({ t: 'bot', n: 18 }); }, 700); } });
-  host.connect(); if (!FunHost.show) FunHostBar({ el: '#bar', game: 'who' });
+  shareUi(); host.connect(); if (!FunHost.show) FunHostBar({ el: '#bar', game: 'who' });
 }
+/* ---- пульт у телефоні: набір запитань, звук і прибрані гості живуть на цій сторінці ---- */
+function shareUi() { if (host) host.ui({ sound, set: currentSet().id, questions: currentSet().questions, sets: presets.slice(0, 60).map((p) => ({ id: p.id, title: p.title + (p.mine ? ' (мій)' : '') })) }); }
+function onCmd(m) {
+  if (m.do === 'sound') setSound(!sound);
+  else if (m.do === 'set' && presets.some((p) => p.id === m.v)) { mem.set('who_set_' + (eventId || 'quick'), m.v); drawSets(); }
+  else if (m.do === 'kick' && S && S.phase === 'lobby') { const x = S.wall.find((w) => w.key === m.key); if (x) drop(x); }
+}
+const setSound = (on) => { sound = on; bSig = ''; FunHost.share({ sound }); shareUi(); };
 const send = (o) => host && host.send(o);
 let wSig = '', qSig = '', bSig = '', prev = '', els = new Map();
 
@@ -265,6 +273,9 @@ function drawWall(s) {
 }
 async function remove(x) {
   if (!S || S.phase !== 'lobby' || !confirm('Прибрати «' + x.name + '» з гри?')) return;
+  await drop(x);
+}
+async function drop(x) {
   send({ t: 'kick', key: x.key }); if (eventId) await api('/api/event-guests/event/' + eventId + '/' + x.key, 'PATCH', { hidden: true });
 }
 addEventListener('resize', () => { wSig = ''; if (S) drawWall(S); });
@@ -292,15 +303,14 @@ function drawBar(s, alive) {
   if (s.phase === 'reveal') b.append(btn('Загадати наступного', '', () => send({ t: 'round' })));
   if (['fact', 'question', 'final'].includes(s.phase)) b.append(btn('Скасувати раунд', '', () => { if (confirm('Скасувати цей раунд?')) send({ t: 'cancel' }); }));
   if (s.phase === 'lobby') { if (!s.event) b.append(btn('+ Тестові гості', '', () => send({ t: 'bot', n: 12 })), btn('Прибрати тестових', '', () => send({ t: 'nobots' }))); if (s.round) b.append(btn('Почати спочатку', '', () => { if (confirm('Обнулити бали й почати спочатку?')) send({ t: 'reset' }); })); if (!FunHost.demo) b.append(btn('Набори запитань', '', () => editPresets())); }
-  const snd = btn(sound ? 'Звук увімкнено' : 'Звук вимкнено', '', toggleSound); snd.title = 'S'; const fs = btn('На весь екран', '', full); fs.title = 'F';
+  const snd = btn(sound ? 'Звук увімкнено' : 'Звук вимкнено', '', () => setSound(!sound)); snd.title = 'S'; const fs = btn('На весь екран', '', full); fs.title = 'F';
   const home = btn(FunHost.demo ? '← До всіх ігор' : '← На головну', '', () => { if (FunHost.demo || confirm('Вийти на головну? Гру можна буде продовжити з цього ж браузера.')) { run.set(''); location.href = FunHost.home; } });
   b.append(snd, fs, home);
 }
-const toggleSound = () => { sound = !sound; bSig = ''; FunHost.share({ sound }); };
 const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
 addEventListener('keydown', (e) => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || $('dlg').open || !host || e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase();
-  if (k === ' ' || k === 'enter') { e.preventDefault(); if (e.repeat) return; const a = mainAction(); if (a && !a.off) a.go(); } else if (k === 'f' || k === 'а') full(); else if (k === 's' || k === 'і') toggleSound();
+  if (k === ' ' || k === 'enter') { e.preventDefault(); if (e.repeat) return; const a = mainAction(); if (a && !a.off) a.go(); } else if (k === 'f' || k === 'а') full(); else if (k === 's' || k === 'і') setSound(!sound);
 });
 
 /* ---- звук і конфеті, без файлів ---- */

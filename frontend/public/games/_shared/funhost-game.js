@@ -1,7 +1,9 @@
 // Спільна клієнтська частина ігор FunHost (підключається на сторінках ведучого й гравця).
 //   FunHost.host({ game, onState, onRoom, hello, setupLink, manual }) — екран ведучого: вебсокет, кімната, QR, екран-заглушка
 //     (немає входу / немає доступу), таймер демо, статус зв'язку. hello — об'єкт або функція з додатковими полями для повідомлення «host» (напр. { quiz }); manual: true — не підключатись само, викликайте connect().
-//     setupLink { href, text } — кнопка на екрані помилки налаштування. Повертає { send, connect }.
+//     setupLink { href, text } — кнопка на екрані помилки налаштування. Повертає { send, connect, ui }.
+//     Пульт у телефоні (Telegram): ui({ sound, … }) передає йому те, що живе лише на цій сторінці; onCmd(m) отримує його команди (m.do).
+//     m.rset у стані зростає, коли налаштування змінив пульт: тоді сторінка бере m.settings замість своїх.
 //   FunHost.player({ game, room, onJoined, onMe, onError }) — телефон гравця: вебсокет, перепідключення.
 //     Повертає { join(name), send(obj), get joined() }.
 // Потрібні на сторінці ведучого елементи #qr і #link (для QR-коду) — решту елементів додає цей скрипт.
@@ -88,7 +90,7 @@
 
   function host(opts) {
     keepAwake();
-    var game = opts.game, ws, noReconnect = false, saveKey = 'funhost_host_' + game + (demoSlug ? '_demo' : '');
+    var game = opts.game, ws, noReconnect = false, uiNow = null, saveKey = 'funhost_host_' + game + (demoSlug ? '_demo' : '');
     var helloNow = function () { return Object.assign({}, typeof opts.hello === 'function' ? opts.hello() : opts.hello); };
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     var gate = el('<div id="fh-gate" hidden role="alert"><h1 id="fh-gate-title"></h1><p id="fh-gate-msg"></p><div class="row">' +
@@ -120,7 +122,7 @@
     }
     if (show) {
       link.listen({ room: paintRoom, state: paintState, onShare: opts.onShare });
-      return { send: function () {}, connect: function () {} };
+      return { send: function () {}, connect: function () {}, ui: function () {} };
     }
 
     function showGate(m) {
@@ -148,7 +150,9 @@
           try { localStorage.setItem(saveKey, JSON.stringify({ id: m.id, key: m.key })); } catch (err) { /* ignore */ }
           link.post('room', { id: m.id });
           paintRoom(m);
+          if (uiNow) send({ t: 'ui', ui: uiNow });
         }
+        if (m.t === 'cmd' && opts.onCmd) opts.onCmd(m);
         if (m.t === 'state') {
           link.post('state', m);
           paintState(m);
@@ -158,9 +162,10 @@
       ws.onclose = function () { if (noReconnect) return; status.textContent = 'зв’язок втрачено, підключаюсь…'; setTimeout(connect, 1500); };
     }
     var send = function (o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+    var ui = function (o) { uiNow = Object.assign({}, uiNow, o); send({ t: 'ui', ui: uiNow }); };
     if (!opts.manual) connect();
     setInterval(function () { send({ t: 'ping' }); }, 30000); // щоб хостинг не «засинав»
-    return { send: send, connect: connect };
+    return { send: send, connect: connect, ui: ui };
   }
 
   function player(opts) {

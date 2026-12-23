@@ -273,6 +273,17 @@ function editor() {
 
 /* ======================= ПРЕЗЕНТАЦІЯ ======================= */
 let steps = [], si = 0, data = null, sound = true;
+// Пульт у телефоні: який слайд зараз і що буде далі.
+let onStep = () => {};
+const setSound = (on) => { sound = on; FunHost.share({ sound }); if (!sound) stopRoll(); onStep(); };
+function stepName(s) {
+  if (!s) return null;
+  const n = data.nominations[s.i], cut = (t) => String(t || '').slice(0, 80);
+  if (s.k === 'cover') return { k: s.k, text: cut(data.title) };
+  if (s.k === 'all') return { k: s.k, text: '' };
+  return { k: s.k, nom: cut(n.title), text: s.k === 'nominee' ? cut(n.nominees[s.j].name) : s.k === 'winner' ? cut(n.nominees[n.winner].name) : '' };
+}
+const remoteView = () => ({ sound, i: si + 1, n: steps.length, now: stepName(steps[si]), next: stepName(steps[si + 1]) });
 function buildSteps() {
   steps = [{ k: 'cover' }];
   data.nominations.forEach((n, i) => {
@@ -322,6 +333,7 @@ function render() {
     confetti(true);
   }
   if (last) sc.append(exitBtn());
+  onStep();
 }
 const go = (d) => { const n = Math.max(0, Math.min(steps.length - 1, si + d)); if (n !== si) { si = n; render(); } };
 
@@ -366,11 +378,11 @@ const DEMO_CEREMONY = { title: 'Вечір нагород', theme: 'premium', st
 ] };
 async function present(id) {
   document.body.classList.add('pres');
-  const gate = FunHost.host({ game: 'ceremony', title: 'Церемонія нагородження', hello: { ceremony: id }, onState: () => {}, setupLink: { href: '/games/ceremony/host.html', text: 'Відкрити редактор' } });
+  const gate = FunHost.host({ game: 'ceremony', title: 'Церемонія нагородження', hello: { ceremony: id }, onState: () => {}, onCmd: (m) => { if (m.do === 'next') { actx(); go(1); } else if (m.do === 'prev') go(-1); else if (m.do === 'sound') setSound(!sound); }, setupLink: { href: '/games/ceremony/host.html', text: 'Відкрити редактор' } });
   if (FunHost.demo) data = DEMO_CEREMONY;
   else try { data = (await api('/' + encodeURIComponent(id))).ceremony; } catch (e) { document.body.classList.remove('pres'); $('admin').textContent = ''; $('admin').append(h('p', 'err', e.message)); return; }
   FunHost.share({ data });
-  document.title = data.title; paintTheme($('show'), data); buildSteps(); render();
+  document.title = data.title; paintTheme($('show'), data); buildSteps(); onStep = () => gate.ui(remoteView()); render();
   $('show').onclick = () => { actx(); go(1); };
   document.querySelector('a.hudhome').onclick = (e) => { e.stopPropagation(); if (!FunHost.demo && !confirm('Вийти на головну? Показ буде перервано.')) e.preventDefault(); };
   $('bFull').onclick = (e) => { e.stopPropagation(); document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); };
@@ -378,11 +390,10 @@ async function present(id) {
     if ([' ', 'Enter', 'ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) { e.preventDefault(); actx(); go(1); }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); go(-1); }
     else if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); }
-    else if (e.key === 's' || e.key === 'S') { sound = !sound; FunHost.share({ sound }); if (!sound) stopRoll(); }
+    else if (e.key === 's' || e.key === 'S') setSound(!sound);
   });
   setTimeout(() => $('hud').classList.add('hide'), 8000);
   addEventListener('mousemove', () => { $('hud').classList.remove('hide'); clearTimeout(window.__hh); window.__hh = setTimeout(() => $('hud').classList.add('hide'), 3000); });
-  void gate;
 }
 
 // Екран для гостей: слайди й номер поточного надсилає вікно ведучого.

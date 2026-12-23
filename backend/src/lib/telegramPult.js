@@ -3,6 +3,8 @@
 // Жодних нових вебсокетів: усі дії йдуть через engine.js modState/modAction,
 // авторизовані тим самим акаунтом, що запустив кімнату (hostUserId).
 const esc = (s) => String(s || "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const { GAME_NAMES } = require("./gameNames");
+const { pultUrl } = require("./telegramApp");
 const LETTER = { "greetings-wall": "g", "photo-tree": "t" };
 const GAME_OF = { g: "greetings-wall", t: "photo-tree" };
 const WATCH_MS = 1500;
@@ -41,8 +43,6 @@ function createPultManager({ bot, gameHub, frontendUrl, findUserIdByChat }) {
   // room -> { gameId, letter, userId, chatId, controlChatId, controlMsgId, seen: Set<itemId> }
   const watching = new Map();
 
-  function gameNameOf(letter) { return A[letter] ? A[letter].name : letter; }
-
   // Усі активні кімнати цього акаунта (в обох іграх із пультом) — для рядка перемикання внизу панелі.
   function allRoomsFor(userId) {
     const out = [];
@@ -56,10 +56,13 @@ function createPultManager({ bot, gameHub, frontendUrl, findUserIdByChat }) {
 
   async function notifyRoomCreated(gameId, room, userId, chatId) {
     const letter = LETTER[gameId];
-    if (!letter || !bot.enabled || !chatId) return;
-    await bot.sendMessage(chatId,
-      `🎮 Запущено «${esc(gameNameOf(letter))}», код <b>${room}</b>.`,
-      { reply_markup: { inline_keyboard: [[{ text: "📋 Відкрити пульт", callback_data: `o:${letter}:${room}` }]] } });
+    const url = pultUrl(frontendUrl, room);
+    if (!bot.enabled || !chatId || !(letter || url)) return;
+    // Повний пульт є для всіх ігор; для двох ігор із перевіркою лишається й простий пульт прямо в чаті.
+    const rows = [];
+    if (url) rows.push([{ text: "🎛 Відкрити пульт", web_app: { url } }]);
+    if (letter) rows.push([{ text: url ? "Перевіряти в чаті" : "📋 Відкрити пульт", callback_data: `o:${letter}:${room}` }]);
+    await bot.sendMessage(chatId, `🎮 Запущено «${esc(GAME_NAMES[gameId])}», код <b>${room}</b>.`, { reply_markup: { inline_keyboard: rows } });
   }
 
   // Ведучий закрив сторінку гри й не повернувся — закриваємо пульт у Telegram і повідомляємо.
@@ -70,8 +73,8 @@ function createPultManager({ bot, gameHub, frontendUrl, findUserIdByChat }) {
       watching.delete(room);
       if (w.controlMsgId) await bot.editMessageText(w.chatId, w.controlMsgId, "Кімнату закрито.", { reply_markup: { inline_keyboard: [] } }).catch(() => {});
     }
-    if (!letter || !bot.enabled || !chatId) return;
-    await bot.sendMessage(chatId, `🏁 Гру «${esc(gameNameOf(letter))}» (код ${room}) завершено.`);
+    if (!bot.enabled || !chatId) return;
+    await bot.sendMessage(chatId, `🏁 Гру «${esc(GAME_NAMES[gameId])}» (код ${room}) завершено.`);
   }
 
   async function sendItem(letter, room, chatId, it) {

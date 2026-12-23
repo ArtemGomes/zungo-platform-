@@ -364,6 +364,10 @@ init();
 function render(s) {
   document.body.dataset.phase = s.phase;
   document.body.classList.toggle('noav', !!s.settings && s.settings.avatars === false);
+  if (s.rset !== rset) { // налаштування змінили з телефона
+    rset = s.rset; settings.showQuestion = s.settings.showQuestion; settings.avatars = s.settings.avatars;
+    if (!FunHost.show) try { localStorage.setItem('fh_quiz_settings', JSON.stringify(settings)); } catch (e) {}
+  }
   QuizStyle.apply(document.body, s.theme, s.style);
   if (s.phase !== 'podium') podiumKey = '';
   if (s.phase !== 'standings') standKey = '';
@@ -389,7 +393,7 @@ function render(s) {
   if (s.phase === 'standings') renderStand(s);
   if (s.phase === 'podium') renderPodium(s);
 }
-let shownQ = -1, cdShown = '';
+let rset = 0, shownQ = -1, cdShown = '';
 function renderCountdown(s) {
   fit($('cdCap'), s.caption || s.title);
   $('cdQ').textContent = s.qi === 0 ? 'Гра починається! Приготуйтесь' : `Питання ${s.qi + 1} з ${s.total}`;
