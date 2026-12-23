@@ -140,7 +140,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.locals.djFiles = createDjFiles({ prisma, storage, jwtSecret });
   app.use("/api/dj", createDjFormsRouter({ prisma, jwtSecret, admins, music, notifier: app.locals.djNotifier, files: app.locals.djFiles }));
   app.use("/api/dj", createDjRouter({ prisma, jwtSecret, admins, bot, music, isProduction, frontendUrl }));
-  app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction, admins }));
+  app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction, admins, gameHub: gameHubProxy }));
   app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins, monitor, gameHub: gameHubProxy }));
   const tg = createTelegramRouter({ prisma, jwtSecret, bot, botToken: telegramToken, gameHub: gameHubProxy, frontendUrl, webhookSecret: telegramWebhookSecret, admins, channel });
   app.use("/api/telegram", tg.router);
