@@ -207,6 +207,9 @@ function guard(win) {
     if (live ? kind === live.kind : kind === "site") return; // звичайний перехід у тому самому вікні
     e.preventDefault();
     route(e.url, win);
+    // Оплату відкрив звичайний браузер, а ця сторінка лишилася: кажемо їй те саме, що після кнопки «Назад»,
+    // щоб кнопка оплати знову працювала.
+    if (kind === "external") win.webContents.executeJavaScript("dispatchEvent(new Event('pageshow'))").catch(() => {});
   });
   // Сторінка просить не закривати її через незбережені зміни (таймінг).
   win.webContents.on("will-prevent-unload", (e) => {
