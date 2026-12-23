@@ -62,6 +62,10 @@ jobs:
           cache-dependency-path: desktop/package-lock.json
       - run: npm ci
       - run: npm run dist:mac
+        env:
+          # Без цього electron-builder не підписує збірки із запитів на злиття, і Mac вважає застосунок пошкодженим.
+          # Підпис тимчасовий (identity "-"), секретів тут немає.
+          CSC_FOR_PULL_REQUEST: "true"
       - name: Застосунок запускається
         run: |
           APP=dist/mac-arm64/FunHost.app
