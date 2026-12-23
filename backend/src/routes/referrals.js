@@ -7,8 +7,10 @@ const R = require("../lib/referrals");
 
 const name = z.string({ error: "Вкажіть ім’я ведучого" }).trim().min(2, "Вкажіть ім’я ведучого").max(60, "Ім’я занадто довге");
 const email = z.union([z.literal("").transform(() => null), z.string().trim().toLowerCase().max(254).email("Некоректна електронна пошта")], { error: "Некоректна електронна пошта" });
-const createSchema = z.object({ name, email: email.default(null) });
-const updateSchema = z.object({ name: name.optional(), email: email.optional(), isActive: z.boolean().optional() });
+const percent = z.number({ error: "Вкажіть відсоток від 0 до 100" }).int("Відсоток має бути цілим числом").min(0, "Вкажіть відсоток від 0 до 100").max(100, "Вкажіть відсоток від 0 до 100");
+const createSchema = z.object({ name, email: email.default(null), percent });
+const payoutSchema = z.object({ amountUah: z.number({ error: "Вкажіть суму виплати" }).positive("Вкажіть суму виплати").max(1_000_000, "Сума завелика") });
+const updateSchema = z.object({ name: name.optional(), email: email.optional(), percent: percent.optional(), isActive: z.boolean().optional() });
 
 // Месенджери й соцмережі самі відкривають посилання заради картинки: це не перехід людини.
 // Вбудовані браузери Telegram і Viber теж згадують назву програми, але не на початку рядка: це люди.
@@ -53,11 +55,14 @@ function createReferralsRouter({ prisma, jwtSecret, admins = [], frontendUrl, is
     if (!link) return res.json({ link: null });
     const people = await R.listPeople(prisma, [link.id]);
     const { signups, buyers, purchases } = R.totals(people);
+    const payouts = await prisma.referralPayout.findMany({ where: { linkId: link.id }, orderBy: { createdAt: "desc" } });
     res.json({
-      link: { url: urlOf(link), isActive: link.isActive, visits: link.visits },
+      link: { url: urlOf(link), isActive: link.isActive, visits: link.visits, percent: link.percent },
+      balance: R.balance(people, payouts),
+      payouts: payouts.map((p) => ({ id: p.id, amountKop: p.amountKop, at: p.createdAt })),
       totals: { signups, buyers, purchases },
       people: people.filter((p) => p.emailVerifiedAt).map((p) => ({
-        id: p.id, name: R.shortName(p.name), email: R.maskEmail(p.email), at: p.createdAt, purchases: p.purchases.map(({ kind, at }) => ({ kind, at })),
+        id: p.id, name: R.shortName(p.name), email: R.maskEmail(p.email), at: p.createdAt, purchases: p.purchases.map(({ kind, commissionKop, at }) => ({ kind, commissionKop, at })),
       })),
     });
   });
@@ -71,9 +76,12 @@ function createReferralsRouter({ prisma, jwtSecret, admins = [], frontendUrl, is
 
   // Після кожної дії віддаємо весь список: сторінка не вгадує, що змінилося.
   async function snapshot() {
-    const links = await prisma.referralLink.findMany({ orderBy: { createdAt: "desc" }, include: { user: { select: { email: true } } } });
+    const links = await prisma.referralLink.findMany({ orderBy: { createdAt: "desc" }, include: { user: { select: { email: true } }, payouts: { orderBy: { createdAt: "desc" } } } });
     const people = await R.listPeople(prisma, links.map((l) => l.id));
     return { links: links.map((l) => ({
+      percent: l.percent,
+      balance: R.balance(people.filter((p) => p.referralLinkId === l.id), l.payouts),
+      payouts: l.payouts.map((p) => ({ id: p.id, amountKop: p.amountKop, at: p.createdAt })),
       id: l.id, name: l.name, email: l.email, url: urlOf(l), isActive: l.isActive, visits: l.visits, createdAt: l.createdAt,
       openedBy: l.user?.email || null,
       totals: R.totals(people.filter((p) => p.referralLinkId === l.id)),
@@ -109,6 +117,33 @@ function createReferralsRouter({ prisma, jwtSecret, admins = [], frontendUrl, is
     // Нова пошта означає інший акаунт: попередній більше не бачить цього кабінету.
     if (data.email !== undefined && data.email !== link.email) data.userId = null;
     await save(res, 200, () => prisma.referralLink.update({ where: { id: link.id }, data }));
+  });
+
+  // Записуємо вже зроблений переказ. Рядок посилання блокуємо, щоб подвійне натискання не записало виплату двічі понад борг.
+  adminRouter.post("/:id/payouts", async (req, res) => {
+    const data = parse(payoutSchema, req, res);
+    if (!data) return;
+    const linkId = req.params.id, amountKop = Math.round(data.amountUah * 100);
+    const error = await prisma.$transaction(async (tx) => {
+      const link = await tx.referralLink.findUnique({ where: { id: linkId } });
+      if (!link) return [404, "Посилання не знайдено"];
+      await tx.$queryRaw`SELECT id FROM "ReferralLink" WHERE id = ${linkId} FOR UPDATE`;
+      const b = R.balance(await R.listPeople(tx, [linkId]), await tx.referralPayout.findMany({ where: { linkId } }));
+      if (amountKop > b.earnedKop - b.paidKop) return [400, `Партнеру нараховано менше: разом із сумами, що очікують 14 днів, лишилося ${(Math.max(0, b.earnedKop - b.paidKop) / 100).toFixed(2).replace(".", ",")} ₴`];
+      const payout = await tx.referralPayout.create({ data: { linkId, amountKop } });
+      await tx.auditLog.create({ data: { userId: link.userId, action: "referral.payout", metadata: { payoutId: payout.id, linkId, amountKop, by: req.user.email } } });
+      return null;
+    });
+    if (error) return res.status(error[0]).json({ error: error[1] });
+    res.status(201).json(await snapshot());
+  });
+
+  // Помилковий запис можна прибрати; слід лишається в журналі.
+  adminRouter.delete("/:id/payouts/:payoutId", async (req, res) => {
+    const { count } = await prisma.referralPayout.deleteMany({ where: { id: req.params.payoutId, linkId: req.params.id } });
+    if (!count) return res.status(404).json({ error: "Виплату не знайдено. Оновіть сторінку." });
+    await prisma.auditLog.create({ data: { action: "referral.payout_removed", metadata: { payoutId: req.params.payoutId, linkId: req.params.id, by: req.user.email } } });
+    res.json(await snapshot());
   });
 
   return { router, adminRouter, openLink, keepLink };

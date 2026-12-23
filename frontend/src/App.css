@@ -618,7 +618,13 @@ html[data-site-theme="newyear"] body::before { content: ""; position: fixed; lef
 .ref-people li > div { min-width: 0; overflow-wrap: anywhere; }
 .ref-people li > div span { display: block; margin-top: 3px; font-size: 14px; }
 .ref-people .ref-bought { color: #8fe0b0; }
-.ref-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; margin-top: 20px; }
+.ref-money { margin-top: 12px; }
+.ref-money dd.ref-due { color: #8fe0b0; }
+.ref-payouts { list-style: none; margin: 10px 0 0; padding: 0; color: #b6b2ca; font-size: 14px; display: grid; gap: 6px; }
+.ref-payouts .text-button { display: inline; margin: 0 0 0 8px; }
+.ref-card .ref-pay { grid-template-columns: minmax(0, 220px) auto; justify-content: start; }
+.ref-card .ref-warn { color: #f0b37e; }
+.ref-form { display: grid; grid-template-columns: 1fr 1fr 96px auto; gap: 10px; align-items: end; margin-top: 20px; }
 .ref-form .primary-button { min-height: 46px; }
 .ref-form label { min-width: 0; }
 .ref-card { min-width: 0; padding: 18px; border: 1px solid #2d2842; border-radius: 14px; background: #171528; }
@@ -635,7 +641,7 @@ html[data-site-theme="newyear"] body::before { content: ""; position: fixed; lef
 .ref-actions .text-button:disabled { opacity: .55; cursor: default; }
 .note-link { color: #cbb6ff; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 620px) {
-  .ref-form { grid-template-columns: 1fr; }
+  .ref-form, .ref-card .ref-pay { grid-template-columns: minmax(0, 1fr); }
   .ref-people li { display: grid; gap: 8px; }
   .ref-stats { gap: 8px; }
   .ref-stats .stat { padding: 14px 10px; }

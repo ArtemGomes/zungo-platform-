@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const jwt = require("jsonwebtoken");
 const { createApp } = require("../src/app");
-const { shortName, maskEmail } = require("../src/lib/referrals");
+const { shortName, maskEmail, commissionFor } = require("../src/lib/referrals");
 
 const SECRET = "x".repeat(40);
 const PHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) Safari/604.1";
@@ -10,13 +10,21 @@ const PHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) Safari/604
 // Підробна база: лише те, чого торкаються посилання, реєстрація і список людей.
 function fakePrisma() {
   let seq = 0;
-  const db = { users: [], links: [], payments: [] };
+  const db = { users: [], links: [], payments: [], payouts: [], audit: [] };
   const match = (row, where) => Object.entries(where).every(([k, v]) => (row[k] ?? null) === v);
   const unique = (data, self) => {
     for (const k of ["code", "email", "userId"]) if (data[k] && db.links.some((l) => l !== self && l[k] === data[k])) throw Object.assign(new Error("unique"), { code: "P2002" });
   };
-  return {
+  const prisma = {
     db,
+    $transaction: async (fn) => fn(prisma),
+    $queryRaw: async () => [],
+    auditLog: { create: async ({ data }) => { db.audit.push(data); } },
+    referralPayout: {
+      findMany: async ({ where }) => db.payouts.filter((p) => match(p, where)),
+      create: async ({ data }) => { const p = { id: `po${++seq}`, createdAt: new Date(), ...data }; db.payouts.push(p); return p; },
+      deleteMany: async ({ where }) => { const before = db.payouts.length; db.payouts = db.payouts.filter((p) => !match(p, where)); return { count: before - db.payouts.length }; },
+    },
     user: {
       findUnique: async ({ where }) => db.users.find((u) => match(u, where)) ?? null,
       create: async ({ data }) => { const u = { id: `u${++seq}`, status: "ACTIVE", emailVerifiedAt: null, createdAt: new Date(), ...data }; db.users.push(u); return u; },
@@ -26,8 +34,8 @@ function fakePrisma() {
     emailToken: { create: async () => ({}) },
     referralLink: {
       findUnique: async ({ where }) => { const l = db.links.find((x) => match(x, where)); return l ? { ...l } : null; },
-      findMany: async () => db.links.map((l) => ({ ...l, user: db.users.find((u) => u.id === l.userId) ?? null })),
-      create: async ({ data }) => { unique(data); const l = { id: `r${++seq}`, isActive: true, visits: 0, userId: null, createdAt: new Date(), ...data }; db.links.push(l); return l; },
+      findMany: async () => db.links.map((l) => ({ ...l, user: db.users.find((u) => u.id === l.userId) ?? null, payouts: db.payouts.filter((p) => p.linkId === l.id) })),
+      create: async ({ data }) => { unique(data); const l = { id: `r${++seq}`, isActive: true, visits: 0, percent: 0, userId: null, createdAt: new Date(), ...data }; db.links.push(l); return l; },
       update: async ({ where, data }) => {
         const l = db.links.find((x) => match(x, where));
         unique(data, l);
@@ -38,6 +46,7 @@ function fakePrisma() {
       updateMany: async ({ where, data }) => { const hit = db.links.filter((l) => match(l, where)); hit.forEach((l) => Object.assign(l, data)); return { count: hit.length }; },
     },
   };
+  return prisma;
 }
 
 async function start() {
@@ -73,17 +82,17 @@ run("only an admin creates and sees partner links", async ({ prisma, boss, host,
   }
   assert.equal(prisma.db.links.length, 0);
 
-  const made = await call("/admin/referrals", boss, { name: "Олена Коваль", email: "Olena@X.com" });
+  const made = await call("/admin/referrals", boss, { name: "Олена Коваль", email: "Olena@X.com", percent: 15 });
   assert.equal(made.status, 201);
   assert.deepEqual([made.json.links[0].url, made.json.links[0].email], ["https://site.example/r/olena-koval", "olena@x.com"]);
-  assert.equal((await call("/admin/referrals", boss, { name: "Олена Коваль", email: "olena@x.com" })).status, 409, "одна пошта, одне посилання");
-  assert.equal((await call("/admin/referrals", boss, { name: "Олена Коваль", email: "" })).json.links[1].url, "https://site.example/r/olena-koval-2");
-  assert.equal((await call("/admin/referrals", boss, { name: "О", email: "" })).status, 400);
-  assert.equal((await call("/admin/referrals", boss, { name: "Олена", email: "не пошта" })).status, 400);
+  assert.equal((await call("/admin/referrals", boss, { name: "Олена Коваль", email: "olena@x.com", percent: 15 })).status, 409, "одна пошта, одне посилання");
+  assert.equal((await call("/admin/referrals", boss, { name: "Олена Коваль", email: "", percent: 15 })).json.links[1].url, "https://site.example/r/olena-koval-2");
+  assert.equal((await call("/admin/referrals", boss, { name: "О", email: "", percent: 15 })).status, 400);
+  assert.equal((await call("/admin/referrals", boss, { name: "Олена", email: "не пошта", percent: 15 })).status, 400);
 });
 
 run("a visit is remembered and credited to the partner at sign-up", async ({ prisma, boss, call, open, signUp }) => {
-  await call("/admin/referrals", boss, { name: "Olena", email: "olena@x.com" });
+  await call("/admin/referrals", boss, { name: "Olena", email: "olena@x.com", percent: 15 });
   const [link] = prisma.db.links;
   const visit = await open("/r/Olena");
   assert.equal(visit.location, "/?r=olena", "код лишається в адресі для переходу з Instagram у Safari");
@@ -111,8 +120,8 @@ run("a visit is remembered and credited to the partner at sign-up", async ({ pri
 });
 
 run("the partner sees masked people and purchases, the admin sees everything", async ({ prisma, boss, host, call, signUp }) => {
-  await call("/admin/referrals", boss, { name: "Olena", email: "olena@x.com" });
-  await call("/admin/referrals", boss, { name: "Інший", email: "" });
+  await call("/admin/referrals", boss, { name: "Olena", email: "olena@x.com", percent: 15 });
+  await call("/admin/referrals", boss, { name: "Інший", email: "", percent: 15 });
   const maria = await signUp("maria.shevchenko@gmail.com", "es_ref=olena");
   maria.emailVerifiedAt = new Date();
   await signUp("never-opened@x.com", "es_ref=olena");
@@ -131,7 +140,7 @@ run("the partner sees masked people and purchases, the admin sees everything", a
   assert.deepEqual(mine.totals, { signups: 2, buyers: 1, purchases: 2 }, "непідтверджені не рахуються, повернення не є покупкою");
   assert.deepEqual(mine.people.map((p) => [p.name, p.email, p.purchases.map((b) => b.kind)]), [["Марія Ш.", "ma•••@gmail.com", ["MONTH", "DAY"]], ["Ігор", "re•••@x.com", []]]);
   const text = JSON.stringify(mine);
-  for (const hidden of ["shevchenko", "Шевченко", "2380", "never-opened", "foreign"]) assert.equal(text.includes(hidden), false, hidden);
+  for (const hidden of ["shevchenko", "Шевченко", "amountUah", "never-opened", "foreign"]) assert.equal(text.includes(hidden), false, hidden);
 
   const olena = (await call("/admin/referrals", boss)).json.links.find((l) => l.name === "Olena");
   assert.deepEqual(olena.totals, { signups: 2, unverified: 1, buyers: 1, purchases: 2, revenueUah: 2730 });
@@ -142,6 +151,39 @@ run("the partner sees masked people and purchases, the admin sees everything", a
   assert.equal((await call("/referrals/mine", host)).json.totals.signups, 2, "після зміни пошти кабінет лишається");
   await call(`/admin/referrals/${olena.id}`, boss, { email: "someone@x.com" }, "PATCH");
   assert.deepEqual((await call("/referrals/mine", host)).json, { link: null }, "нова пошта забирає кабінет у попереднього акаунта");
+});
+
+run("commission is fixed at payment, waits 14 days and is reduced by payouts and refunds", async ({ prisma, boss, host, call, signUp }) => {
+  assert.equal((await call("/admin/referrals", boss, { name: "Olena" })).status, 400, "відсоток обов'язковий");
+  assert.equal((await call("/admin/referrals", boss, { name: "Olena", percent: 101 })).status, 400);
+  await call("/admin/referrals", boss, { name: "Olena", email: "olena@x.com", percent: 15 });
+  const [link] = prisma.db.links;
+  const maria = await signUp("maria@x.com", "es_ref=olena"), direct = await signUp("direct@x.com");
+  maria.emailVerifiedAt = new Date();
+  const pay = async (user, amountUah, daysAgo) => {
+    const p = { userId: user.id, status: "PAID", planKind: "DAY", amountUah, paidAt: new Date(Date.now() - daysAgo * 86400000) };
+    p.commissionKop = await commissionFor(prisma, p); prisma.db.payments.push(p); return p;
+  };
+  assert.equal((await pay(direct, 350, 20)).commissionKop, null);
+  const old = await pay(maria, 350, 20);
+  assert.equal(old.commissionKop, 5250);
+  await call(`/admin/referrals/${link.id}`, boss, { percent: 10 }, "PATCH");
+  assert.equal((await pay(maria, 2380, 1)).commissionKop, 23800);
+  const mine = async () => (await call("/referrals/mine", host)).json;
+  assert.deepEqual((await mine()).balance, { earnedKop: 29050, heldKop: 23800, paidKop: 0, dueKop: 5250 }, "старе нарахування не змінилося");
+
+  const payouts = `/admin/referrals/${link.id}/payouts`;
+  assert.equal((await call(payouts, host, { amountUah: 10 })).status, 403);
+  assert.equal((await call(payouts, boss, { amountUah: 290.51 })).status, 400, "не більше, ніж нараховано");
+  assert.equal((await call(payouts, boss, { amountUah: -5 })).status, 400);
+  assert.equal((await call(payouts, boss, { amountUah: 52.5 })).status, 201);
+  assert.equal((await mine()).balance.dueKop, 0);
+  old.status = "REFUNDED";
+  assert.equal((await mine()).balance.dueKop, -5250, "повернення після виплати лишається боргом партнера");
+  const [payout] = (await mine()).payouts;
+  assert.equal((await call(`${payouts}/${payout.id}`, host, undefined, "DELETE")).status, 403);
+  assert.equal((await call(`${payouts}/${payout.id}`, boss, undefined, "DELETE")).status, 200);
+  assert.deepEqual([(await mine()).payouts.length, prisma.db.audit.map((a) => a.action)], [0, ["referral.payout", "referral.payout_removed"]]);
 });
 
 test("names and e-mails are shortened for the partner", () => {

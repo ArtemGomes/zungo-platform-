@@ -111,7 +111,7 @@ export function AccountPage({ notice, onAuth, plan }) {
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={mode === 'register' ? 'Щонайменше 8 символів' : 'Пароль'}
               minLength={mode === 'register' ? 8 : undefined} maxLength={72} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} required />
           </label>}
-          {mode === 'register' && invited && <p className="device-note">Ви прийшли за посиланням ведучого. Він побачить ваше ім’я, частину пошти й тариф, якщо ви його купите. <a className="note-link" href="#privacy">Докладніше</a></p>}
+          {mode === 'register' && invited && <p className="device-note">Ви прийшли за посиланням нашого партнера. Він побачить ваше ім’я, частину пошти й куплені тарифи та отримає від нас відсоток. Ваша ціна від цього не змінюється. <a className="note-link" href="#privacy">Докладніше</a></p>}
           {message && <p className={`form-message ${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>{message.text}</p>}
           {needsVerify && <button className="small-button" type="button" onClick={resend} disabled={busy}>Надіслати лист ще раз</button>}
           <button className="primary-button" type="submit" disabled={busy}>

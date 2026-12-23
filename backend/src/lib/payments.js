@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const { PLANS, grant } = require("./access");
+const { commissionFor } = require("./referrals");
 
 const REUSE_MS = 45 * 60 * 1000; // незавершену оплату відкриваємо ту саму, щоб не заплатили двічі
 const SWEEP_MS = 5 * 60 * 1000;
@@ -60,7 +61,7 @@ function createPayments({ prisma, provider, mailer, frontendUrl }) {
       // Дві різні оплати однієї людини водночас: другий період має початися після першого.
       await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${payment.userId} FOR UPDATE`;
       const created = await grant(tx, { userId: payment.userId, kind: payment.planKind, by: "WayForPay", payment });
-      await tx.payment.update({ where: { id: payment.id }, data: { subscriptionId: created.id } });
+      await tx.payment.update({ where: { id: payment.id }, data: { subscriptionId: created.id, commissionKop: await commissionFor(tx, payment) } });
       return created;
     });
     if (sub) await sendReceipt(payment, sub);
