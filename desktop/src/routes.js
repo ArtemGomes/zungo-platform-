@@ -1,6 +1,6 @@
 // Куди веде адреса. Від цього залежить, у якому вікні її відкрити:
-//   game     — сторінка ведучого у грі: вікно керування на ноутбуці, а поруч екран для гостей;
-//   dj       — екран діджея: одне вікно, одразу на проєкторі;
+//   game     — сторінка ведучого у грі: вікно керування, з якого можна вивести екран для гостей;
+//   dj       — екран діджея: одне вікно, яке саме переходить на вибраний екран;
 //   site     — решта сторінок FunHost, звичайне вікно;
 //   external — чужий сайт, пошта, телефон, Telegram: відкриває система;
 //   blocked  — усе інше (file:, javascript: тощо) не відкриваємо взагалі.
@@ -23,8 +23,20 @@ function showUrl(url, origin) {
   return `${u.origin}${u.pathname}?show=1${demo ? `&demo=${encodeURIComponent(demo)}` : ""}`;
 }
 
-// Екран для гостей: будь-який, крім того, де зараз головне вікно. Якщо екран один, повертає null.
-const guestDisplay = (displays, hostDisplayId) => displays.find((d) => d.id !== hostDisplayId) || null;
+// Куди виводити: екран, який вибрав ведучий, поки він під'єднаний, інакше визначаємо самі. Спершу шукаємо зовнішній
+// екран, де немає вікна ведучого, потім будь-який зовнішній (вікно ведучого звідти перейде). Якщо екран один, null.
+function guestDisplay(displays, hostDisplayId, pickedId) {
+  if (displays.length < 2) return null;
+  const other = displays.filter((d) => d.id !== hostDisplayId);
+  return displays.find((d) => d.id === pickedId) || other.find((d) => !d.internal) || displays.find((d) => !d.internal) || other[0];
+}
+
+// Назви для списку. Система не завжди знає назву монітора, а два однакові треба якось розрізнити.
+const screenNames = (displays) => displays.map((d, i) => {
+  const name = d.internal ? "Екран ноутбука" : d.label || `Екран ${i + 1}`;
+  const same = displays.filter((x) => !x.internal && x.label === d.label).length > 1;
+  return { id: d.id, name: !d.internal && d.label && same ? `${name} (${i + 1})` : name };
+});
 
 // Чи середина вікна справді на цьому екрані: після від'єднання проєктора вікно може лишитися «ніде».
 function isOn(win, { bounds: d }) {
@@ -34,4 +46,4 @@ function isOn(win, { bounds: d }) {
 
 const nextDisplay = (displays, currentId) => displays[(displays.findIndex((d) => d.id === currentId) + 1) % displays.length];
 
-module.exports = { kindOf, showUrl, guestDisplay, isOn, nextDisplay };
+module.exports = { kindOf, showUrl, guestDisplay, screenNames, isOn, nextDisplay };

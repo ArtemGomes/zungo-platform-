@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { kindOf, showUrl, guestDisplay, isOn, nextDisplay } = require("../src/routes");
+const { kindOf, showUrl, guestDisplay, screenNames, isOn, nextDisplay } = require("../src/routes");
 
 const SITE = "https://funhost.app";
 const kind = (url) => kindOf(url, SITE);
@@ -30,11 +30,14 @@ test("адреса екрана для гостей", () => {
   assert.equal(showUrl("file:///offline.html?url=x", SITE), null);
 });
 
-test("гра йде на екран, де немає головного вікна", () => {
-  const [a, b, c] = [{ id: 1 }, { id: 2 }, { id: 3 }];
+test("екран для гостей визначається сам, але вибір ведучого головніший", () => {
+  const [a, b, c] = [{ id: 1, internal: true }, { id: 2 }, { id: 3 }];
   assert.equal(guestDisplay([a, b], 1), b);
-  assert.equal(guestDisplay([a, b], 2), a);
-  assert.equal(guestDisplay([a], 1), null);
+  assert.equal(guestDisplay([a, b], 2), b, "вікно ведучого на проєкторі: гра все одно йде на проєктор");
+  assert.equal(guestDisplay([b, c], 2), c);
+  assert.equal(guestDisplay([a, b, c], 1, 3), c);
+  assert.equal(guestDisplay([a, b], 1, 3), b, "вибраний екран від'єднали");
+  assert.equal(guestDisplay([a], 1, 1), null);
   assert.equal(nextDisplay([a, b, c], 3), a);
   assert.equal(nextDisplay([a], 1), a);
 });
@@ -43,4 +46,11 @@ test("вікно від'єднаного проєктора не вважаєт�
   const laptop = { bounds: { x: 0, y: 0, width: 1440, height: 900 } };
   assert.equal(isOn({ x: 100, y: 50, width: 1280, height: 720 }, laptop), true);
   assert.equal(isOn({ x: 1440, y: 0, width: 1920, height: 1080 }, laptop), false);
+});
+
+test("назви екранів зрозумілі, навіть коли система їх не знає", () => {
+  const names = (...d) => screenNames(d.map((x, i) => ({ id: i + 1, ...x }))).map((s) => s.name);
+  assert.deepEqual(names({ internal: true, label: "Built-in" }, { label: "EPSON PJ" }), ["Екран ноутбука", "EPSON PJ"]);
+  assert.deepEqual(names({ label: "" }, { label: "" }), ["Екран 1", "Екран 2"]);
+  assert.deepEqual(names({ label: "Dell" }, { label: "Dell" }), ["Dell (1)", "Dell (2)"]);
 });
