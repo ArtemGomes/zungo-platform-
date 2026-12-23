@@ -73,6 +73,7 @@ model User {
   status          UserStatus @default(ACTIVE)
   emailVerifiedAt DateTime?
   telegramChatId  String?    @unique
+  referralLinkId  String? // за чиїм посиланням людина зареєструвалася
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
@@ -90,6 +91,10 @@ model User {
   timings            Timing[]
   questionPresets    QuestionPreset[]
   djPage             DjPage?
+  referredBy         ReferralLink?       @relation("ReferredUsers", fields: [referralLinkId], references: [id], onDelete: SetNull)
+  referralLink       ReferralLink?       @relation("ReferralPartner")
+
+  @@index([referralLinkId, createdAt])
 }
 
 model Device {
@@ -526,4 +531,21 @@ model ChannelPost {
   publishedImage String   @default("")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+}
+
+// Реферальне посилання /r/<code>: його створює лише адміністратор для ведучого, у якого купує рекламу.
+// email: пошта акаунта, якому відкривається кабінет партнера; userId з'являється, коли цей акаунт уперше його відкрив.
+model ReferralLink {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  email     String?  @unique
+  userId    String?  @unique
+  isActive  Boolean  @default(true)
+  visits    Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User?  @relation("ReferralPartner", fields: [userId], references: [id], onDelete: SetNull)
+  users User[] @relation("ReferredUsers")
 }

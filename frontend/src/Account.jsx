@@ -21,6 +21,13 @@ export function AccountPage({ notice, onAuth, plan }) {
   const [needsVerify, setNeedsVerify] = useState(false)
   const [devices, setDevices] = useState(null) // увійшли вже на двох пристроях: список, з якого обрати, де вийти
 
+  const [invited, setInvited] = useState(false) // реєстрацію буде зараховано ведучому, за чиїм посиланням прийшла людина
+  useEffect(() => {
+    let alive = true
+    api('/api/referrals/current').then((r) => { if (alive && r.ok) setInvited(r.data.active) })
+    return () => { alive = false }
+  }, [])
+
   function switchMode(next) {
     setMode(next)
     setMessage(null)
@@ -104,6 +111,7 @@ export function AccountPage({ notice, onAuth, plan }) {
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={mode === 'register' ? 'Щонайменше 8 символів' : 'Пароль'}
               minLength={mode === 'register' ? 8 : undefined} maxLength={72} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} required />
           </label>}
+          {mode === 'register' && invited && <p className="device-note">Ви прийшли за посиланням ведучого. Він побачить ваше ім’я, частину пошти й тариф, якщо ви його купите. <a className="note-link" href="#privacy">Докладніше</a></p>}
           {message && <p className={`form-message ${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>{message.text}</p>}
           {needsVerify && <button className="small-button" type="button" onClick={resend} disabled={busy}>Надіслати лист ще раз</button>}
           <button className="primary-button" type="submit" disabled={busy}>

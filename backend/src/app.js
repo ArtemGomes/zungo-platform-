@@ -25,6 +25,7 @@ const { createAccessReminders } = require("./lib/accessReminders");
 const { createMusic } = require("./lib/music");
 const { createStorage } = require("./lib/storage");
 const { createDjFiles } = require("./lib/djFiles");
+const { createReferralsRouter } = require("./routes/referrals");
 const { createHostPagesRouter } = require("./routes/hostPages");
 const { findPublicPage, withMeta, replaceMeta, SAMPLE_SLUG } = require("./lib/hostPage");
 const catalogRouter = require("./modules/catalog/catalog");
@@ -143,6 +144,9 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use("/api/dj", createDjFormsRouter({ prisma, jwtSecret, admins, music, notifier: app.locals.djNotifier, files: app.locals.djFiles }));
   app.use("/api/dj", createDjRouter({ prisma, jwtSecret, admins, bot, music, isProduction, frontendUrl }));
   app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction, admins, gameHub: gameHubProxy }));
+  const referrals = createReferralsRouter({ prisma, jwtSecret, admins, frontendUrl, isProduction });
+  app.use("/api/referrals", referrals.router);
+  app.use("/api/admin/referrals", referrals.adminRouter);
   app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins, monitor, gameHub: gameHubProxy }));
   const tg = createTelegramRouter({ prisma, jwtSecret, bot, botToken: telegramToken, gameHub: gameHubProxy, frontendUrl, webhookSecret: telegramWebhookSecret, admins, channel });
   app.use("/api/telegram", tg.router);
@@ -153,6 +157,10 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
 
   // Сюди WayForPay повертає покупця після оплати (зазвичай методом POST).
   app.all("/pay/:id", (req, res) => res.redirect(303, `/#payment?id=${encodeURIComponent(req.params.id)}`));
+
+  // Реферальне посилання ведучого: запам'ятовуємо його й відкриваємо головну.
+  app.get("/r/:code", referrals.openLink);
+  app.get("/", referrals.keepLink);
 
   // Збірка сайту (frontend/dist): у production бекенд віддає і сам сайт, і сторінки ігор з одного домену.
   const dist = staticDir || path.join(__dirname, "..", "..", "frontend", "dist");
