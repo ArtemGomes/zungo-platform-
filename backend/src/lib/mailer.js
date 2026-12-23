@@ -53,6 +53,11 @@ function createMailer({ apiKey, from, frontendUrl }) {
     sendPasswordChanged(to, name) {
       return send(to, "Пароль змінено — FunHost", notice("Пароль змінено", name, "Пароль вашого акаунта FunHost щойно змінено."), "(notice)");
     },
+    sendPaymentReceipt(to, name, { plan, amountUah, note }) {
+      const url = `${base}/#games`;
+      return send(to, "Оплату отримано — Event Space",
+        layout("Доступ відкрито", name, `Ми отримали оплату ${amountUah} грн за тариф «${plan}». ${note} Оплачуючи, ви попросили розпочати надання послуги негайно. Умови відмови й повернення коштів: ${base}/#terms`, url, "Запустити гру"), url);
+    },
     sendVerification(to, name, token) {
       const url = `${base}/#verify-email?token=${token}`;
       return send(to, "Підтвердіть електронну пошту — FunHost",

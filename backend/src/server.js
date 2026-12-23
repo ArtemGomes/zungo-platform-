@@ -29,7 +29,9 @@ const mailer = createMailer({
 const admins = adminEmails();
 const telegramToken = process.env.TELEGRAM_BOT_TOKEN;
 const telegramWebhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
-const app = createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction, admins, telegramToken, telegramWebhookSecret });
+// PAYMENTS_ADMIN_ONLY=1: кнопки оплати бачать лише адміністратори (перевірка з тестовим ключем).
+const paymentsAdminOnly = process.env.PAYMENTS_ADMIN_ONLY === "1";
+const app = createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction, admins, telegramToken, telegramWebhookSecret, paymentsAdminOnly });
 
 const PORT = process.env.PORT || 3000;
 
@@ -77,6 +79,7 @@ app.locals.monitor.start();
 require("./lib/eventGuests").startPurge(prisma);
 require("./lib/dj").startPurge(prisma);
 app.locals.djFiles.start();
+app.locals.payments.start(); // оплати, про які WayForPay не зміг повідомити (наприклад, під час перезапуску)
 app.locals.djNotifier.sweep(); // повідомлення, які не встигли піти до перезапуску
 
 // Вебхук реєструємо автоматично лише в проді (потрібна публічна https-адреса).

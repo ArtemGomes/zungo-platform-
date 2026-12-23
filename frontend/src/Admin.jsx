@@ -61,7 +61,7 @@ function StatsPanel() {
         <li><strong>{funnel.signups}</strong> зареєструвалось</li>
         <li><strong>{funnel.verified}</strong> підтвердили пошту <small>{pct(funnel.verified, funnel.signups)}</small></li>
         <li><strong>{funnel.demos}</strong> спробували демо <small>{pct(funnel.demos, funnel.verified)} від підтверджених</small></li>
-        <li><strong>{funnel.grants}</strong> отримали доступ (видано вручну)</li>
+        <li><strong>{funnel.grants}</strong> отримали доступ (вручну або оплатою на сайті)</li>
         <li><strong>{funnel.hosts}</strong> різних ведучих запускали гру</li>
       </ol>
       <Bars data={daily} field="signups" title="Реєстрації по днях" />

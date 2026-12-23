@@ -145,13 +145,13 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
     res.json({ user: await fullUser(user) });
   });
 
-  // Покупки: кожна видача доступу адміністратором (дата, час, тариф).
+  // Покупки: кожна видача доступу, вручну чи після оплати на сайті (дата, час, тариф).
   router.get("/purchases", requireAuth, async (req, res) => {
     const rows = await prisma.auditLog.findMany({ where: { userId: req.user.id, action: "admin.grant" }, orderBy: { createdAt: "desc" }, take: 100 });
     res.json({ purchases: rows.map((r) => {
       const kind = r.metadata && r.metadata.kind;
       const def = PLANS[kind] || {};
-      return { id: r.id, kind, name: { DAY: "День", MONTH: "Місяць", YEAR: "Рік" }[kind] || def.name || kind, priceUah: def.priceUah || null, at: r.createdAt };
+      return { id: r.id, kind, name: { DAY: "День", MONTH: "Місяць", YEAR: "Рік" }[kind] || def.name || kind, priceUah: r.metadata?.amountUah || def.priceUah || null, at: r.createdAt };
     }) });
   });
 

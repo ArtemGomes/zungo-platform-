@@ -1,5 +1,5 @@
 // Доступ до запуску ігор: «день» (відлік від першого запуску), «місяць» і «рік».
-// Зберігається в таблицях Plan і Subscription; видає доступ адміністратор вручну.
+// Зберігається в таблицях Plan і Subscription; видає доступ адміністратор вручну або оплата на сайті (lib/payments.js).
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEMO_MS = 5 * 60 * 1000; // безкоштовне демо: одноразово, 5 хвилин
 
@@ -83,7 +83,8 @@ async function claimDemo(prisma, userId, now = new Date()) {
   return new Date(now.getTime() + DEMO_MS);
 }
 
-async function grant(prisma, { userId, kind, by }, now = new Date()) {
+// payment: { id, amountUah }, якщо доступ куплено на сайті.
+async function grant(prisma, { userId, kind, by, payment }, now = new Date()) {
   const def = PLANS[kind];
   if (!def) throw new Error("Невідомий тип доступу");
   const plan = await prisma.plan.upsert({
@@ -101,7 +102,7 @@ async function grant(prisma, { userId, kind, by }, now = new Date()) {
     data = { userId, planId: plan.id, status: "ACTIVE", startsAt, endsAt: addPeriod(startsAt, kind) };
   }
   const sub = await prisma.subscription.create({ data });
-  await prisma.auditLog.create({ data: { userId, action: "admin.grant", metadata: { kind, by, subscriptionId: sub.id } } });
+  await prisma.auditLog.create({ data: { userId, action: "admin.grant", metadata: { kind, by, subscriptionId: sub.id, ...(payment && { paymentId: payment.id, amountUah: payment.amountUah }) } } });
   return sub;
 }
 

@@ -5,6 +5,9 @@ const cors = require("cors");
 const helmet = require("helmet");
 const cookieParser = require("cookie-parser");
 const { createAuthRouter } = require("./routes/auth");
+const { createPaymentsRouter } = require("./routes/payments");
+const { createPayments } = require("./lib/payments");
+const { createWayForPay } = require("./lib/wayforpay");
 const { createAdminRouter } = require("./routes/admin");
 const { createTelegramRouter } = require("./routes/telegram");
 const { createChannelRouter } = require("./routes/channel");
@@ -46,7 +49,7 @@ const siteHelmetFor = (origin) => helmet({ contentSecurityPolicy: { directives: 
 // Великий екран діджея: власне відео з комп'ютера відкривається як blob:.
 const djHelmet = helmet({ contentSecurityPolicy: { directives: { imgSrc: ["'self'", "data:", "blob:", ...covers], mediaSrc: ["'self'", "blob:"] } } });
 
-function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false, staticDir, admins = [], telegramToken, telegramWebhookSecret, telegramApi, music = createMusic(), storage = createStorage() }) {
+function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false, staticDir, admins = [], telegramToken, telegramWebhookSecret, telegramApi, music = createMusic(), storage = createStorage(), wayforpay = createWayForPay(), paymentsAdminOnly = false }) {
   const siteHelmet = siteHelmetFor(storage.origin);
   const app = express();
   const bot = createBot({ token: telegramToken, api: telegramApi });
@@ -69,6 +72,9 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use("/api/timings", express.json({ limit: "512kb" }), createTimingsRouter({ prisma, jwtSecret, admins }));
   app.use("/api/event-guests", express.json({ limit: "80kb" }), createEventGuestsRouter({ prisma, jwtSecret, admins, gameHub: { get: (id) => gameHubProxy.get(id) } }));
   app.use("/api/admin/channel", createChannelRouter({ prisma, jwtSecret, admins, channel }));
+  const payments = createPayments({ prisma, provider: wayforpay, mailer, frontendUrl });
+  app.locals.payments = payments;
+  app.use("/api/payments", createPaymentsRouter({ prisma, jwtSecret, admins, payments, adminOnly: paymentsAdminOnly }));
   app.use("/api/dj/a", express.json({ limit: "40kb" })); // замовник може вставити довгий список пісень
   app.use(express.json({ limit: "10kb" }));
 
@@ -127,6 +133,9 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.locals.notifyRoomFinished = tg.notifyRoomFinished;
 
   app.use("/api", (req, res) => res.status(404).json({ error: "Не знайдено" }));
+
+  // Сюди WayForPay повертає покупця після оплати (зазвичай методом POST).
+  app.all("/pay/:id", (req, res) => res.redirect(303, `/#payment?id=${encodeURIComponent(req.params.id)}`));
 
   // Збірка сайту (frontend/dist): у production бекенд віддає і сам сайт, і сторінки ігор з одного домену.
   const dist = staticDir || path.join(__dirname, "..", "..", "frontend", "dist");
