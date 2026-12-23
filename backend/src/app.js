@@ -46,7 +46,7 @@ const siteHelmetFor = (origin) => helmet({ contentSecurityPolicy: { directives: 
 // Пульт у Telegram: скрипт застосунків бере з telegram.org.
 const tgHelmet = helmet({
   frameguard: false, // Telegram у браузері показує пульт у рамці; дозволені адреси перелічено у frameAncestors
-  contentSecurityPolicy: { directives: { scriptSrc: ["'self'", "https://telegram.org"], connectSrc: ["'self'", "ws:", "wss:"], frameAncestors: ["'self'", "https://web.telegram.org"] } },
+  contentSecurityPolicy: { directives: { scriptSrc: ["'self'", "https://telegram.org"], imgSrc: ["'self'", "data:", ...covers], connectSrc: ["'self'", "ws:", "wss:"], frameAncestors: ["'self'", "https://web.telegram.org"] } },
 });
 // Великий екран діджея: власне відео з комп'ютера відкривається як blob:.
 const djHelmet = helmet({ contentSecurityPolicy: { directives: { imgSrc: ["'self'", "data:", "blob:", ...covers], mediaSrc: ["'self'", "blob:"] } } });
@@ -127,7 +127,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.locals.djNotifier = createNotifier({ prisma, bot, frontendUrl });
   app.locals.djFiles = createDjFiles({ prisma, storage, jwtSecret });
   app.use("/api/dj", createDjFormsRouter({ prisma, jwtSecret, admins, music, notifier: app.locals.djNotifier, files: app.locals.djFiles }));
-  app.use("/api/dj", createDjRouter({ prisma, jwtSecret, admins, bot, music, isProduction }));
+  app.use("/api/dj", createDjRouter({ prisma, jwtSecret, admins, bot, music, isProduction, frontendUrl }));
   app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction, admins }));
   app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins, monitor }));
   const tg = createTelegramRouter({ prisma, jwtSecret, bot, botToken: telegramToken, gameHub: gameHubProxy, frontendUrl, webhookSecret: telegramWebhookSecret, admins, channel });

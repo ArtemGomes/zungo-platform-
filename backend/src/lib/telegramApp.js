@@ -29,21 +29,26 @@ function verifyInitData(initData, botToken, now = Date.now()) {
 // У ключі немає поля sub, тому він не підходить для входу на сайт: лише для керування своїми кімнатами.
 const signPult = (user, jwtSecret) => jwt.sign({ pult: user.id, tg: user.telegramChatId }, jwtSecret, { expiresIn: TOKEN_TTL });
 
-// Для вебсокета: чий це пульт. Відвʼязаний Telegram або заблокований акаунт одразу втрачає доступ.
-function createRemoteUser({ prisma, jwtSecret }) {
-  return async function remoteUser(token) {
+// Чий це пульт: користувач або null. Відвʼязаний Telegram або заблокований акаунт одразу втрачає доступ.
+function createPultUser({ prisma, jwtSecret }) {
+  return async function pultUser(token) {
     let p;
     try { p = jwt.verify(String(token || ""), jwtSecret); } catch { return null; }
     if (typeof p.pult !== "string" || typeof p.tg !== "string") return null;
     const user = await prisma.user.findUnique({ where: { id: p.pult } });
-    return user && user.status === "ACTIVE" && user.telegramChatId === p.tg ? user.id : null;
+    return user && user.status === "ACTIVE" && user.telegramChatId === p.tg ? user : null;
   };
+}
+// Для вебсокета гри потрібен лише id.
+function createRemoteUser(deps) {
+  const pultUser = createPultUser(deps);
+  return async (token) => (await pultUser(token))?.id ?? null;
 }
 
 // Адреса пульта для кнопок бота. Telegram відкриває застосунки лише за https, тож локально кнопки немає.
-function pultUrl(frontendUrl, room) {
+function pultUrl(frontendUrl, room, query = room ? `?room=${room}` : "") {
   const base = String(frontendUrl || "").replace(/\/$/, "");
-  return base.startsWith("https://") ? `${base}/tg/index.html${room ? `?room=${room}` : ""}` : null;
+  return base.startsWith("https://") ? `${base}/tg/index.html${query}` : null;
 }
 
-module.exports = { verifyInitData, signPult, createRemoteUser, pultUrl };
+module.exports = { verifyInitData, signPult, createPultUser, createRemoteUser, pultUrl };

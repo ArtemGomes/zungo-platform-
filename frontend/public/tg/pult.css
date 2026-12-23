@@ -71,6 +71,11 @@ body.typing #foot{position:static;margin:22px -16px 0}
 .msg{display:grid;gap:10px;background:var(--deep);border-radius:14px;padding:14px}
 .msg .who{display:flex;align-items:center;gap:10px;font-weight:600;min-width:0;overflow-wrap:anywhere}.msg .txt{overflow-wrap:anywhere;font-size:18px}
 .av{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;object-fit:cover;background:var(--key2);font-size:21px;font-weight:600}
+.song h2{font-size:19px;font-weight:600;line-height:1.2}.song .who{align-items:flex-start;gap:12px;font-weight:400}.song .t{flex:1;min-width:0;overflow-wrap:anywhere}.song .t p{color:var(--soft);font-size:16px}
+.art{flex:none;display:grid;place-items:center;width:60px;height:60px;border-radius:10px;object-fit:cover;background:var(--key)}
+.key.go{background:var(--peach);color:var(--ink)}.key.go:active:not(:disabled){background:#ffd0ae}.keys>.short{flex:0 0 64px;padding:10px 0}.song .keys>*{padding-left:6px;padding-right:6px}
+.msg h2.who{font-size:19px;font-weight:600;line-height:1.25}
+.rows small{display:block;color:var(--soft);font-size:15px}.rows .key{width:auto;flex:none;padding:8px 14px;min-height:46px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grid.small{grid-template-columns:repeat(3,minmax(0,1fr))}
 .shot{display:grid;gap:8px;align-content:start;text-align:center;font-weight:600;overflow-wrap:anywhere;min-width:0}
 .shot img,.shot .none{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:12px;background:var(--deep)}.shot.sq img{aspect-ratio:1}
@@ -83,5 +88,5 @@ button.shot.fav[aria-pressed=true] small{background:var(--peach);color:var(--ink
 .room{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;text-align:left;background:var(--key);border-radius:14px;padding:12px 16px}.room:active{background:var(--key2)}
 .room span{flex:1;min-width:0}.room b{display:block;font-weight:600;font-size:19px}.room small{color:var(--soft);font-size:16px}
 .skel{height:72px;border-radius:14px;background:var(--deep)}
-@media (hover:hover){.key:hover:not(:disabled),.ic:hover,.room:hover{background:var(--key2)}.key.main:hover:not(:disabled){background:#ffd0ae}.key.no:hover:not(:disabled){background:#982244}}
+@media (hover:hover){.key:hover:not(:disabled),.ic:hover,.room:hover{background:var(--key2)}.key.main:hover:not(:disabled){background:#ffd0ae}.key.go:hover:not(:disabled){background:#ffd0ae}.key.no:hover:not(:disabled){background:#982244}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
