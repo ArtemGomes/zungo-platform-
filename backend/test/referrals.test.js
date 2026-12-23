@@ -199,12 +199,12 @@ run("the partner takes access instead of money only from the available sum", asy
   assert.equal((await take(null, "DAY")).status, 401);
   assert.equal((await take(boss, "DAY")).status, 404, "не партнер");
   assert.equal((await take(host, "DAY")).status, 400, "14 днів ще не минуло");
-  buy(47600, 15);
+  buy(60000, 15);
   assert.equal((await take(host, "WEEK")).status, 400, "бракує на тиждень");
   assert.equal((await take(host, "YEAR")).status, 400);
   const taken = await take(host, "DAY");
   assert.equal(taken.status, 201);
-  assert.deepEqual([taken.json.balance.dueKop, taken.json.payouts[0].kind], [12600, "DAY"]);
+  assert.deepEqual([taken.json.balance.dueKop, taken.json.payouts[0].kind], [5000, "DAY"]);
   assert.equal((await take(host, "DAY")).status, 400, "двічі ті самі гроші не витратити");
   assert.deepEqual(prisma.db.subs.map((s) => [s.userId, s.status]), [[host.id, "PENDING"]]);
   assert.equal((await call(`/admin/referrals/${link.id}/payouts/${taken.json.payouts[0].id}`, boss, undefined, "DELETE")).status, 404, "узятий доступ не прибрати записом");

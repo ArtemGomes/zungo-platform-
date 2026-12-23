@@ -41,7 +41,7 @@ async function linkOfPartner(prisma, user) {
   return count ? { ...link, userId: user.id } : null;
 }
 
-// Відсоток партнера з оплати: 15 % від 350 грн = 5250 коп. null — людину ніхто не запрошував або відсоток не призначено.
+// Відсоток партнера з оплати: 15 % від 550 грн = 8250 коп. null — людину ніхто не запрошував або відсоток не призначено.
 async function commissionFor(prisma, payment) {
   const user = await prisma.user.findUnique({ where: { id: payment.userId }, select: { referralLinkId: true } });
   const link = user?.referralLinkId ? await prisma.referralLink.findUnique({ where: { id: user.referralLinkId } }) : null;
