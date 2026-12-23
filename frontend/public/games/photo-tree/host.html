@@ -166,7 +166,7 @@ let lay = { n: 0, s: 40, slots: [] }, pendSig = '', hungSig = '', lastPend = 0, 
 const save = () => { try { localStorage.setItem('fh_tree_settings', JSON.stringify(settings)); } catch (e) {} };
 const photoUrl = (id) => '/api/tree-photo/' + room + '/' + id;
 
-const host = FunHost.host({ game: 'photo-tree', title: 'Ялинка гостей', manual: true, hello: () => ({ settings }), onState, onRoom: (m, url) => { window.__url = url; room = m.id; $('code').textContent = m.id.replace(/(\d{3})(\d{3})/, '$1 $2'); } });
+const host = FunHost.host({ game: 'photo-tree', title: 'Ялинка гостей', manual: true, hello: () => ({ settings }), onState, onCmd: (m) => { if (m.do === 'sound') $('bSound').click(); else if (m.do === 'save') savePic(); }, onRoom: (m, url) => { window.__url = url; room = m.id; $('code').textContent = m.id.replace(/(\d{3})(\d{3})/, '$1 $2'); } });
 function start() { started = true; host.connect(); }
 
 // ---------- масштаб сцени 1280×720 під екран ----------
@@ -391,7 +391,8 @@ $('bSet').onclick = () => { if (!started) { drawer(true); return; } drawer(!$('d
 $('dClose').onclick = () => { if (!started) start(); drawer(false); };
 $('bHome').onclick = () => { if (FunHost.demo || confirm('Вийти на головну? Кімната лишиться відкритою, і ви зможете повернутись на цю сторінку.')) location.href = FunHost.home; };
 $('bFs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(fit, 300); };
-$('bSound').onclick = () => { sound = !sound; $('bSound').textContent = sound ? '🔊' : '🔇'; audio(); };
+$('bSound').onclick = () => { sound = !sound; $('bSound').textContent = sound ? '🔊' : '🔇'; audio(); host.ui({ sound }); };
+host.ui({ sound });
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1600); }
 
 // ---------- зберегти ялинку картинкою ----------

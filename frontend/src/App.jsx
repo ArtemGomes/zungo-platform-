@@ -124,7 +124,7 @@ function TelegramLinkForm({ onDone, onLinkChange }) {
     <div className="profile-form">
       {status.linked ? (
         <>
-          <p className="page-intro">Telegram привʼязано до вашого акаунта. Коли ви запускаєте «Стіну вітань» або «Ялинку гостей», у бот прийде сповіщення з кнопкою «Відкрити пульт».</p>
+          <p className="page-intro">Telegram привʼязано до вашого акаунта. Коли ви запускаєте гру, у бот приходить сповіщення з кнопкою «Відкрити пульт»: з нього можна вести гру з телефона. Там само діджей приймає замовлення пісень і читає анкети замовників.</p>
           <div className="profile-form-actions">
             <button className="primary-button" type="button" onClick={unlink} disabled={busy}>{busy ? 'Зачекайте…' : 'Відвʼязати Telegram'}</button>
             <button className="small-button" type="button" onClick={onDone}>Закрити</button>
@@ -144,7 +144,7 @@ function TelegramLinkForm({ onDone, onLinkChange }) {
         </>
       ) : (
         <>
-          <p className="page-intro">Привʼяжіть Telegram, щоб отримувати в боті пульт модератора («Стіна вітань», «Ялинка гостей»), а також відгуки й заявки гостей із розділу «Для діджея».</p>
+          <p className="page-intro">Привʼяжіть Telegram, щоб вести ігри й приймати замовлення пісень із телефона через пульт у боті, а також отримувати відгуки й заявки гостей із розділу «Для діджея».</p>
           <div className="profile-form-actions">
             <button className="primary-button" type="button" onClick={getCode} disabled={busy}>{busy ? 'Зачекайте…' : 'Привʼязати Telegram'}</button>
             <button className="small-button" type="button" onClick={onDone}>Закрити</button>
@@ -191,7 +191,7 @@ function Cabinet({ name, email, access, onNameChange }) {
         <p>Доступ, покупки, історія ваших ігор і профіль. <a className="text-button" href="#my-page">Моя сторінка для замовників →</a> <a className="text-button" href="#timings">Мої таймінги →</a> <a className="text-button" href="#dj">Для діджея →</a></p>
       </div>
       {tgLinked === false && <div className="telegram-reminder" role="alert">
-        <span>📲 Привʼяжіть Telegram, щоб керувати іграми («Стіна вітань», «Ялинка гостей») прямо з Telegram-бота — пульт модератора прийде туди автоматично.</span>
+        <span>📲 Привʼяжіть Telegram, щоб вести ігри з телефона: пульт приходитиме в бот щоразу, коли ви запускаєте гру.</span>
         <button className="small-button" type="button" onClick={() => { setSection('profile'); setForm('telegram') }}>Привʼязати</button>
       </div>}
       <div className="cabinet-tabs" aria-label="Розділи кабінету">

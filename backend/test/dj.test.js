@@ -227,7 +227,7 @@ test("dj form: customer fills it by link, the DJ sees one summary of changes", a
   await n.sweep(); assert.equal(sent.length, 0, "ще рано");
   await n.sweep(Date.now() + F.QUIET_MS + 1000); await n.sweep(Date.now() + F.QUIET_MS + 1000);
   assert.equal(sent.length, 1); assert.equal(sent[0][0], "77"); assert.match(sent[0][1], /13 лютого 2027, субота\nВесілля, Олена й Тарас/);
-  assert.match(sent[0][2].reply_markup.inline_keyboard[0][0].url, /#dj\?form=/);
+  assert.match(sent[0][2].reply_markup.inline_keyboard[0][0].web_app.url, /^https:\/\/funhost\.app\/tg\/index\.html\?go=form&id=/);
   const seenVersion = (await s.call(`/mine/forms/${form.id}`, { ck: "u1" })).data.form.version;
   await op({ op: "field", field: "place", value: "Сад <b>" });
   const seen = (await s.call(`/mine/forms/${form.id}/seen`, { ck: "u1", body: { version: seenVersion } })).data.form;
@@ -305,4 +305,80 @@ test("dj form sample: works without an account and stores nothing", async (t) =>
   const many = Array.from({ length: 140 }, (_, i) => `Виконавець ${i} - ${"Дуже довга назва пісні ".repeat(3)}${i}`).join("\n").slice(0, 9000);
   assert.equal((await op({ op: "paste", list: "want", text: many }, first.state)).status, 400);
   assert.equal(prisma.djForm.rows.length, 0);
+});
+
+test("dj: пульт у телефоні веде чергу ключем пульта, але не бачить профілю й анкет", async (t) => {
+  const { signPult } = require("../src/lib/telegramApp");
+  const prisma = fakePrisma(), s = await start(prisma); t.after(s.close);
+  prisma.user.rows[1].telegramChatId = "88";
+  prisma.timing.findMany = async ({ where }) => prisma.timing.rows.filter((r) => r.userId === where.userId);
+  const as = (token) => async (path, method = "GET", body) => {
+    const r = await fetch(`${s.url}${path}`, { method, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: body && JSON.stringify(body) });
+    return { status: r.status, data: await r.json() };
+  };
+  const dj = as(signPult(prisma.user.rows[0], SECRET)), other = as(signPult(prisma.user.rows[1], SECRET));
+  for (const bad of ["x", jwt.sign({ sub: "u1" }, SECRET)]) assert.equal((await as(bad)("/mine/state")).data.code, "auth");
+  assert.equal((await dj("/mine/state")).data.state.on, false);
+  assert.deepEqual((await dj("/mine/start")).data, { startsDay: true, events: [{ id: "t1", title: "Оля і Тарас" }] });
+  assert.equal((await dj("/mine/evening", "POST", { on: true, timingId: "t1" })).data.state.on, true);
+  assert.equal((await dj("/mine/start")).data.startsDay, false);
+
+  const q = `/q/${prisma.djPage.rows[0].code}`;
+  await s.call(`${q}/songs`, { guest: "g1", body: { own: "Наша пісня", name: "Оля", dedication: "Для мами" } });
+  const [song] = (await dj("/mine/state")).data.state.songs;
+  assert.equal(song.by, "Оля");
+  assert.equal((await dj(`/mine/songs/${song.id}/show`, "POST", {})).status, 200);
+  assert.equal((await dj(`/mine/songs/${song.id}`, "POST", { status: "done" })).data.state.playing.title, "Наша пісня");
+  assert.equal((await dj("/mine/playing", "DELETE")).data.state.playing, null);
+
+  // Чужий діджей: свій тариф і своя черга, до цієї пісні не дотягнутися.
+  assert.equal((await other("/mine/state")).data.code, "payment");
+  prisma.subscription.rows.push({ id: "s2", userId: "u2", status: "ACTIVE", startsAt: new Date(0), endsAt: new Date(Date.now() + 1e8), plan: { interval: "MONTH" } });
+  assert.deepEqual((await other("/mine/state")).data.state.songs, []);
+  await other(`/mine/songs/${song.id}`, "POST", { status: "no" });
+  assert.equal(prisma.songRequest.rows[0].status, "done");
+
+  for (const [path, method] of [["/mine", "GET"], ["/mine", "PUT"], ["/mine/screen", "GET"], ["/mine/feedback/r1", "DELETE"]]) assert.equal((await dj(path, method, method === "PUT" ? { name: "Інше" } : undefined)).status, 401, `${method} ${path}`);
+  prisma.user.rows[0].telegramChatId = null;
+  assert.equal((await dj("/mine/state")).status, 401, "після відвʼязування ключ не діє");
+});
+
+test("dj: бот пише про нові пісні одним повідомленням, не частіше за проміжок і не тоді, коли пульт відкрито", async () => {
+  const { createSongNews } = require("../src/lib/djSongNews");
+  const prisma = fakePrisma(), sent = [], wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const page = await prisma.djPage.create({ data: { userId: "u1", code: "abcdefgh", name: "DJ" } });
+  const news = createSongNews({ prisma, bot: { enabled: true, sendMessage: async (...a) => sent.push(a) }, frontendUrl: "https://funhost.app", firstMs: 20, everyMs: 400, watchMs: 100 });
+  const add = async (title, status = "new") => { const r = await prisma.songRequest.create({ data: { pageId: page.id, title, artist: "", by: "О<ля", guest: "g", status, voteList: { create: { guest: "g" } } } }); news.add(page.id, r.id); };
+  await add("Перша"); await add("Друга"); await add("Уже зіграна", "done"); await wait(80);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0][0], "77"); assert.match(sent[0][1], /Нові пісні: 2/); assert.match(sent[0][1], /О&lt;ля/); assert.doesNotMatch(sent[0][1], /Уже/);
+  assert.equal(sent[0][2].reply_markup.inline_keyboard[0][0].web_app.url, "https://funhost.app/tg/index.html?go=songs");
+  await add("Третя"); await wait(100);
+  assert.equal(sent.length, 1, "наступне повідомлення чекає");
+  await wait(400);
+  assert.equal(sent.length, 2); assert.match(sent[1][1], /Нові пісні: 1/);
+  await wait(420); news.watching(page.id); await add("Четверта"); await wait(80);
+  assert.equal(sent.length, 2, "пульт відкрито, повідомлення зайве");
+});
+
+test("dj: пульт у телефоні створює й читає анкети, але не видаляє їх і не бачить чужих", async (t) => {
+  const { signPult } = require("../src/lib/telegramApp");
+  const prisma = fakePrisma(), s = await start(prisma); t.after(s.close);
+  prisma.user.rows[1].telegramChatId = "88";
+  prisma.subscription.rows.push({ id: "s2", userId: "u2", status: "ACTIVE", startsAt: new Date(0), endsAt: new Date(Date.now() + 1e8), plan: { interval: "MONTH" } });
+  const as = (user) => async (path, method = "GET", body) => {
+    const r = await fetch(`${s.url}/mine/forms${path}`, { method, headers: { authorization: `Bearer ${signPult(user, SECRET)}`, "content-type": "application/json" }, body: body && JSON.stringify(body) });
+    return { status: r.status, data: await r.json() };
+  };
+  const dj = as(prisma.user.rows[0]), other = as(prisma.user.rows[1]);
+  const { form } = (await dj("", "POST", { names: "Ірина й Максим", date: "2027-02-14" })).data;
+  await s.call(`/a/${form.code}`, { body: { op: "type", type: "wedding" } });
+  await s.call(`/a/${form.code}`, { body: { op: "add", list: "want", song: { own: "Обійми" } } });
+  const got = (await dj(`/${form.id}`)).data.form;
+  assert.equal(got.want[0].title, "Обійми"); assert.equal((await dj("")).data.forms[0].changes, 2);
+  assert.deepEqual((await other("")).data.forms, []);
+  for (const [path, method, body] of [[`/${form.id}`, "GET"], [`/${form.id}/seen`, "POST", { version: 9 }], [`/${form.id}/file/${got.want[0].id}/link`, "GET"]]) assert.equal((await other(path, method, body)).status, 404, path);
+  assert.equal((await dj(`/${form.id}/file/${got.want[0].id}/link`)).status, 404, "у пісні немає файлу");
+  assert.equal((await dj(`/${form.id}`, "DELETE")).status, 401, "видаляють лише на сайті");
+  assert.equal((await dj(`/${form.id}/seen`, "POST", { version: got.version })).data.form.changes.length, 0);
 });

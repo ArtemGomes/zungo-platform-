@@ -46,6 +46,11 @@ const gameHelmet = helmet({
 const covers = ["https://*.dzcdn.net", "https://*.mzstatic.com"];
 // Власні пісні в анкетах: браузер надсилає їх прямо у сховище й звідти ж слухає.
 const siteHelmetFor = (origin) => helmet({ contentSecurityPolicy: { directives: { imgSrc: ["'self'", "data:", ...covers], ...(origin && { connectSrc: ["'self'", origin], mediaSrc: ["'self'", origin] }) } } });
+// Пульт у Telegram: скрипт застосунків бере з telegram.org.
+const tgHelmet = helmet({
+  frameguard: false, // Telegram у браузері показує пульт у рамці; дозволені адреси перелічено у frameAncestors
+  contentSecurityPolicy: { directives: { scriptSrc: ["'self'", "https://telegram.org"], imgSrc: ["'self'", "data:", ...covers], connectSrc: ["'self'", "ws:", "wss:"], frameAncestors: ["'self'", "https://web.telegram.org"] } },
+});
 // Великий екран діджея: власне відео з комп'ютера відкривається як blob:.
 const djHelmet = helmet({ contentSecurityPolicy: { directives: { imgSrc: ["'self'", "data:", "blob:", ...covers], mediaSrc: ["'self'", "blob:"] } } });
 
@@ -56,14 +61,18 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   const channel = createChannel({ prisma, bot });
   // Ігри підключає server.js ПІСЛЯ createApp (потрібен http.Server) — тому пульт у боті
   // звертається до app.locals.gameHub лише в момент виклику, а не одразу при створенні.
-  const gameHubProxy = { get: (id) => (app.locals.gameHub ? app.locals.gameHub.get(id) : undefined) };
+  const gameHubProxy = {
+    get: (id) => (app.locals.gameHub ? app.locals.gameHub.get(id) : undefined),
+    roomsOf: (userId) => (app.locals.gameHub ? app.locals.gameHub.roomsOf(userId) : []),
+    dropRemotes: (userId) => { if (app.locals.gameHub) app.locals.gameHub.dropRemotes(userId); },
+  };
 
   if (isProduction) app.set("trust proxy", 1);
   // Моніторинг: лічильники запитів; ігрову статистику підставляє server.js (app.locals.gameStats).
   const monitor = createMonitor({ prisma, getGameStats: () => (app.locals.gameStats ? app.locals.gameStats() : { total: { rooms: 0, hosts: 0, players: 0, sockets: 0 }, byGame: {} }) });
   app.locals.monitor = monitor;
   app.use(monitor.middleware);
-  app.use((req, res, next) => (req.path.startsWith("/games/") ? gameHelmet : req.path.startsWith("/dj/screen") ? djHelmet : siteHelmet)(req, res, next));
+  app.use((req, res, next) => (req.path.startsWith("/games/") ? gameHelmet : req.path.startsWith("/tg/") ? tgHelmet : req.path.startsWith("/dj/screen") ? djHelmet : siteHelmet)(req, res, next));
   app.use(cors({ origin: frontendUrl, credentials: true }));
   app.use(cookieParser());
   // Вікторини мають більші тіла запитів (до 20 запитань), тому підключені до загального парсера JSON.
@@ -124,10 +133,10 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.locals.djNotifier = createNotifier({ prisma, bot, frontendUrl });
   app.locals.djFiles = createDjFiles({ prisma, storage, jwtSecret });
   app.use("/api/dj", createDjFormsRouter({ prisma, jwtSecret, admins, music, notifier: app.locals.djNotifier, files: app.locals.djFiles }));
-  app.use("/api/dj", createDjRouter({ prisma, jwtSecret, admins, bot, music, isProduction }));
+  app.use("/api/dj", createDjRouter({ prisma, jwtSecret, admins, bot, music, isProduction, frontendUrl }));
   app.use("/api/auth", createAuthRouter({ prisma, mailer, jwtSecret, isProduction, admins }));
   app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins, monitor }));
-  const tg = createTelegramRouter({ prisma, jwtSecret, bot, gameHub: gameHubProxy, frontendUrl, webhookSecret: telegramWebhookSecret, admins, channel });
+  const tg = createTelegramRouter({ prisma, jwtSecret, bot, botToken: telegramToken, gameHub: gameHubProxy, frontendUrl, webhookSecret: telegramWebhookSecret, admins, channel });
   app.use("/api/telegram", tg.router);
   app.locals.notifyRoomCreated = tg.notifyRoomCreated;
   app.locals.notifyRoomFinished = tg.notifyRoomFinished;
