@@ -54,7 +54,7 @@ const tgHelmet = helmet({
 // Великий екран діджея: власне відео з комп'ютера відкривається як blob:.
 const djHelmet = helmet({ contentSecurityPolicy: { directives: { imgSrc: ["'self'", "data:", "blob:", ...covers], mediaSrc: ["'self'", "blob:"] } } });
 
-function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false, staticDir, admins = [], telegramToken, telegramWebhookSecret, telegramApi, music = createMusic(), storage = createStorage(), wayforpay = createWayForPay(), paymentsAdminOnly = false }) {
+function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false, staticDir, admins = [], telegramToken, telegramWebhookSecret, telegramApi, music = createMusic(), storage = createStorage(), wayforpay = createWayForPay(), paymentsAdminOnly = false, seller = {} }) {
   const siteHelmet = siteHelmetFor(storage.origin);
   const app = express();
   const bot = createBot({ token: telegramToken, api: telegramApi });
@@ -118,6 +118,12 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
     const buf = require("./games/photo-tree/game").getPhoto(req.params.room, req.params.id);
     if (!buf) return res.status(404).end();
     res.set({ "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" }).send(buf);
+  });
+
+  // Публічно: продавець для сторінки «Умови». Дані беруться зі змінних SELLER_*, а не з коду.
+  app.get("/api/seller", (req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.json({ seller: { name: seller.name || "", taxId: seller.taxId || "", address: seller.address || "" } });
   });
 
   // Публічно: яка тема оформлення сайту зараз увімкнена (її міняє адмін).
