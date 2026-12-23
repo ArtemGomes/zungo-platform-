@@ -1,0 +1,33 @@
+/* Вікно новини: посередині, решта сайту затемнена */
+.news-dialog { width: min(520px, calc(100% - 32px)); max-width: none; max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 0; border-radius: 22px; background: #211d36; color: #f5f3ff; overflow: hidden auto; overscroll-behavior: contain; box-shadow: 0 30px 80px rgba(4,3,12,.6); }
+.news-dialog::backdrop { background: rgba(8,7,16,.86); }
+.news-dialog[open] { animation: news-in 420ms cubic-bezier(.16,1,.3,1); }
+.news-dialog[open]::backdrop { animation: news-dim 300ms ease-out; }
+@keyframes news-in { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+@keyframes news-dim { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .news-dialog[open], .news-dialog[open]::backdrop { animation: none; } }
+.news-window img { display: block; width: 100%; height: auto; }
+.news-copy { padding: 26px 28px 28px; }
+.news-copy h2 { margin: 0; font-size: clamp(25px, 5.4vw, 31px); line-height: 1.15; letter-spacing: -.03em; text-wrap: balance; outline: 0; }
+.news-copy p { margin-top: 12px; color: #cfc9e4; font-size: 17px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.news-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.news-actions > * { min-height: 50px; justify-content: center; }
+.news-actions .primary-button { flex: 1 1 200px; margin-top: 0; border: 0; }
+.news-close { padding: 0 20px; border: 0; border-radius: 12px; background: #342e52; color: #ece7ff; font-weight: 650; }
+.news-close:hover { background: #403863; }
+@media (max-width: 480px) { .news-copy { padding: 22px 20px; } .news-close { flex: 1 1 100%; } }
+
+/* Сторінка «Що нового» */
+.news-page ul { list-style: none; margin: 32px 0 0; padding: 0; }
+.news-page li { display: grid; grid-template-columns: 150px minmax(0, 1fr) 300px; gap: 8px 28px; align-items: start; padding: 28px 0; border-top: 1px solid #302e42; }
+.news-page time { color: #b6b2ca; font-size: 15px; line-height: 1.7; }
+.news-page h2 { margin: 0; font-size: 24px; letter-spacing: -.03em; text-wrap: balance; }
+.news-page p { max-width: 62ch; margin-top: 8px; color: #cfc9e4; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+.news-page .small-button { margin-top: 16px; }
+.news-page img { width: 100%; height: auto; border-radius: 12px; }
+@media (max-width: 900px) { .news-page li { grid-template-columns: minmax(0, 1fr); } }
+
+.promo-fields textarea { width: 100%; min-width: 0; padding: 12px; border: 1px solid #403953; border-radius: 10px; background: #151522; color: #fff; font: inherit; font-size: 16px; line-height: 1.5; resize: vertical; }
+.promo-fields textarea:focus { border-color: #b696ff; outline: 0; }
+.news-form-actions { display: flex; }
+.news-inline { color: #bda4ff; text-decoration: underline; text-underline-offset: 3px; }

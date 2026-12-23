@@ -80,6 +80,7 @@ model User {
   telegramChatId  String?    @unique
   referralLinkId  String? // за чиїм посиланням людина зареєструвалася
   signupPromo     String? // промокод із форми реєстрації: спрацює, коли людина підтвердить пошту
+  newsSeenAt      DateTime? // новини сайту, опубліковані до цього часу, людина вже бачила
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
@@ -608,4 +609,19 @@ model PromoRedemption {
 
   @@unique([promoId, userId])
   @@index([userId])
+}
+
+// Новини сайту: вікно «Що нового» для ведучих і сторінка #news. publishedAt null: чернетка.
+model SiteNews {
+  id          String    @id @default(cuid())
+  title       String
+  text        String
+  linkText    String?
+  linkUrl     String?
+  image       String? // файл сайту, напр. /news/pult.webp
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([publishedAt])
 }

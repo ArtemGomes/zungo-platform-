@@ -28,6 +28,7 @@ const { createDjFiles } = require("./lib/djFiles");
 const { createPartnerNews } = require("./lib/partnerNews");
 const { createReferralsRouter } = require("./routes/referrals");
 const { createPromosAdminRouter } = require("./routes/promos");
+const { createNewsRouter, createNewsAdminRouter } = require("./routes/news");
 const { createHostPagesRouter } = require("./routes/hostPages");
 const { findPublicPage, withMeta, replaceMeta, SAMPLE_SLUG } = require("./lib/hostPage");
 const catalogRouter = require("./modules/catalog/catalog");
@@ -149,6 +150,8 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   const referrals = createReferralsRouter({ prisma, jwtSecret, admins, frontendUrl, isProduction });
   app.use("/api/referrals", referrals.router);
   app.use("/api/admin/referrals", referrals.adminRouter);
+  app.use("/api/news", createNewsRouter({ prisma, jwtSecret }));
+  app.use("/api/admin/news", createNewsAdminRouter({ prisma, jwtSecret, admins }));
   app.use("/api/admin/promos", createPromosAdminRouter({ prisma, jwtSecret, admins }));
   app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins, monitor, gameHub: gameHubProxy }));
   const tg = createTelegramRouter({ prisma, jwtSecret, bot, botToken: telegramToken, gameHub: gameHubProxy, frontendUrl, webhookSecret: telegramWebhookSecret, admins, channel });
