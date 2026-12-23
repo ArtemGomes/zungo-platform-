@@ -34,16 +34,16 @@ jobs:
       - name: Застосунок запускається
         shell: pwsh
         run: |
-          Start-Process dist/win-unpacked/FunHost.exe
+          Start-Process "dist/win-unpacked/Event Space.exe"
           Start-Sleep 15
-          $titles = (Get-Process FunHost -ErrorAction Stop | Where-Object MainWindowTitle).MainWindowTitle
+          $titles = (Get-Process "Event Space" -ErrorAction Stop | Where-Object MainWindowTitle).MainWindowTitle
           Write-Host "Вікно: $titles"
           if (-not $titles) { exit 1 }
-          Stop-Process -Name FunHost -Force
+          Stop-Process -Name "Event Space" -Force
       - uses: actions/upload-artifact@v7
         with:
-          name: FunHost-Windows
-          path: desktop/dist/FunHost-Setup.exe
+          name: Event-Space-Windows
+          path: desktop/dist/Event-Space-Setup.exe
           if-no-files-found: error
 
   mac:
@@ -68,14 +68,14 @@ jobs:
           CSC_FOR_PULL_REQUEST: "true"
       - name: Застосунок запускається
         run: |
-          APP=dist/mac-arm64/FunHost.app
+          APP="dist/mac-arm64/Event Space.app"
           codesign --verify --deep --strict "$APP"
           open "$APP"
           sleep 15
-          pgrep -fl "FunHost.app/Contents/MacOS/FunHost"
-          pkill -f "FunHost.app/Contents/MacOS/FunHost"
+          pgrep -fl "Event Space.app/Contents/MacOS/Event Space"
+          pkill -f "Event Space.app/Contents/MacOS/Event Space"
       - uses: actions/upload-artifact@v7
         with:
-          name: FunHost-Mac
+          name: Event-Space-Mac
           path: desktop/dist/*.zip
           if-no-files-found: error

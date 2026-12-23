@@ -1,4 +1,4 @@
-// FunHost для комп'ютера: сайт funhost.app в окремому вікні. Гра відкривається у вікні ведучого,
+// Event Space для комп'ютера: сайт funhost.app в окремому вікні. Гра відкривається у вікні ведучого,
 // а екран для гостей він виводить на проєктор кнопкою «Вивести» або клавішею V. Власної логіки ігор тут немає.
 const path = require("path");
 const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, net, powerSaveBlocker, screen, session, shell, systemPreferences } = require("electron");
@@ -20,7 +20,7 @@ const isOurs = (url) => { try { return new URL(url).origin === SITE; } catch { r
 function createWindow(url, options = {}) {
   const win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 380, minHeight: 480,
-    backgroundColor: "#171626", title: "FunHost", show: false,
+    backgroundColor: "#171626", title: "Event Space", show: false,
     ...options,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, ...options.webPreferences },
   });
@@ -273,10 +273,10 @@ function setupMenu() {
   };
   const toggleShow = () => { const live = liveNow(); if (live) toggleOutput(live); };
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    ...(isMac ? [{ label: "FunHost", submenu: [
-      { role: "about", label: "Про FunHost" }, { type: "separator" },
-      { role: "hide", label: "Сховати FunHost" }, { role: "hideOthers", label: "Сховати інші" }, { role: "unhide", label: "Показати всі" }, { type: "separator" },
-      { role: "quit", label: "Завершити FunHost" },
+    ...(isMac ? [{ label: "Event Space", submenu: [
+      { role: "about", label: "Про Event Space" }, { type: "separator" },
+      { role: "hide", label: "Сховати Event Space" }, { role: "hideOthers", label: "Сховати інші" }, { role: "unhide", label: "Показати всі" }, { type: "separator" },
+      { role: "quit", label: "Завершити Event Space" },
     ] }] : []),
     { label: "Редагування", submenu: [
       { role: "undo", label: "Скасувати" }, { role: "redo", label: "Повторити" }, { type: "separator" },
@@ -293,7 +293,7 @@ function setupMenu() {
     ] },
     { label: "Вікно", submenu: [
       { role: "minimize", label: "Згорнути" }, { role: "close", label: "Закрити вікно" },
-      ...(isMac ? [] : [{ type: "separator" }, { role: "quit", label: "Вийти з FunHost" }]),
+      ...(isMac ? [] : [{ type: "separator" }, { role: "quit", label: "Вийти з Event Space" }]),
     ] },
   ]));
 }

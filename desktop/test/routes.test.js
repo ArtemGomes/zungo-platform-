@@ -12,7 +12,7 @@ test("ігри й екран діджея відкриваються окрем�
   assert.equal(kind(`${SITE}/dj/screen.html`), "dj");
 });
 
-test("решта сторінок FunHost лишається звичайними", () => {
+test("решта сторінок Event Space лишається звичайними", () => {
   for (const p of ["/", "/#account", "/games/loud-races/play.html?r=123456", "/games/photo-tree/remote.html", "/t/abc", "/dj/form.html"]) assert.equal(kind(SITE + p), "site", p);
 });
 

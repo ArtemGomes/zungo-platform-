@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self' file:">
-<title>FunHost</title>
+<title>Event Space</title>
 <style>
 @font-face { font-family: 'Fira Sans'; font-weight: 400; src: url(fonts/fira-sans-400-2.woff2); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
 @font-face { font-family: 'Fira Sans'; font-weight: 400; src: url(fonts/fira-sans-400-3.woff2); unicode-range: U+0000-00FF,U+2000-206F; }
@@ -28,16 +28,16 @@ a[aria-disabled=true] { background: #37334f; color: #e7e1ff; pointer-events: non
 </style>
 </head>
 <body>
-<div class="brand">FunHost</div>
+<div class="brand">Event Space</div>
 <main role="alert">
   <h1 id="title">Немає інтернету</h1>
-  <p id="text">Перевірте Wi-Fi або увімкніть роздачу з телефона. Щойно зв’язок з’явиться, FunHost відкриється сам.</p>
+  <p id="text">Перевірте Wi-Fi або увімкніть роздачу з телефона. Щойно зв’язок з’явиться, Event Space відкриється сам.</p>
   <a id="retry" href="#">Спробувати зараз</a>
 </main>
 <script>
   const q = new URLSearchParams(location.search), retry = document.getElementById('retry');
   if (q.get('why') === 'server') {
-    document.getElementById('title').textContent = 'FunHost зараз не відповідає';
+    document.getElementById('title').textContent = 'Event Space зараз не відповідає';
     document.getElementById('text').textContent = 'З вашим інтернетом усе гаразд. Щойно сайт запрацює, сторінка відкриється сама.';
   }
   retry.href = q.get('url');

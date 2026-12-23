@@ -1,10 +1,10 @@
 {
-  "name": "funhost-desktop",
-  "productName": "FunHost",
+  "name": "event-space-desktop",
+  "productName": "Event Space",
   "version": "1.0.0",
   "private": true,
-  "description": "FunHost для комп'ютера: сайт в окремому вікні, ігри одразу на проєкторі",
-  "author": "FunHost",
+  "description": "Event Space для комп'ютера: сайт в окремому вікні, ігри одразу на проєкторі",
+  "author": "Event Space",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
@@ -19,7 +19,7 @@
   "build": {
     "publish": null,
     "appId": "app.funhost.desktop",
-    "productName": "FunHost",
+    "productName": "Event Space",
     "files": [
       "src/**/*"
     ],
@@ -28,7 +28,7 @@
       "en",
       "en-US"
     ],
-    "artifactName": "FunHost-${os}-${arch}.${ext}",
+    "artifactName": "Event-Space-${os}-${arch}.${ext}",
     "mac": {
       "category": "public.app-category.entertainment",
       "icon": "build/icon-mac.png",
@@ -68,7 +68,7 @@
         "uk_UA",
         "en_US"
       ],
-      "artifactName": "FunHost-Setup.${ext}"
+      "artifactName": "Event-Space-Setup.${ext}"
     }
   }
 }

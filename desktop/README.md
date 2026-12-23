@@ -1,4 +1,4 @@
-# FunHost для комп'ютера
+# Event Space для комп'ютера
 
 Застосунок для Mac і Windows (Electron). Він відкриває funhost.app у власному вікні й потребує інтернету. Ігор, акаунтів і тарифів тут немає: усе це лишається на сайті, тому зміни сайту з'являються в застосунку самі, без нової версії.
 
@@ -28,7 +28,7 @@ npm --prefix desktop test
 ## Збірка
 
 - `npm run dist:mac` робить архіви для Apple Silicon та Intel. Запускайте на Mac.
-- `npm run dist:win` робить інсталятор `FunHost-Setup.exe`. Запускайте на Windows, або на Linux чи Mac із Wine.
+- `npm run dist:win` робить інсталятор `Event-Space-Setup.exe`. Запускайте на Windows, або на Linux чи Mac із Wine.
 
 Railway застосунок не збирає: `desktop/` не входить у кореневі `build` і `start`.
 
