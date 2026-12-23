@@ -137,7 +137,7 @@ run("a declined card can be followed by a successful one", {}, async ({ prisma, 
 });
 
 run("forged messages and wrong amounts open nothing", {}, async ({ prisma, wfp, buy, hook, send }) => {
-  await buy("YEAR");
+  await buy("MONTH");
   const good = wfp.notice(1, "Approved");
   for (const bad of [{ ...good, amount: 1 }, { ...good, merchantSignature: "" }, { ...good, merchantSignature: undefined }, { ...good, merchantAccount: "other" }, {}]) assert.equal((await send(bad)).status, 403);
   await hook(1, "Approved", { amount: 1 });
@@ -148,7 +148,7 @@ run("forged messages and wrong amounts open nothing", {}, async ({ prisma, wfp, 
 run("checkout needs sign-in, consent and a known plan; unfinished payment is reused", {}, async ({ wfp, user, call, buy }) => {
   assert.equal((await call("/payments/checkout", null, { kind: "DAY", consent: true })).status, 401);
   assert.equal((await call("/payments/checkout", user, { kind: "DAY" })).status, 400);
-  assert.equal((await call("/payments/checkout", user, { kind: "DECADE", consent: true })).status, 400);
+  assert.equal((await call("/payments/checkout", user, { kind: "YEAR", consent: true })).status, 400);
   const first = await buy("DAY"); const second = await buy("DAY");
   assert.equal(first.id, second.id);
   assert.equal(wfp.forms.length, 1);

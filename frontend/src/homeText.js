@@ -53,7 +53,6 @@ export const T = {
       { name: 'День', price: '350 ₴', text: '24 години доступу з моменту першого запуску гри. Підходить для одного свята.' },
       { name: 'Тиждень', price: '870 ₴', text: 'Необмежені запуски ігор протягом 7 днів. Зручно, коли подій кілька поспіль.' },
       { name: 'Місяць', price: '2 380 ₴', text: 'Необмежені запуски ігор протягом місяця. Для ведучих, які проводять події регулярно.' },
-      { name: 'Рік', price: '4 990 ₴', text: 'Усі ігри протягом року. Найвигідніше, якщо ви працюєте з подіями постійно.' },
     ], how: 'Як отримати доступ', steps: ['Зареєструйтеся та підтвердьте пошту.', 'Напишіть нам на пошту або в Telegram, вкажіть пошту акаунта й обраний тариф.', 'Ми надішлемо реквізити для оплати та після оплати відкриємо доступ.'], note: 'Повернення коштів і право відмови описані в', terms: '«Умовах»', subject: 'Доступ до FunHost',
       online: { pay: 'Оплатити', steps: ['Увійдіть або зареєструйтеся та підтвердьте пошту.', 'Оберіть тариф і оплатіть карткою, Apple Pay або Google Pay на сторінці WayForPay.', 'Доступ відкриється сам, щойно банк підтвердить оплату.'], faq: 'Оберіть тариф, натисніть «Оплатити» й заплатіть карткою, Apple Pay або Google Pay на захищеній сторінці WayForPay. Доступ відкриється сам, щойно банк підтвердить оплату. Якщо зручніше за реквізитами, напишіть нам на пошту або в Telegram.' } },
     faq: { eyebrow: 'Відповіді', title: 'Часті питання', payQuestion: 'Як оплатити доступ?', items: [
@@ -99,7 +98,6 @@ export const T = {
       { name: 'Day', price: '350 ₴', text: '24 hours of access from your first game launch. Ideal for one party.' },
       { name: 'Week', price: '870 ₴', text: 'Unlimited game launches for 7 days. Handy when several events come in a row.' },
       { name: 'Month', price: '2 380 ₴', text: 'Unlimited game launches for a month. For hosts who run events regularly.' },
-      { name: 'Year', price: '4 990 ₴', text: 'All games for a year. Best value if you work with events all the time.' },
     ], how: 'How to get access', steps: ['Sign up and confirm your e-mail.', 'Write to us by e-mail or Telegram with your account e-mail and chosen plan.', 'We will send payment details and open access once the payment is confirmed.'], note: 'Refunds and the right of withdrawal are described in the', terms: 'Terms', subject: 'FunHost access',
       online: { pay: 'Pay', steps: ['Log in or sign up and confirm your e-mail.', 'Choose a plan and pay by card, Apple Pay or Google Pay on the WayForPay page.', 'Access opens by itself as soon as the bank confirms the payment.'], faq: 'Choose a plan, press “Pay” and pay by card, Apple Pay or Google Pay on the secure WayForPay page. Access opens by itself as soon as the bank confirms the payment. If you prefer a bank transfer, write to us by e-mail or Telegram.' } },
     faq: { eyebrow: 'Answers', title: 'Frequently asked questions', payQuestion: 'How do I pay for access?', items: [
