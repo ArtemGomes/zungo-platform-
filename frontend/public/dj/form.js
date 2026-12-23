@@ -114,7 +114,7 @@
 Не вийшло. Спробуйте ще раз.=That did not work. Try again.`.split('\n').map((l) => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1)] }))
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
   const store = { get: (k) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch { /* сховище недоступне */ } } }
-  const S = { d: null, dj: '', view: 'form', add: null, q: '', found: null, err: '', draft: '', files: false, up: null, lang: store.get('fh-lang') || (/^(uk|ru)/.test(navigator.language || 'uk') ? 'uk' : 'en') }
+  const S = { d: null, dj: '', view: 'form', add: null, q: '', found: null, err: '', draft: '', files: false, up: null, lang: store.get('fh-lang') === 'en' ? 'en' : 'uk' }
   const t = (s) => (S.lang === 'en' && EN[s]) || s
   const TYPES = { wedding: ['Весілля', 'Улюблені пісні, виходи, танці, традиції та стоп-лист'], birthday: ['День народження', 'Короткий список: бажані пісні та стоп-лист'], corporate: ['Корпоратив', 'Короткий список: бажані пісні та стоп-лист'] }
   const PLACES = { cer: 'На церемонії', hall: 'У залі' }
