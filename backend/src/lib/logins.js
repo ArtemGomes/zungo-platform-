@@ -10,7 +10,7 @@ const SEEN_MAX = 10_000;
 function deviceName(userAgent) {
   const ua = String(userAgent || "");
   const find = (list) => list.find(([, re]) => re.test(ua))?.[0];
-  const browser = find([["Застосунок FunHost", /Electron\//], ["Edge", /Edg(e|A|iOS)?\//], ["Opera", /OPR\//], ["Samsung Internet", /SamsungBrowser\//],
+  const browser = find([["Застосунок Event Space", /Electron\//], ["Edge", /Edg(e|A|iOS)?\//], ["Opera", /OPR\//], ["Samsung Internet", /SamsungBrowser\//],
     ["Firefox", /Firefox\/|FxiOS\//], ["Chrome", /Chrome\/|CriOS\//], ["Safari", /Safari\//]]);
   const os = find([["iPhone", /iPhone/], ["iPad", /iPad/], ["Android", /Android/], ["Windows", /Windows/], ["Mac", /Macintosh/], ["Linux", /Linux|CrOS/]]);
   return [browser, os].filter(Boolean).join(", ") || "Невідомий пристрій";
