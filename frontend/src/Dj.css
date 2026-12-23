@@ -1,5 +1,14 @@
 /* Розділ «Для діджея» */
-.dj-shot { display: block; width: 100%; height: auto; border-radius: 12px; }
+.dj-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 24px; }
+.dj-tools .thumb { font-size: 18px; gap: 12px; }
+.dj-tools img { display: block; width: 100%; height: auto; border-radius: 12px; opacity: .72; transition: opacity .2s; }
+.dj-tools .thumb:hover img, .dj-tools [aria-pressed="true"] img { opacity: 1; }
+.dj-tools [aria-pressed="true"] img { outline: 3px solid var(--ac); outline-offset: 3px; }
+.dj-info { margin-top: 28px; }
+.dj-info .howto { gap: 8px; font-size: 17px; line-height: 1.45; }
+.dj-info .offer-show-ctas { margin-top: 10px; }
+.dj-info .gold-button { margin-top: 0; }
+@media (max-width: 620px) { .dj-tools { gap: 12px; } .dj-tools .thumb { font-size: 16px; } }
 .dj { font-family: 'Fira Sans', sans-serif; }
 .dj h1 { margin: 0; font: 800 clamp(36px, 5vw, 56px)/1.05 'Fira Sans Extra Condensed', sans-serif; letter-spacing: normal; overflow-wrap: anywhere; }
 .dj h3 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; letter-spacing: normal; }
@@ -127,3 +136,25 @@
   .dj-new label, .dj-new button { flex: 1 1 100%; }
 }
 .dj-song-row audio { grid-column: 1 / -1; width: 100%; height: 40px; }
+
+/* Пробна анкета /a/pryklad */
+.dj-sample { min-height: 100vh; }
+.dj-sample > main { width: min(1180px, calc(100% - 40px)); margin: 0 auto; padding: 34px 0 60px; }
+.dj-sample .offer-sample { margin: 0; }
+.dj-sample-lead { color: #cfc9e2; margin-top: 8px !important; font-size: 18px; }
+.dj-sample-tabs { display: none; }
+.dj-sample-cols { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 44px; align-items: start; margin-top: 28px; }
+.dj-sample-phone { position: sticky; top: 20px; }
+.dj .dj-sample-phone h2, .dj .dj-sample-title { font: 600 18px/1.4 'Fira Sans', sans-serif; color: #cfc9e2; margin-bottom: 12px; }
+.dj-sample-phone iframe { display: block; width: 100%; height: min(760px, calc(100vh - 110px)); min-height: 480px; border: 8px solid #2d2a45; border-radius: 34px; background: #3a1e6a; box-sizing: border-box; }
+.dj-sample-sheet .dj-form-head { margin-top: 0; }
+.dj-form-cols.stacked { grid-template-columns: minmax(0, 1fr); }
+.dj-form-cols.stacked aside { position: static; order: -1; }
+@media (max-width: 900px) {
+  .dj-sample-tabs { display: flex; margin: 20px 0 0; }
+  .dj-sample-cols { grid-template-columns: minmax(0, 1fr); margin-top: 14px; }
+  .dj-sample-phone { position: static; }
+  .dj .dj-sample-phone h2, .dj .dj-sample-title { display: none; }
+  .dj-sample-phone iframe { height: 78vh; border-width: 4px; border-radius: 22px; }
+  .dj-sample-cols[data-side="guest"] .dj-sample-sheet, .dj-sample-cols[data-side="dj"] .dj-sample-phone { display: none; }
+}

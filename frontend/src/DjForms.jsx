@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { hasPaidAccess } from './access'
+import './HostPage.css'
+import './Dj.css'
 
 // Анкети замовників: діджей надсилає посилання /a/<код> (public/dj/form.html), а тут бачить відповіді й зміни.
 const TYPES = { wedding: 'Весілля', birthday: 'День народження', corporate: 'Корпоратив' }
@@ -40,9 +43,41 @@ function Song({ song, src, label, place, note, fresh, open = true }) {
       {label && <div className="dj-moment">{label}{place && <small>{place}</small>}{fresh && <small className="dj-fresh">Змінено</small>}</div>}
       {song.cover ? <img className="dj-art" src={song.cover} alt="" loading="lazy" /> : <span className="dj-art" aria-hidden="true">{song.link || song.file ? '♪' : (song.artist || song.title).slice(0, 1).toUpperCase()}</span>}
       <div className="dj-song"><b>{song.title}</b>{song.artist && <p>{song.artist}</p>}{song.file && <p>Файл замовника, {Math.max(0.1, song.file.size / 1048576).toFixed(1).replace('.', ',')} МБ</p>}{song.expired && <p>Файл видалено після свята</p>}{!label && fresh && <small className="dj-fresh">Нове</small>}{note && <p className="dj-song-note">{note}</p>}</div>
-      {open && !song.expired && (song.file ? <a className="dj-open" href={`${src}?download=1`}>Завантажити</a> : song.link ? <a className="dj-open" href={song.link} target="_blank" rel="noopener noreferrer">Відкрити</a> : <a className="dj-spotify" href={spotify(song)} target="_blank" rel="noopener noreferrer" aria-label={`Відкрити в Spotify: ${song.title}`}>Spotify</a>)}
-      {song.file && <audio controls preload="none" src={src} aria-label={`Послухати: ${song.title}`} />}
+      {open && !song.expired && (song.file ? src && <a className="dj-open" href={`${src}?download=1`}>Завантажити</a> : song.link ? <a className="dj-open" href={song.link} target="_blank" rel="noopener noreferrer">Відкрити</a> : <a className="dj-spotify" href={spotify(song)} target="_blank" rel="noopener noreferrer" aria-label={`Відкрити в Spotify: ${song.title}`}>Spotify</a>)}
+      {song.file && src && <audio controls preload="none" src={src} aria-label={`Послухати: ${song.title}`} />}
     </li>
+  )
+}
+
+// Аркуш анкети: той самий у розділі діджея й на пробній сторінці.
+function FormSheet({ form, onSeen, buttons, fileUrl, note, stacked, children }) {
+  const fresh = (key) => form.changes.some((c) => c.k === key)
+  // Ключ зміни в списку складає сервер, тому шукаємо за текстом запису.
+  const freshSong = (key, s) => form.changes.some((c) => c.k.startsWith(`${key}:`) && c.t.includes(s.link || `«${s.title}»`))
+  const moms = form.groups.flatMap(([, l]) => l)
+  const missing = moms.filter(([m]) => !form.mom[m]?.song && !form.mom[m]?.off).map(([, n]) => n)
+  const off = moms.filter(([m]) => form.mom[m]?.off).map(([, n]) => n)
+  return (
+    <>
+      <div className="dj-form-head">
+        <div><h2>{form.names || 'Без імені'}</h2><p>{[fullDate(form.date), TYPES[form.type], form.place].filter(Boolean).join('. ')}</p></div>
+        <div className="dj-row">{buttons}{form.type && <CopyButton text={asText(form)}>Скопіювати список</CopyButton>}</div>
+      </div>
+      <div className={stacked ? 'dj-form-cols stacked' : 'dj-form-cols'}>
+        <div>
+          {children}
+          {form.groups.map(([name, list]) => { const rows = list.filter(([m]) => form.mom[m]?.song); return rows.length > 0 && <section key={name}><h3>{name}</h3><ul>{rows.map(([m, title]) => <Song key={form.mom[m].song.id} label={title} song={form.mom[m].song} src={fileUrl?.(form.mom[m].song)} note={form.mom[m].note} place={where(form, m, form.mom[m])} fresh={fresh(`m:${m}`)} />)}</ul></section> })}
+          {form.type && ['want', 'stop'].map((key) => <section key={key}><h3>{listName(form, key)}{form[key].length > 0 && ` (${form[key].length})`}</h3>{form[key].length ? <ul>{form[key].map((s) => <Song key={s.id} song={s} src={fileUrl?.(s)} fresh={freshSong(key, s)} open={key === 'want' || Boolean(s.link)} />)}</ul> : <p className="dj-note">Поки порожньо.</p>}</section>)}
+          {form.style && <section><h3>Виконавці та стилі</h3><p className="dj-wish">{form.style}</p></section>}
+          {form.text && <section><h3>Побажання</h3><p className="dj-wish">{form.text}</p></section>}
+        </div>
+        <aside>
+          {form.changes.length > 0 ? <div className="dj-box"><h3>{plural(form.changes.length)}</h3><ul className="dj-changes">{form.changes.map((c) => <li key={c.k}>{c.t}</li>)}</ul>{note}<button type="button" className="gold-button" onClick={onSeen}>Переглянуто</button></div> : form.type && <div className="dj-box"><h3>Нових змін немає</h3>{note}</div>}
+          {form.type && missing.length > 0 && <div className="dj-box"><h3>Ще не обрано</h3><p>{missing.join(', ')}</p></div>}
+          {off.length > 0 && <div className="dj-box"><h3>Цього не буде</h3><p>{off.join(', ')}</p></div>}
+        </aside>
+      </div>
+    </>
   )
 }
 
@@ -70,38 +105,56 @@ function FormView({ id, back, telegram }) {
   }
   const top = <button type="button" className="dj-back" onClick={back}>← Усі анкети</button>
   if (!form) return <>{top}{error ? <p className="form-message error" role="alert">{error}</p> : <p className="dj-empty" role="status">Завантаження…</p>}</>
-  const fresh = (key) => form.changes.some((c) => c.k === key)
-  // Ключ зміни в списку складає сервер, тому шукаємо за текстом запису.
-  const freshSong = (key, s) => form.changes.some((c) => c.k.startsWith(`${key}:`) && c.t.includes(s.link || `«${s.title}»`))
-  const moms = form.groups.flatMap(([, l]) => l)
-  const fileUrl = (s) => `/api/dj/mine/forms/${form.id}/file/${s.id}`
-  const missing = moms.filter(([m]) => !form.mom[m]?.song && !form.mom[m]?.off).map(([, n]) => n)
-  const off = moms.filter(([m]) => form.mom[m]?.off).map(([, n]) => n)
   return (
     <>
       {top}
-      <div className="dj-form-head">
-        <div><h2>{form.names || 'Без імені'}</h2><p>{[fullDate(form.date), TYPES[form.type], form.place].filter(Boolean).join('. ')}</p></div>
-        <div className="dj-row"><CopyButton text={link(form)}>Скопіювати посилання</CopyButton>{form.type && <CopyButton text={asText(form)}>Скопіювати список</CopyButton>}<a href={link(form)} target="_blank" rel="noopener noreferrer">Відкрити як замовник</a></div>
-      </div>
       {error && <p className="form-message error" role="alert">{error}</p>}
-      <div className="dj-form-cols">
-        <div>
-          {!form.type && <p className="dj-empty">Замовник ще не заповнив анкету. Надішліть йому посилання:<br /><b>{link(form)}</b></p>}
-          {form.groups.map(([name, list]) => { const rows = list.filter(([m]) => form.mom[m]?.song); return rows.length > 0 && <section key={name}><h3>{name}</h3><ul>{rows.map(([m, title]) => <Song key={form.mom[m].song.id} label={title} song={form.mom[m].song} src={fileUrl(form.mom[m].song)} note={form.mom[m].note} place={where(form, m, form.mom[m])} fresh={fresh(`m:${m}`)} />)}</ul></section> })}
-          {form.type && ['want', 'stop'].map((key) => <section key={key}><h3>{listName(form, key)}{form[key].length > 0 && ` (${form[key].length})`}</h3>{form[key].length ? <ul>{form[key].map((s) => <Song key={s.id} song={s} src={fileUrl(s)} fresh={freshSong(key, s)} open={key === 'want' || Boolean(s.link)} />)}</ul> : <p className="dj-note">Поки порожньо.</p>}</section>)}
-          {form.style && <section><h3>Виконавці та стилі</h3><p className="dj-wish">{form.style}</p></section>}
-          {form.text && <section><h3>Побажання</h3><p className="dj-wish">{form.text}</p></section>}
-        </div>
-        <aside>
-          {form.changes.length > 0 ? <div className="dj-box"><h3>{plural(form.changes.length)}</h3><ul className="dj-changes">{form.changes.map((c) => <li key={c.k}>{c.t}</li>)}</ul><button type="button" className="gold-button" onClick={seen}>Переглянуто</button></div> : form.type && <div className="dj-box"><h3>Нових змін немає</h3></div>}
-          {!telegram && <div className="dj-box"><p>Прив’яжіть Telegram у <a href="#cabinet">кабінеті</a>, у розділі «Профіль», і зміни приходитимуть вам туди.</p></div>}
-          {form.type && missing.length > 0 && <div className="dj-box"><h3>Ще не обрано</h3><p>{missing.join(', ')}</p></div>}
-          {off.length > 0 && <div className="dj-box"><h3>Цього не буде</h3><p>{off.join(', ')}</p></div>}
-        </aside>
-      </div>
+      <FormSheet form={form} onSeen={seen} fileUrl={(s) => `/api/dj/mine/forms/${form.id}/file/${s.id}`}
+        note={!telegram && <p>Прив’яжіть Telegram у <a href="#cabinet">кабінеті</a>, у розділі «Профіль», і зміни приходитимуть вам туди.</p>}
+        buttons={<><CopyButton text={link(form)}>Скопіювати посилання</CopyButton><a href={link(form)} target="_blank" rel="noopener noreferrer">Відкрити як замовник</a></>}>
+        {!form.type && <p className="dj-empty">Замовник ще не заповнив анкету. Надішліть йому посилання:<br /><b>{link(form)}</b></p>}
+      </FormSheet>
       <button type="button" className="dj-delete" onClick={remove}>Видалити анкету</button>
     </>
+  )
+}
+
+// Пробна анкета /a/pryklad: ліворуч телефон замовника, праворуч те, що бачить діджей. Без акаунта, нічого не зберігається.
+export function FormSample() {
+  const [form, setForm] = useState(null)
+  const [side, setSide] = useState('guest')
+  const [takeHref, setTakeHref] = useState('/#tariffs')
+  const frame = useRef(null)
+  useEffect(() => { document.title = 'Анкета для замовника діджея: приклад' }, [])
+  useEffect(() => { api('/api/auth/me').then((r) => { if (r.ok && hasPaidAccess(r.data.user)) setTakeHref('/#dj?forms') }) }, [])
+  useEffect(() => {
+    const onMessage = (e) => { if (e.origin === window.location.origin && e.data?.djSheet) setForm(e.data.djSheet) }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [])
+  const seen = () => frame.current?.contentWindow.postMessage('seen', window.location.origin)
+  return (
+    <div className="dj dj-sample">
+      <p className="offer-sample">Це приклад, нічого не зберігається. <a href={takeHref}>Створити свою анкету</a></p>
+      <main>
+        <h1>Анкета для замовника</h1>
+        <p className="dj-sample-lead">Додайте пісню в телефоні замовника й подивіться, як її одразу бачить діджей.</p>
+        <div className="dj-tabs dj-sample-tabs" role="group" aria-label="Чия сторінка">
+          <button type="button" aria-pressed={side === 'guest'} onClick={() => setSide('guest')}>Замовник</button>
+          <button type="button" aria-pressed={side === 'dj'} onClick={() => setSide('dj')}>Діджей{form?.changes.length > 0 && `: ${plural(form.changes.length)}`}</button>
+        </div>
+        <div className="dj-sample-cols" data-side={side}>
+          <section className="dj-sample-phone" aria-label="Телефон замовника">
+            <h2>Телефон замовника</h2>
+            <iframe ref={frame} src="/dj/form.html?sample" title="Анкета, яку заповнює замовник" />
+          </section>
+          <section className="dj-sample-sheet" aria-label="Сторінка діджея">
+            <h2 className="dj-sample-title">Що бачите ви</h2>
+            {form ? <FormSheet form={form} onSeen={seen} stacked note={<p>У справжній анкеті ці зміни прийдуть вам у Telegram одним повідомленням, через 10 хвилин після останньої правки.</p>} /> : <p className="dj-empty" role="status">Завантаження…</p>}
+          </section>
+        </div>
+      </main>
+    </div>
   )
 }
 

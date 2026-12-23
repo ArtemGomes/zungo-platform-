@@ -291,3 +291,18 @@ test("dj form: customer's own track goes to storage, only the DJ gets a link, le
   await files.purge(Date.parse("2027-03-20")); assert.equal(objects.size, 0, "30 днів після свята");
   assert.equal(prisma.djForm.rows[0].data.mom.first.song.expired, true); assert.equal(prisma.djForm.rows[0].data.mom.first.song.title, "друга");
 });
+
+test("dj form sample: works without an account and stores nothing", async (t) => {
+  const prisma = fakePrisma(), s = await start(prisma); t.after(s.close);
+  const first = (await s.call("/a/pryklad")).data;
+  assert.equal(first.form.mom.first.song.title, "Perfect"); assert.equal(first.sheet.changes.length, 2); assert.equal(first.files, "sample");
+  assert.equal(new Date(first.form.date).getUTCDay(), 6);
+  const op = (body, state) => s.call("/a/pryklad", { body: { ...body, state } });
+  const a = (await op({ op: "add", list: "stop", song: { own: "шансон" } }, first.state)).data;
+  assert.equal(a.form.stop.length, 2); assert.ok(a.sheet.changes.some((c) => c.t.includes("шансон")));
+  assert.equal((await op({ op: "seen" }, a.state)).data.sheet.changes.length, 0);
+  assert.equal((await op({ op: "off", mom: "dad", off: true }, "підробка")).data.form.stop.length, 1, "чужий стан не приймаємо");
+  const many = Array.from({ length: 140 }, (_, i) => `Виконавець ${i} - ${"Дуже довга назва пісні ".repeat(3)}${i}`).join("\n").slice(0, 9000);
+  assert.equal((await op({ op: "paste", list: "want", text: many }, first.state)).status, 400);
+  assert.equal(prisma.djForm.rows.length, 0);
+});
