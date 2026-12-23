@@ -29,7 +29,7 @@ function dateText(until, now, withTime) {
 
 // Рядок для головного екрана пульта: { title, note, soon }.
 function accessLine(subs, admin, now = new Date()) {
-  if (admin) return { title: "Доступ без обмежень", note: "Ви адміністратор FunHost.", soon: false };
+  if (admin) return { title: "Доступ без обмежень", note: "Ви адміністратор Event Space.", soon: false };
   const a = summarize(subs, now);
   const passes = a.pendingDayPasses ? `Є доступ «День»: ${a.pendingDayPasses}. 24 години підуть від першого запуску гри.` : "";
   if (a.active) {
@@ -61,7 +61,7 @@ function dueReminder(subs, now = new Date()) {
 
 function reminderText(subs, until, now) {
   const { pendingDayPasses } = summarize(subs, now);
-  return `⏳ <b>Підписка FunHost закінчується: ще ${leftText(until - now)}</b>\nДіє до ${dateText(until, now, true)} за Києвом.\n\n`
+  return `⏳ <b>Підписка Event Space закінчується: ще ${leftText(until - now)}</b>\nДіє до ${dateText(until, now, true)} за Києвом.\n\n`
     + (pendingDayPasses ? "Далі у вас є доступ «День»: він почнеться з першого запуску гри." : `Щоб продовжити, напишіть на ${SUPPORT}.`);
 }
 
