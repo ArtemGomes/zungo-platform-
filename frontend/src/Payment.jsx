@@ -23,7 +23,7 @@ const TEXT = {
     failed: ['Оплата не пройшла', 'Доступ не відкрито. Спробуйте ще раз або іншою карткою.'],
     refunded: ['Кошти повернуто', 'Доступ за цією оплатою закрито.'],
     missing: ['Не вдалося знайти оплату', 'Перевірте, чи ви ввійшли в той самий акаунт, з якого платили.'],
-    play: 'Запустити гру', cabinet: 'Мій кабінет', again: 'Спробувати ще раз', check: 'Перевірити ще раз', prices: 'До тарифів',
+    play: 'Запустити гру', cabinet: 'Мій кабінет', again: 'Спробувати ще раз', check: 'Перевірити ще раз', resume: 'Повернутися до оплати', prices: 'До тарифів',
   },
   en: {
     title: 'Pay for access', account: (email) => `Access will open for the account ${email}.`,
@@ -41,7 +41,7 @@ const TEXT = {
     failed: ['The payment did not go through', 'Access was not opened. Try again or use another card.'],
     refunded: ['Payment refunded', 'Access from this payment is closed.'],
     missing: ['Payment not found', 'Check that you are signed in to the account you paid from.'],
-    play: 'Launch a game', cabinet: 'My account', again: 'Try again', check: 'Check again', prices: 'See pricing',
+    play: 'Launch a game', cabinet: 'My account', again: 'Try again', check: 'Check again', resume: 'Back to payment', prices: 'See pricing',
   },
 }
 
@@ -151,6 +151,7 @@ export function PaymentResultPage({ id, lang, onPaid }) {
         {state === 'paid' && <><a className="primary-button" href="#games">{t.play}</a><a className="small-button" href="#cabinet">{t.cabinet}</a></>}
         {state === 'failed' && <a className="primary-button" href={`#checkout?plan=${payment.kind}`}>{t.again}</a>}
         {state === 'slow' && <button className="primary-button" type="button" onClick={() => { setSlow(false); setRound((n) => n + 1) }}>{t.check}</button>}
+        {state === 'slow' && payment && <a className="small-button" href={`#checkout?plan=${payment.kind}`}>{t.resume}</a>}
         {(state === 'missing' || state === 'refunded') && <a className="primary-button" href="#tariffs">{t.prices}</a>}
       </div>
       {(state === 'slow' || state === 'failed' || state === 'missing') && <ContactButtons lang={lang} />}
