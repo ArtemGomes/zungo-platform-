@@ -18,6 +18,7 @@ const { createEventGuestsRouter } = require("./routes/eventGuests");
 const { createDjRouter } = require("./routes/dj");
 const { createDjFormsRouter } = require("./routes/djForms");
 const { createNotifier } = require("./lib/djForm");
+const { createAccessReminders } = require("./lib/accessReminders");
 const { createMusic } = require("./lib/music");
 const { createStorage } = require("./lib/storage");
 const { createDjFiles } = require("./lib/djFiles");
@@ -125,6 +126,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use("/api/host-pages", hostPages.router);
   app.get("/demo/:game", ...hostPages.openDemo);
   app.locals.djNotifier = createNotifier({ prisma, bot, frontendUrl });
+  app.locals.accessReminders = createAccessReminders({ prisma, bot, frontendUrl, admins });
   app.locals.djFiles = createDjFiles({ prisma, storage, jwtSecret });
   app.use("/api/dj", createDjFormsRouter({ prisma, jwtSecret, admins, music, notifier: app.locals.djNotifier, files: app.locals.djFiles }));
   app.use("/api/dj", createDjRouter({ prisma, jwtSecret, admins, bot, music, isProduction, frontendUrl }));

@@ -77,6 +77,7 @@ app.locals.monitor.start();
 require("./lib/eventGuests").startPurge(prisma);
 require("./lib/dj").startPurge(prisma);
 app.locals.djFiles.start();
+app.locals.accessReminders.start();
 app.locals.djNotifier.sweep(); // повідомлення, які не встигли піти до перезапуску
 
 // Вебхук реєструємо автоматично лише в проді (потрібна публічна https-адреса).
