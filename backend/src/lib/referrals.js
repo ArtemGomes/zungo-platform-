@@ -1,9 +1,10 @@
-// Реферальні посилання: ведучий, у якого адміністратор купує рекламу, ділиться /r/<code>,
-// а ми рахуємо, хто за ним зареєструвався й купив доступ.
+// Реферальні посилання: партнер ділиться /r/<code>, а ми рахуємо, хто за ним зареєструвався
+// й купив доступ, і нараховуємо партнеру відсоток з оплат. Суми відсотка в копійках.
 const { slugify } = require("./hostPage");
 
 const COOKIE_NAME = "es_ref";
 const COOKIE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // скільки після переходу зараховуємо реєстрацію
+const HOLD_MS = 14 * 24 * 60 * 60 * 1000; // покупець може відмовитися протягом 14 днів, тож доти відсоток не виплачуємо
 const CODE_RE = /^[a-z0-9-]{1,50}$/;
 
 const readCode = (value) => (typeof value === "string" && CODE_RE.test(value.toLowerCase()) ? value.toLowerCase() : null);
@@ -40,6 +41,13 @@ async function linkOfPartner(prisma, user) {
   return count ? { ...link, userId: user.id } : null;
 }
 
+// Відсоток партнера з оплати: 15 % від 350 грн = 5250 коп. null — людину ніхто не запрошував або відсоток не призначено.
+async function commissionFor(prisma, payment) {
+  const user = await prisma.user.findUnique({ where: { id: payment.userId }, select: { referralLinkId: true } });
+  const link = user?.referralLinkId ? await prisma.referralLink.findUnique({ where: { id: user.referralLinkId } }) : null;
+  return link?.percent ? payment.amountUah * link.percent : null;
+}
+
 // Партнер бачить чужих людей, тому лише «Олена К.» і «ol•••@gmail.com».
 function shortName(name) {
   const [first = "", last = ""] = String(name || "").trim().split(/\s+/);
@@ -59,10 +67,10 @@ async function listPeople(prisma, linkIds) {
     orderBy: { createdAt: "desc" },
     select: {
       id: true, name: true, email: true, emailVerifiedAt: true, createdAt: true, referralLinkId: true,
-      payments: { where: { status: "PAID", planKind: { not: null } }, orderBy: { paidAt: "desc" }, select: { planKind: true, amountUah: true, paidAt: true } },
+      payments: { where: { status: "PAID", planKind: { not: null } }, orderBy: { paidAt: "desc" }, select: { planKind: true, amountUah: true, paidAt: true, commissionKop: true } },
     },
   });
-  return rows.map(({ payments, ...user }) => ({ ...user, purchases: payments.map((p) => ({ kind: p.planKind, amountUah: p.amountUah, at: p.paidAt })) }));
+  return rows.map(({ payments, ...user }) => ({ ...user, purchases: payments.map((p) => ({ kind: p.planKind, amountUah: p.amountUah, commissionKop: p.commissionKop || 0, at: p.paidAt })) }));
 }
 
 // Реєстрацією вважаємо акаунт із підтвердженою поштою, щоб вигадані адреси не накручували число.
@@ -78,4 +86,14 @@ function totals(people) {
   };
 }
 
-module.exports = { COOKIE_NAME, COOKIE_TTL_MS, readCode, findActiveLink, referralForSignup, freeCode, linkOfPartner, shortName, maskEmail, listPeople, totals };
+// Гроші партнера. dueKop може бути від'ємним: виплатили, а покупець потім повернув кошти.
+function balance(people, payouts, now = new Date()) {
+  const purchases = people.flatMap((p) => p.purchases);
+  const sum = (rows, key) => rows.reduce((total, r) => total + r[key], 0);
+  const earnedKop = sum(purchases, "commissionKop");
+  const heldKop = sum(purchases.filter((p) => now - p.at < HOLD_MS), "commissionKop");
+  const paidKop = sum(payouts, "amountKop");
+  return { earnedKop, heldKop, paidKop, dueKop: earnedKop - heldKop - paidKop };
+}
+
+module.exports = { COOKIE_NAME, COOKIE_TTL_MS, HOLD_MS, commissionFor, balance, readCode, findActiveLink, referralForSignup, freeCode, linkOfPartner, shortName, maskEmail, listPeople, totals };

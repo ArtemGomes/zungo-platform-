@@ -618,7 +618,13 @@ html[data-site-theme="newyear"] body::before { content: ""; position: fixed; lef
 .ref-people li > div { min-width: 0; overflow-wrap: anywhere; }
 .ref-people li > div span { display: block; margin-top: 3px; font-size: 14px; }
 .ref-people .ref-bought { color: #8fe0b0; }
-.ref-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; margin-top: 20px; }
+.ref-money { margin-top: 12px; }
+.ref-money dd.ref-due { color: #8fe0b0; }
+.ref-payouts { list-style: none; margin: 10px 0 0; padding: 0; color: #b6b2ca; font-size: 14px; display: grid; gap: 6px; }
+.ref-payouts .text-button { display: inline; margin: 0 0 0 8px; }
+.ref-card .ref-pay { grid-template-columns: minmax(0, 220px) auto; justify-content: start; }
+.ref-card .ref-warn { color: #f0b37e; }
+.ref-form { display: grid; grid-template-columns: 1fr 1fr 96px auto; gap: 10px; align-items: end; margin-top: 20px; }
 .ref-form .primary-button { min-height: 46px; }
 .ref-form label { min-width: 0; }
 .ref-card { min-width: 0; padding: 18px; border: 1px solid #2d2842; border-radius: 14px; background: #171528; }
@@ -634,8 +640,26 @@ html[data-site-theme="newyear"] body::before { content: ""; position: fixed; lef
 .ref-actions .text-button { margin-top: 14px; }
 .ref-actions .text-button:disabled { opacity: .55; cursor: default; }
 .note-link { color: #cbb6ff; text-decoration: underline; text-underline-offset: 3px; }
+.ref-inline.text-button { display: inline; margin: 0; text-decoration: underline; text-underline-offset: 3px; }
+.ref-take { margin-top: 16px; }
+.ref-take > p:first-child { color: #d2cce2; }
+.ref-take > div { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.ref-take .small-button:disabled { opacity: .5; cursor: default; }
+.ref-kit { display: grid; grid-template-columns: 210px 210px minmax(0, 1fr); gap: 28px; align-items: start; margin-top: 16px; }
+.ref-kit figure { margin: 0; display: grid; gap: 12px; justify-items: start; }
+.ref-kit figcaption { color: #b6b2ca; font-size: 14px; line-height: 1.5; }
+.ref-kit figcaption strong { display: block; color: #f5f3ff; font-size: 16px; }
+.ref-story { width: 100%; height: auto; border-radius: 14px; }
+.ref-qr { width: 100%; height: auto; aspect-ratio: 1; border-radius: 14px; background: #fff; }
+.ref-texts { display: grid; gap: 22px; }
+.ref-text h4 { margin: 0 0 8px; font-size: 16px; }
+.ref-text textarea { display: block; width: 100%; margin-bottom: 10px; padding: 12px 14px; border: 1px solid #403953; border-radius: 10px; background: #151522; color: #e9e5f5; font: inherit; font-size: 15px; line-height: 1.5; resize: vertical; field-sizing: content; }
+@media (max-width: 860px) {
+  .ref-kit { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
+  .ref-texts { grid-column: 1 / -1; }
+}
 @media (max-width: 620px) {
-  .ref-form { grid-template-columns: 1fr; }
+  .ref-form, .ref-card .ref-pay { grid-template-columns: minmax(0, 1fr); }
   .ref-people li { display: grid; gap: 8px; }
   .ref-stats { gap: 8px; }
   .ref-stats .stat { padding: 14px 10px; }

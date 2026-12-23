@@ -185,6 +185,7 @@ model Payment {
   planKind          PlanInterval?
   pageUrl           String?
   consentAt         DateTime?
+  commissionKop     Int? // відсоток партнера з цієї оплати, у копійках; фіксується в момент оплати
   paidAt            DateTime?
   subscriptionId    String?       @unique
   createdAt         DateTime      @default(now())
@@ -533,7 +534,7 @@ model ChannelPost {
   updatedAt      DateTime @updatedAt
 }
 
-// Реферальне посилання /r/<code>: його створює лише адміністратор для ведучого, у якого купує рекламу.
+// Реферальне посилання /r/<code>: його створює лише адміністратор для партнера, якому повертає відсоток з покупок.
 // email: пошта акаунта, якому відкривається кабінет партнера; userId з'являється, коли цей акаунт уперше його відкрив.
 model ReferralLink {
   id        String   @id @default(cuid())
@@ -543,9 +544,26 @@ model ReferralLink {
   userId    String?  @unique
   isActive  Boolean  @default(true)
   visits    Int      @default(0)
+  percent   Int      @default(0) // діє на нові покупки: у вже зроблених відсоток записано в Payment.commissionKop
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   user  User?  @relation("ReferralPartner", fields: [userId], references: [id], onDelete: SetNull)
   users User[] @relation("ReferredUsers")
+
+  payouts ReferralPayout[]
+}
+
+// Виплата партнеру. Гроші адміністратор переказує сам, а тут лише записує суму.
+// planKind: партнер узяв не гроші, а доступ за тарифом (amountKop тоді — його ціна).
+model ReferralPayout {
+  id        String        @id @default(cuid())
+  linkId    String
+  amountKop Int
+  planKind  PlanInterval?
+  createdAt DateTime      @default(now())
+
+  link ReferralLink @relation(fields: [linkId], references: [id], onDelete: Restrict)
+
+  @@index([linkId, createdAt])
 }

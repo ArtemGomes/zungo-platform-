@@ -157,10 +157,10 @@ function TelegramLinkForm({ onDone, onLinkChange }) {
   )
 }
 
-function Cabinet({ name, email, access, onNameChange }) {
+function Cabinet({ name, email, access, onNameChange, onAccessChange, tab }) {
   const [draft, setDraft] = useState(name)
   const [editing, setEditing] = useState(false)
-  const [section, setSection] = useState('subscriptions')
+  const [section, setSection] = useState(tab === 'partner' ? 'partner' : 'subscriptions') // tab: посилання з бота відкриває «Запрошених»
   const [form, setForm] = useState(null)
   const [tgLinked, setTgLinked] = useState(null)
   const [partner, setPartner] = useState(null) // є лише в ведучих, яким адміністратор створив реферальне посилання
@@ -177,7 +177,7 @@ function Cabinet({ name, email, access, onNameChange }) {
   useEffect(() => {
     let alive = true
     api('/api/telegram/status').then((r) => { if (alive && r.ok) setTgLinked(r.data.linked) })
-    api('/api/referrals/mine').then((r) => { if (alive && r.ok && r.data.link) setPartner(r.data) })
+    api('/api/referrals/mine').then((r) => { if (!alive) return; if (r.ok && r.data.link) setPartner(r.data); else setSection((s) => (s === 'partner' ? 'subscriptions' : s)) })
     return () => { alive = false }
   }, [])
 
@@ -247,7 +247,7 @@ function Cabinet({ name, email, access, onNameChange }) {
           </div>
         )}
       </section>}
-      {section === 'partner' && partner && <PartnerSection data={partner} />}
+      {section === 'partner' && partner && <PartnerSection data={partner} onChange={(next) => { setPartner(next); onAccessChange() }} onLinkTelegram={tgLinked === false ? () => { setSection('profile'); setForm('telegram') } : null} />}
       {section === 'purchases' && <section className="cabinet-section" aria-labelledby="purchases-title">
         <span className="eyebrow">Оплата</span>
         <h2 id="purchases-title">Покупки</h2>
@@ -287,7 +287,7 @@ function Cabinet({ name, email, access, onNameChange }) {
 
 const paidPages = ['my-page', 'timings', 'dj']
 // Після входу людина лишається на цих сторінках, а не йде в кабінет.
-const stayAfterLogin = [...paidPages, 'checkout', 'payment']
+const stayAfterLogin = [...paidPages, 'cabinet', 'checkout', 'payment']
 
 function App() {
   const [games, setGames] = useState(readCachedGames)
@@ -401,6 +401,11 @@ function App() {
     return result.ok
   }
 
+  async function refreshUser() {
+    const result = await api('/api/auth/me')
+    if (result.ok) setUser(result.data.user)
+  }
+
   function handleAuth(nextUser) {
     setUser(nextUser)
     // Прийшли по власну сторінку — після входу лишаємось у конструкторі.
@@ -463,7 +468,7 @@ function App() {
       </header>
       {inCabinet ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
-          : user ? <Cabinet name={user.name || 'Гравець'} email={user.email} access={user.access} onNameChange={saveName} />
+          : user ? <Cabinet name={user.name || 'Гравець'} email={user.email} access={user.access} onNameChange={saveName} onAccessChange={refreshUser} tab={hashQuery.get('tab')} />
             : <AccountPage notice="Увійдіть, щоб відкрити особистий кабінет." onAuth={handleAuth} />
       ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} plan={hashQuery.get('plan')} /> : inConfirmEmail ? <ConfirmEmailChangePage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} plan={hashQuery.get('plan')} /> : inQuizzes ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
