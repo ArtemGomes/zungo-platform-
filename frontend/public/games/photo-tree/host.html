@@ -78,6 +78,8 @@ button.on{border-color:var(--accent);background:#2e3550;color:var(--accent)}
 @keyframes pb{50%{transform:scale(1.35)}}
 #drawer{position:fixed;top:0;right:0;bottom:8.5vh;width:min(560px,94vw);background:#12151f;border-left:1px solid #2b3040;z-index:20;padding:20px;overflow:auto;transform:translateX(105%);transition:transform .25s,bottom .25s}
 #drawer.open{transform:none}
+/* екран для гостей: лише ялинка */
+.fh-show #bar,.fh-show #barTog,.fh-show #drawer,.fh-show #modline,.fh-show #toast{display:none}
 #drawer h3{font:800 18px var(--body);color:var(--accent);margin:18px 0 10px}
 #drawer h3:first-child{margin-top:4px}
 #drawer p{font-size:13px;color:#98a0bd;line-height:1.4;margin:6px 0}
@@ -163,10 +165,11 @@ let S = null, sound = true, firstState = true, room = '', rk = '', remoteUrl = '
 const known = new Set(), els = new Map();
 let themeLock = null, fxTheme = 'room';
 let lay = { n: 0, s: 40, slots: [] }, pendSig = '', hungSig = '', lastPend = 0, chipT = 0;
-const save = () => { try { localStorage.setItem('fh_tree_settings', JSON.stringify(settings)); } catch (e) {} };
+const save = () => { if (FunHost.show) return; try { localStorage.setItem('fh_tree_settings', JSON.stringify(settings)); } catch (e) {} };
 const photoUrl = (id) => '/api/tree-photo/' + room + '/' + id;
 
-const host = FunHost.host({ game: 'photo-tree', title: 'Ялинка гостей', manual: true, hello: () => ({ settings }), onState, onRoom: (m, url) => { window.__url = url; room = m.id; $('code').textContent = m.id.replace(/(\d{3})(\d{3})/, '$1 $2'); } });
+const host = FunHost.host({ game: 'photo-tree', title: 'Ялинка гостей', manual: true, hello: () => ({ settings }), onState, onRoom: (m, url) => { window.__url = url; room = m.id; $('code').textContent = m.id.replace(/(\d{3})(\d{3})/, '$1 $2'); }, onShare: (x) => { sound = x.sound; } });
+FunHost.share({ sound });
 function start() { started = true; host.connect(); }
 
 // ---------- масштаб сцени 1280×720 під екран ----------
@@ -218,7 +221,7 @@ fit();
 
 // ---------- звук ----------
 let ac = null;
-function audio() { if (!sound) return null; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} return ac; }
+function audio() { if (!sound || FunHost.showing()) return null; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} return ac; }
 function tone(f, d, vol, at) { const a = audio(); if (!a) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + (at || 0); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(vol || .12, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + .02); }
 const chime = () => { tone(1568, .5, .1); tone(2093, .7, .08, .1); };
 const ding = () => tone(880, .25, .08);
@@ -363,7 +366,7 @@ function onState(m) {
   const mod = $('modline');
   if (m.settings.moderation) { mod.hidden = false; $('modtxt').textContent = m.pending.length ? 'Фото на перевірці: ' + m.pending.length : 'Перевірка фото увімкнена'; } else mod.hidden = true;
   const b = $('badge'); b.hidden = !m.pending.length; b.textContent = m.pending.length;
-  if (m.pending.length > lastPend) { b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); ding(); }
+  if (m.pending.length > lastPend) { b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); if (!FunHost.show) ding(); }
   lastPend = m.pending.length;
   renderPending(m); renderHung(m); drawRemote(); paintQr();
   if (document.activeElement !== $('sMax')) $('sMax').value = m.settings.maxOrn;
@@ -391,7 +394,7 @@ $('bSet').onclick = () => { if (!started) { drawer(true); return; } drawer(!$('d
 $('dClose').onclick = () => { if (!started) start(); drawer(false); };
 $('bHome').onclick = () => { if (FunHost.demo || confirm('Вийти на головну? Кімната лишиться відкритою, і ви зможете повернутись на цю сторінку.')) location.href = FunHost.home; };
 $('bFs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(fit, 300); };
-$('bSound').onclick = () => { sound = !sound; $('bSound').textContent = sound ? '🔊' : '🔇'; audio(); };
+$('bSound').onclick = () => { sound = !sound; $('bSound').textContent = sound ? '🔊' : '🔇'; FunHost.share({ sound }); audio(); };
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1600); }
 
 // ---------- зберегти ялинку картинкою ----------
@@ -448,7 +451,7 @@ addEventListener('pointerdown', () => audio(), { once: true });
 // завжди показує налаштування наново, навіть якщо в цьому браузері раніше вже була кімната.
 let savedRoom = null; try { savedRoom = localStorage.getItem('funhost_host_photo-tree'); } catch (e) {}
 let isReload = false; try { isReload = performance.getEntriesByType('navigation')[0].type === 'reload'; } catch (e) {}
-if (savedRoom && isReload) start(); else drawer(true);
+if (FunHost.show || (savedRoom && isReload)) start(); else drawer(true);
 setTheme(settings.theme);
 for (const b of document.querySelectorAll('[data-th]')) b.classList.toggle('on', b.dataset.th === settings.theme);
 </script>

@@ -7,11 +7,18 @@
 // Потрібні на сторінці ведучого елементи #qr і #link (для QR-коду) — решту елементів додає цей скрипт.
 // Демо для замовника: ?demo=<адреса сторінки ведучого>. Акаунт не потрібен, усі виходи ведуть назад на сторінку /p/<адреса>.
 //   FunHost.demo — адреса сторінки або '', FunHost.home — куди веде кнопка «вийти».
+// Екран для гостей: та сама сторінка ведучого з ?show=1, відкрита другим вікном на проєкторі. Вона нічого не вирішує:
+// показує стан, який їй передає вікно ведучого (BroadcastChannel, у межах цього браузера), а кнопок не має.
+//   FunHost.show — це екран для гостей; FunHost.showing() — екран для гостей відкрито (тоді звук грає там, а тут мовчить).
+//   FunHost.share({ … }) — передати на екран для гостей те, чого немає у стані гри (тема, звук, слайд); там це приходить в onShare(усе разом).
+//   Що сховати на екрані для гостей, кожна гра описує у своєму CSS через клас .fh-show.
 (function () {
   var demoSlug = (new URLSearchParams(location.search).get('demo') || '').replace(/[^a-z0-9-]/g, '');
   var home = demoSlug ? '/p/' + demoSlug : '/';
+  var show = new URLSearchParams(location.search).has('show');
   var WS = function (game) { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/' + game; };
   var el = function (html) { var d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
+  var link = showLink(/\/games\/([^/]+)\/host\.html$/.exec(location.pathname));
   var css = '#fh-gate{position:fixed;inset:0;z-index:50;background:var(--asphalt,#0e1016);color:var(--text,#f2f0ea);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;padding:5vw;font-family:var(--body,system-ui,Arial,sans-serif)}' +
     '#fh-gate[hidden]{display:none}#fh-gate p{font-size:clamp(18px,2.4vw,36px);max-width:28em;line-height:1.5}' +
     '#fh-gate .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}' +
@@ -20,6 +27,58 @@
     '#fh-demo{position:fixed;right:14px;top:14px;z-index:40;background:#2b2244;border:1px solid #6b52b3;color:#e6dfff;padding:8px 16px;border-radius:99px;font:700 15px system-ui,Arial,sans-serif}' +
     '#fh-demo.low{background:#5a1f2a;border-color:#ff6b7f;color:#fff}#fh-demo[hidden]{display:none}' +
     '#fh-status{position:fixed;right:1vw;bottom:.8vh;z-index:5;font:12px system-ui,Arial,sans-serif;color:var(--muted,#8e93a6)}';
+
+  // Зв'язок між вікном ведучого і екраном для гостей.
+  function showLink(page) {
+    var none = { post: function () {}, share: function () {}, showing: function () { return false; } };
+    if (!page || !window.BroadcastChannel) return none;
+    var ch = new BroadcastChannel('fh_show_' + page[1] + (demoSlug ? '_demo' : '')), KEYS = [' ', 'Enter', 'ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'PageDown', 'PageUp'];
+    var style = function (css) { var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); };
+    if (show) {
+      document.documentElement.classList.add('fh-show', 'fh-wait');
+      style('.fh-show body{pointer-events:none;cursor:none}.fh-show{cursor:none}.fh-show #fhBarTog,.fh-show #fh-status{display:none!important}' +
+        '#fh-soon{position:fixed;inset:0;z-index:70;display:none;place-items:center;text-align:center;padding:5vw;background:#171626;color:#fff;font:800 clamp(30px,6vw,110px)/1.1 var(--display,system-ui,sans-serif)}.fh-wait #fh-soon{display:grid}');
+      document.body.appendChild(el('<div id="fh-soon">Зараз почнемо</div>'));
+      var hello = function () { ch.postMessage({ k: 'show' }); };
+      hello(); setInterval(hello, 1000);
+      addEventListener('pagehide', function () { ch.postMessage({ k: 'gone' }); });
+      // Клавіші та клікер працюють, навіть якщо активне вікно на проєкторі: передаємо їх ведучому.
+      addEventListener('keydown', function (e) {
+        e.stopImmediatePropagation();
+        if (/^[fFаА]$/.test(e.key)) { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () { /* не дозволено */ }); }
+        else if (KEYS.indexOf(e.key) >= 0) { e.preventDefault(); if (!e.repeat) ch.postMessage({ k: 'key', key: e.key }); }
+      }, true);
+      return { post: none.post, share: none.share, showing: none.showing, listen: function (opts) {
+        ch.onmessage = function (e) {
+          var m = e.data;
+          if (m.k === 'wait') document.documentElement.classList.add('fh-wait');
+          if (m.k === 'share' && opts.onShare) opts.onShare(m.data);
+          if (m.k === 'room') opts.room(m.room);
+          if (m.k === 'state') { document.documentElement.classList.remove('fh-wait'); opts.state(m.state); }
+        };
+        hello();
+      } };
+    }
+    var seen = 0, room = null, state = null, shared = null, pill = null;
+    style('#fh-pill{position:fixed;left:8px;top:8px;z-index:40;pointer-events:none;background:#12352a;border:1px solid #2f8f6b;color:#d5ffee;padding:4px 11px;border-radius:99px;font:600 13px/1.3 system-ui,Arial,sans-serif}');
+    var paint = function () { var on = api.showing(); if (on && !pill) document.body.appendChild(pill = el('<div id="fh-pill" role="status">Гра на проєкторі</div>')); if (pill) pill.hidden = !on; };
+    var api = {
+      showing: function () { return Date.now() - seen < 3500; },
+      post: function (k, data) { var m = { k: k }; m[k] = data; if (k === 'room') room = m; else state = k === 'state' ? m : null; if (api.showing()) ch.postMessage(m); },
+      share: function (data) { shared = Object.assign(shared || {}, data); if (api.showing()) ch.postMessage({ k: 'share', data: shared }); },
+    };
+    ch.onmessage = function (e) {
+      var m = e.data;
+      if (m.k === 'gone') seen = 0;
+      if (m.k === 'key') document.body.dispatchEvent(new KeyboardEvent('keydown', { key: m.key, bubbles: true, cancelable: true }));
+      if (m.k === 'show') { var first = !api.showing(); seen = Date.now(); if (first) { if (shared) ch.postMessage({ k: 'share', data: shared }); if (room) ch.postMessage(room); if (state) ch.postMessage(state); } }
+      paint();
+    };
+    ch.postMessage({ k: 'wait' }); // сторінку ведучого щойно відкрили: на проєкторі ще нічого показувати
+    addEventListener('pagehide', function () { ch.postMessage({ k: 'wait' }); });
+    setInterval(paint, 1000);
+    return api;
+  }
 
   // Великий екран не гасне, доки відкрита сторінка ведучого (браузер знімає блокування, коли вкладку сховали).
   function keepAwake() {
@@ -42,6 +101,27 @@
     var homeBtn = document.getElementById('bHome'); if (demoSlug && homeBtn) homeBtn.textContent = '← До всіх ігор';
     if (demoSlug) document.querySelectorAll('a[href="/"]').forEach(function (a) { if (a.id !== 'fh-setup') { a.href = home; a.textContent = '← До всіх ігор'; } });
     document.getElementById('fh-gate-title').textContent = opts.title || '';
+    function paintRoom(m) {
+      var url = location.origin + '/games/' + game + '/play.html?r=' + m.id;
+      if (window.qrcode && document.getElementById('qr')) {
+        var q = window.qrcode(0, 'M'); q.addData(url); q.make();
+        document.getElementById('qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
+      }
+      if (document.getElementById('link')) document.getElementById('link').textContent = url.replace(/^https?:\/\//, '');
+      if (opts.onRoom) opts.onRoom(m, url);
+    }
+    function paintState(m) {
+      if (typeof m.demoLeft === 'number') {
+        demo.hidden = false;
+        demo.textContent = 'Демо: залишилось ' + Math.floor(m.demoLeft / 60) + ':' + String(m.demoLeft % 60).padStart(2, '0');
+        demo.classList.toggle('low', m.demoLeft <= 60);
+      } else demo.hidden = true;
+      if (opts.onState) opts.onState(m);
+    }
+    if (show) {
+      link.listen({ room: paintRoom, state: paintState, onShare: opts.onShare });
+      return { send: function () {}, connect: function () {} };
+    }
 
     function showGate(m) {
       noReconnect = true;
@@ -66,23 +146,14 @@
         var m = JSON.parse(e.data);
         if (m.t === 'room') {
           try { localStorage.setItem(saveKey, JSON.stringify({ id: m.id, key: m.key })); } catch (err) { /* ignore */ }
-          var url = location.origin + '/games/' + game + '/play.html?r=' + m.id;
-          if (window.qrcode && document.getElementById('qr')) {
-            var q = window.qrcode(0, 'M'); q.addData(url); q.make();
-            document.getElementById('qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
-          }
-          if (document.getElementById('link')) document.getElementById('link').textContent = url.replace(/^https?:\/\//, '');
-          if (opts.onRoom) opts.onRoom(m, url);
+          link.post('room', { id: m.id });
+          paintRoom(m);
         }
         if (m.t === 'state') {
-          if (typeof m.demoLeft === 'number') {
-            demo.hidden = false;
-            demo.textContent = 'Демо: залишилось ' + Math.floor(m.demoLeft / 60) + ':' + String(m.demoLeft % 60).padStart(2, '0');
-            demo.classList.toggle('low', m.demoLeft <= 60);
-          } else demo.hidden = true;
-          if (opts.onState) opts.onState(m);
+          link.post('state', m);
+          paintState(m);
         }
-        if (m.t === 'err') showGate(m);
+        if (m.t === 'err') { link.post('wait'); showGate(m); }
       };
       ws.onclose = function () { if (noReconnect) return; status.textContent = 'зв’язок втрачено, підключаюсь…'; setTimeout(connect, 1500); };
     }
@@ -120,5 +191,5 @@
     };
   }
 
-  window.FunHost = { host: host, player: player, demo: demoSlug, home: home };
+  window.FunHost = { host: host, player: player, demo: demoSlug, home: home, show: show, showing: link.showing, share: link.share };
 })();

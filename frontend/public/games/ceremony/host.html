@@ -106,6 +106,8 @@ a.exit:hover{background:var(--accent);color:var(--bg)}
 #hud button.hudhome{all:unset;cursor:pointer;pointer-events:auto;color:inherit;font:12px var(--body);font-weight:700;padding:.3em .6em}
 #hud button.hudhome:hover{color:var(--accent,#ffc933)}
 #hud .hudside{display:flex;align-items:center;gap:.4em}
+/* екран для гостей: лише слайди */
+.fh-show #hud,.fh-show a.exit,.fh-show .hostonly,.fh-show #admin{display:none}
 #dots{position:absolute;top:1.6vh;left:0;right:0;display:flex;justify-content:center;gap:6px;z-index:4;pointer-events:none}
 #dots i{width:6px;height:6px;border-radius:50%;background:color-mix(in srgb,var(--text) 25%,transparent)}
 #dots i.on{background:var(--accent)}
@@ -290,6 +292,7 @@ function exitBtn() {
   const b = h('a', 'exit', '← На головну'); b.href = FunHost.home; if (FunHost.demo) b.textContent = '← До всіх ігор'; b.onclick = (e) => e.stopPropagation(); return b;
 }
 function render() {
+  FunHost.share({ si, sound });
   const s = steps[si], sc = $('scene'); sc.textContent = ''; sc.className = '';
   $('hudL').textContent = (si + 1) + ' / ' + steps.length;
   const last = si === steps.length - 1;
@@ -297,7 +300,7 @@ function render() {
   stopRoll();
   if (s.k !== 'winner' && s.k !== 'all') { cancelAnimationFrame(raf); const cv = $('confetti'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }
   if (s.k === 'cover') {
-    sc.append(Object.assign(h('div', 'kick fade', 'Церемонія нагородження'), {}), h('div', 'big fade', data.title)); sc.append(h('div', 'small fade', 'Натисніть Пробіл, щоб почати'));
+    sc.append(Object.assign(h('div', 'kick fade', 'Церемонія нагородження'), {}), h('div', 'big fade', data.title)); sc.append(h('div', 'small fade hostonly', 'Натисніть Пробіл, щоб почати'));
   } else if (s.k === 'title') {
     const n = data.nominations[s.i]; sc.append(h('div', 'kick fade', 'Номінація ' + (s.i + 1) + ' з ' + data.nominations.length), h('div', 'big fade', '«' + n.title + '»'));
     if (n.desc) sc.append(h('div', 'small fade', n.desc));
@@ -327,7 +330,7 @@ let ac = null, rollTimer = null;
 function actx() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; } catch (e) { return null; } }
 function stopRoll() { if (rollTimer) { clearInterval(rollTimer); rollTimer = null; } }
 function roll() {
-  if (!sound) return; const a = actx(); if (!a) return; let i = 0;
+  if (!sound || FunHost.showing()) return; const a = actx(); if (!a) return; let i = 0;
   rollTimer = setInterval(() => {
     const t = a.currentTime, b = a.createBuffer(1, 2200, a.sampleRate), d = b.getChannelData(0);
     for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * Math.exp(-k / 500);
@@ -335,7 +338,7 @@ function roll() {
   }, 70);
 }
 function fanfare() {
-  if (!sound) return; const a = actx(); if (!a) return; const t = a.currentTime;
+  if (!sound || FunHost.showing()) return; const a = actx(); if (!a) return; const t = a.currentTime;
   [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.4]].forEach(([f, d]) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.25, t + d + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.9); o.connect(g); g.connect(a.destination); o.start(t + d); o.stop(t + d + 1); });
 }
 
@@ -366,6 +369,7 @@ async function present(id) {
   const gate = FunHost.host({ game: 'ceremony', title: 'Церемонія нагородження', hello: { ceremony: id }, onState: () => {}, setupLink: { href: '/games/ceremony/host.html', text: 'Відкрити редактор' } });
   if (FunHost.demo) data = DEMO_CEREMONY;
   else try { data = (await api('/' + encodeURIComponent(id))).ceremony; } catch (e) { document.body.classList.remove('pres'); $('admin').textContent = ''; $('admin').append(h('p', 'err', e.message)); return; }
+  FunHost.share({ data });
   document.title = data.title; paintTheme($('show'), data); buildSteps(); render();
   $('show').onclick = () => { actx(); go(1); };
   document.querySelector('a.hudhome').onclick = (e) => { e.stopPropagation(); if (!FunHost.demo && !confirm('Вийти на головну? Показ буде перервано.')) e.preventDefault(); };
@@ -374,14 +378,26 @@ async function present(id) {
     if ([' ', 'Enter', 'ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) { e.preventDefault(); actx(); go(1); }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); go(-1); }
     else if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); }
-    else if (e.key === 's' || e.key === 'S') { sound = !sound; if (!sound) stopRoll(); }
+    else if (e.key === 's' || e.key === 'S') { sound = !sound; FunHost.share({ sound }); if (!sound) stopRoll(); }
   });
   setTimeout(() => $('hud').classList.add('hide'), 8000);
   addEventListener('mousemove', () => { $('hud').classList.remove('hide'); clearTimeout(window.__hh); window.__hh = setTimeout(() => $('hud').classList.add('hide'), 3000); });
   void gate;
 }
 
-if (FunHost.demo) present('demo'); else if (params.get('c')) present(params.get('c')); else library();
+// Екран для гостей: слайди й номер поточного надсилає вікно ведучого.
+function showSlides() {
+  FunHost.host({ game: 'ceremony', onShare: (x) => {
+    sound = x.sound !== false; if (!sound) stopRoll();
+    if (!x.data) return;
+    const same = data && JSON.stringify(data) === JSON.stringify(x.data);
+    if (same && x.si === si) return;
+    if (!same) { data = x.data; document.body.classList.add('pres'); paintTheme($('show'), data); buildSteps(); }
+    si = Math.min(x.si || 0, steps.length - 1); render();
+  } });
+}
+
+if (FunHost.show) showSlides(); else if (FunHost.demo) present('demo'); else if (params.get('c')) present(params.get('c')); else library();
 </script>
 </body>
 </html>

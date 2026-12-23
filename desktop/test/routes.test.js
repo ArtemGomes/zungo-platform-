@@ -1,15 +1,15 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { kindOf, autoFullscreen, guestDisplay, isOn, nextDisplay } = require("../src/routes");
+const { kindOf, showUrl, guestDisplay, isOn, nextDisplay } = require("../src/routes");
 
 const SITE = "https://funhost.app";
 const kind = (url) => kindOf(url, SITE);
 
-test("екрани для гостей відкриваються окремим вікном", () => {
-  assert.equal(kind(`${SITE}/games/loud-races/host.html`), "stage");
-  assert.equal(kind(`${SITE}/games/evening-quiz/host.html?quiz=5`), "stage");
-  assert.equal(kind(`${SITE}/demo/photo-tree`), "stage");
-  assert.equal(kind(`${SITE}/dj/screen.html`), "stage");
+test("ігри й екран діджея відкриваються окремими вікнами", () => {
+  assert.equal(kind(`${SITE}/games/loud-races/host.html`), "game");
+  assert.equal(kind(`${SITE}/games/evening-quiz/host.html?quiz=5`), "game");
+  assert.equal(kind(`${SITE}/demo/photo-tree`), "game");
+  assert.equal(kind(`${SITE}/dj/screen.html`), "dj");
 });
 
 test("решта сторінок FunHost лишається звичайними", () => {
@@ -21,9 +21,13 @@ test("чужі адреси йдуть у систему, небезпечні �
   for (const u of ["file:///etc/passwd", "javascript:alert(1)", "smb://host/x", "не адреса"]) assert.equal(kind(u), "blocked", u);
 });
 
-test("екран діджея не розгортається сам: повний екран входить у тариф", () => {
-  assert.equal(autoFullscreen(`${SITE}/games/ceremony/host.html`), true);
-  assert.equal(autoFullscreen(`${SITE}/dj/screen.html`), false);
+test("адреса екрана для гостей", () => {
+  const show = (path) => showUrl(SITE + path, SITE);
+  assert.equal(show("/games/evening-quiz/host.html?quiz=5"), `${SITE}/games/evening-quiz/host.html?show=1`);
+  assert.equal(show("/games/ceremony/host.html?demo=murovan-2"), `${SITE}/games/ceremony/host.html?show=1&demo=murovan-2`);
+  assert.equal(show("/demo/ceremony"), null);
+  assert.equal(show("/dj/screen.html"), null);
+  assert.equal(showUrl("file:///offline.html?url=x", SITE), null);
 });
 
 test("гра йде на екран, де немає головного вікна", () => {

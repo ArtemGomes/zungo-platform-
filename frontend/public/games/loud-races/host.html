@@ -94,6 +94,9 @@ body[data-theme=newyear]::before{content:"";position:fixed;left:0;top:-400px;wid
   background-image:radial-gradient(circle,#fff 0 1.8px,transparent 2.8px),radial-gradient(circle,#ffffffcc 0 1.3px,transparent 2.2px),radial-gradient(circle,#fff 0 2.3px,transparent 3.3px);
   background-size:200px 200px,400px 400px,400px 400px;background-position:20px 30px,150px 200px,330px 300px;animation:fhsnow 24s linear infinite}
 @keyframes fhsnow{to{transform:translateY(400px)}}
+/* екран для гостей: лише гра */
+.fh-show .tools,.fh-show #bAgain,.fh-show .chip .x{display:none}
+.fh-show body:not([data-phase=lobby]) #track{margin-bottom:0}
 @media (prefers-reduced-motion:reduce){.lane .car{transition:none}body[data-theme=newyear]::before{animation:none}}
 </style>
 </head>
@@ -151,13 +154,14 @@ let room = null, built = '', lastPlayers = [];
 const THEMES = { default: { name: '🏎️ Звичайна', car: '🏎️' }, newyear: { name: '🎄 Новорічна', car: '🦌🛷' } };
 let theme = 'default';
 try { const t = localStorage.getItem('fh_races_theme'); if (THEMES[t]) theme = t; } catch (e) {}
-function applyTheme() { document.body.dataset.theme = theme; $('bTheme').textContent = 'Тема: ' + THEMES[theme].name; built = ''; if (lastPlayers.length && document.body.dataset.phase !== 'lobby') { buildTrack(lastPlayers); built = lastPlayers.map(p => p.id).join(','); } }
+function applyTheme() { FunHost.share({ theme }); document.body.dataset.theme = theme; $('bTheme').textContent = 'Тема: ' + THEMES[theme].name; built = ''; if (lastPlayers.length && document.body.dataset.phase !== 'lobby') { buildTrack(lastPlayers); built = lastPlayers.map(p => p.id).join(','); } }
 
 const game = FunHost.host({
   game: 'loud-races',
   title: 'ГУЧНІ ПЕРЕГОНИ',
   onRoom: m => { room = m.id; $('code').textContent = m.id.replace(/(\d{3})(\d{3})/, '$1 $2'); },
   onState: s => render(s),
+  onShare: x => { if (THEMES[x.theme] && x.theme !== theme) { theme = x.theme; applyTheme(); } },
 });
 const send = game.send;
 

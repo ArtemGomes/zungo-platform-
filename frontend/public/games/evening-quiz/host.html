@@ -115,6 +115,10 @@ body[data-phase=reveal] .opt.yes{border-color:#fff;box-shadow:0 0 0 .5vh var(--o
 body[data-phase=reveal] .opt.yes::after{content:"✓";position:absolute;right:1.2vw;top:50%;transform:translateY(-50%);font-size:1.1em}
 body[data-phase=reveal] .opt.yes .cnt{margin-right:2em}
 .answered{text-align:center;color:var(--muted);font-size:clamp(16px,2vw,30px)}
+/* екран для гостей: лише гра */
+.fh-show .tools,.fh-show #bStart,.fh-show #bAgain,.fh-show .chip button,.fh-show #sPick{display:none}
+.fh-show body{padding-bottom:2vh}
+.fh-show #sLobby{height:calc(100vh - 4vh)}
 /* рейтинг після питання */
 #sStand{align-items:center;gap:1vh}
 #sStand h1{font-size:clamp(24px,min(3.6vw,6vh),56px)}
@@ -335,6 +339,7 @@ $('tabMine').onclick = () => setTab('mine'); $('tabPub').onclick = () => setTab(
 $('pickSearch').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => (tab === 'pub' ? loadPub() : drawPick()), 250); };
 
 async function init() {
+  if (FunHost.show) return; // екран для гостей чекає на вікно ведучого
   if (FunHost.demo) return launch(chosen); // демо для замовника: одразу готова вікторина
   if (chosen) { let saved = false; try { saved = !!JSON.parse(localStorage.getItem('funhost_host_evening-quiz_' + chosen) || '{}').id; } catch (e) {} return saved ? host.connect() : askSettings(chosen); }
   let res;
