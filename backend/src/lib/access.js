@@ -31,7 +31,12 @@ async function listSubscriptions(prisma, userId) {
 function summarize(subs, now = new Date()) {
   const active = subs.filter((s) => s.status === "ACTIVE" && s.endsAt && s.endsAt > now && (!s.startsAt || s.startsAt <= now));
   const pendingDays = subs.filter((s) => s.status === "PENDING" && s.plan?.interval === "DAY");
-  const until = active.reduce((max, s) => (!max || s.endsAt > max ? s.endsAt : max), null);
+  let until = active.reduce((max, s) => (!max || s.endsAt > max ? s.endsAt : max), null);
+  // Продовження починається рівно в кінці поточного періоду, тож справжній кінець — у кінці ланцюжка.
+  for (let next = until; next;) {
+    until = next;
+    next = subs.find((s) => s.status === "ACTIVE" && s.startsAt && s.endsAt && s.startsAt <= until && s.endsAt > until)?.endsAt;
+  }
   return { active: active.length > 0, until, pendingDayPasses: pendingDays.length };
 }
 
