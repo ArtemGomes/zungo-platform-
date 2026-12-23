@@ -69,7 +69,7 @@ function createAdminRouter({ prisma, jwtSecret, admins, monitor }) {
 
   router.post("/users/:id/grant", async (req, res) => {
     const parsed = grantSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: "Оберіть тип доступу: DAY, MONTH або YEAR" });
+    if (!parsed.success) return res.status(400).json({ error: "Оберіть тип доступу: DAY, WEEK або MONTH" });
     const user = await prisma.user.findUnique({ where: { id: req.params.id } });
     if (!user) return res.status(404).json({ error: "Користувача не знайдено" });
     await grant(prisma, { userId: user.id, kind: parsed.data.kind, by: req.user.email });

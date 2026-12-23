@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
+import { PLAN_KINDS } from './access'
+
+// Людина прийшла від кнопки «Оплатити»: після листа повертаємо її до вибраного тарифу.
+const signInHref = (plan) => (PLAN_KINDS.includes(plan) ? `#checkout?plan=${plan}` : '#account')
 
 const titles = {
   login: 'Вхід до Event Space',
@@ -7,7 +11,7 @@ const titles = {
   recovery: 'Відновлення доступу',
 }
 
-export function AccountPage({ notice, onAuth }) {
+export function AccountPage({ notice, onAuth, plan }) {
   const [mode, setMode] = useState('login')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -29,8 +33,8 @@ export function AccountPage({ notice, onAuth }) {
     setNeedsVerify(false)
     let result
     if (mode === 'login') result = await api('/api/auth/login', { method: 'POST', body: { email, password } })
-    else if (mode === 'register') result = await api('/api/auth/register', { method: 'POST', body: { name, email, password } })
-    else result = await api('/api/auth/forgot-password', { method: 'POST', body: { email } })
+    else if (mode === 'register') result = await api('/api/auth/register', { method: 'POST', body: { name, email, password, plan } })
+    else result = await api('/api/auth/forgot-password', { method: 'POST', body: { email, plan } })
     setBusy(false)
 
     if (!result.ok) {
@@ -48,7 +52,7 @@ export function AccountPage({ notice, onAuth }) {
 
   async function resend() {
     setBusy(true)
-    const result = await api('/api/auth/resend-verification', { method: 'POST', body: { email } })
+    const result = await api('/api/auth/resend-verification', { method: 'POST', body: { email, plan } })
     setBusy(false)
     setNeedsVerify(false)
     setMessage(result.ok ? { type: 'success', text: result.data.message } : { type: 'error', text: result.data.error })
@@ -99,7 +103,7 @@ function verifyOnce(token) {
   return verifyRequests.get(token)
 }
 
-export function VerifyEmailPage({ token }) {
+export function VerifyEmailPage({ token, plan }) {
   const [result, setResult] = useState(null)
   useEffect(() => {
     if (!token) return undefined
@@ -115,13 +119,13 @@ export function VerifyEmailPage({ token }) {
         <h1>Підтвердження пошти</h1>
         {!state && <p className="page-intro" role="status">Перевіряємо посилання…</p>}
         {state && <p className={`form-message ${state.ok ? 'success' : 'error'}`} role="status">{state.ok ? state.data.message : state.data.error}</p>}
-        {state && <a className="small-button panel-link" href="#account">{state.ok ? 'Увійти →' : 'До входу →'}</a>}
+        {state && <a className="small-button panel-link" href={signInHref(plan)}>{!state.ok ? 'До входу →' : PLAN_KINDS.includes(plan) ? 'Увійти й оплатити →' : 'Увійти →'}</a>}
       </section>
     </main>
   )
 }
 
-export function ResetPasswordPage({ token }) {
+export function ResetPasswordPage({ token, plan }) {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(token ? null : { type: 'error', text: 'Посилання недійсне' })
@@ -150,7 +154,7 @@ export function ResetPasswordPage({ token }) {
           <button className="primary-button" type="submit" disabled={busy}>{busy ? 'Зачекайте…' : 'Зберегти пароль'}</button>
         </form>}
         {(done || !token) && message && <p className={`form-message ${message.type}`} role="status">{message.text}</p>}
-        {(done || !token) && <a className="small-button panel-link" href="#account">До входу →</a>}
+        {(done || !token) && <a className="small-button panel-link" href={signInHref(plan)}>До входу →</a>}
       </section>
     </main>
   )

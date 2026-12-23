@@ -53,13 +53,18 @@ function createMailer({ apiKey, from, frontendUrl }) {
     sendPasswordChanged(to, name) {
       return send(to, "Пароль змінено — Event Space", notice("Пароль змінено", name, "Пароль вашого акаунта Event Space щойно змінено."), "(notice)");
     },
-    sendVerification(to, name, token) {
-      const url = `${base}/#verify-email?token=${token}`;
+    sendPaymentReceipt(to, name, { plan, amountUah, note }) {
+      const url = `${base}/#games`;
+      return send(to, "Оплату отримано — Event Space",
+        layout("Доступ відкрито", name, `Ми отримали оплату ${amountUah} грн за тариф «${plan}». ${note} Оплачуючи, ви попросили розпочати надання послуги негайно. Умови відмови й повернення коштів: ${base}/#terms`, url, "Запустити гру"), url);
+    },
+    sendVerification(to, name, token, plan) {
+      const url = `${base}/#verify-email?token=${token}${plan ? `&plan=${plan}` : ""}`;
       return send(to, "Підтвердіть електронну пошту — Event Space",
         layout("Підтвердження пошти", name, "Натисніть кнопку, щоб підтвердити адресу та завершити реєстрацію. Посилання діє 24 години.", url, "Підтвердити пошту"), url);
     },
-    sendPasswordReset(to, name, token) {
-      const url = `${base}/#reset-password?token=${token}`;
+    sendPasswordReset(to, name, token, plan) {
+      const url = `${base}/#reset-password?token=${token}${plan ? `&plan=${plan}` : ""}`;
       return send(to, "Відновлення пароля — Event Space",
         layout("Відновлення пароля", name, "Натисніть кнопку, щоб створити новий пароль. Посилання діє 1 годину. Якщо це були не ви, просто проігноруйте лист.", url, "Створити новий пароль"), url);
     },
