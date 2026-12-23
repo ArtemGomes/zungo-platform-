@@ -26,7 +26,7 @@ const { createMusic } = require("./lib/music");
 const { createStorage } = require("./lib/storage");
 const { createDjFiles } = require("./lib/djFiles");
 const { createHostPagesRouter } = require("./routes/hostPages");
-const { findPublicPage, withMeta, SAMPLE_SLUG } = require("./lib/hostPage");
+const { findPublicPage, withMeta, replaceMeta, SAMPLE_SLUG } = require("./lib/hostPage");
 const catalogRouter = require("./modules/catalog/catalog");
 
 // Сторінки ігор мають власні вбудовані скрипти та шрифти, тому для /games/ CSP м'якша.
@@ -167,20 +167,20 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
     // Музична анкета для замовника діджея: посилання особисте, тож без пошуковиків.
     app.get("/a/pryklad", async (req, res) => {
       const html = await fs.promises.readFile(path.join(dist, "index.html"), "utf8");
-      res.set("Cache-Control", "no-cache").type("html").send(html.replace(/<title>[\s\S]*?<\/title>/, "<title>Анкета для замовника діджея: приклад</title>\n    <meta property=\"og:title\" content=\"Анкета для замовника діджея: спробуйте\" />"));
+      res.set("Cache-Control", "no-cache").type("html").send(replaceMeta(html, "<title>Анкета для замовника діджея: приклад</title>\n    <meta property=\"og:title\" content=\"Анкета для замовника діджея: спробуйте\" />"));
     });
     app.get("/a/:code", (req, res) => res.set({ "Cache-Control": "no-cache", "X-Robots-Tag": "noindex" }).sendFile(path.resolve(dist, "dj", "form.html")));
     // Таймінг за посиланням: не для пошуковиків, без подробиць у попередньому перегляді.
     app.get("/t/:token", async (req, res) => {
       const html = await fs.promises.readFile(path.join(dist, "index.html"), "utf8");
-      res.set({ "Cache-Control": "no-cache", "X-Robots-Tag": "noindex" }).type("html").send(html.replace(/<title>[\s\S]*?<\/title>/, "<title>Програма свята</title>\n    <meta property=\"og:title\" content=\"Програма свята\" />"));
+      res.set({ "Cache-Control": "no-cache", "X-Robots-Tag": "noindex" }).type("html").send(replaceMeta(html, "<title>Програма свята</title>\n    <meta property=\"og:title\" content=\"Програма свята\" />"));
     });
     // Сторінка ведучого для замовника: той самий сайт, але з ім'ям ведучого в попередньому перегляді посилання.
     app.get("/p/:slug", async (req, res) => {
       const html = await fs.promises.readFile(path.join(dist, "index.html"), "utf8");
       const found = await findPublicPage(prisma, req.params.slug, admins);
       const page = found?.frozen ? null : found; // заморожену сторінку в попередньому перегляді не показуємо
-      res.status(page || req.params.slug === SAMPLE_SLUG ? 200 : 404).set("Cache-Control", "no-cache").type("html").send(page ? withMeta(html, page, frontendUrl) : html);
+      res.status(page || req.params.slug === SAMPLE_SLUG ? 200 : 404).set("Cache-Control", "no-cache").type("html").send(page ? withMeta(html, page, frontendUrl) : replaceMeta(html, "<title>Event Space — Ігрова платформа</title>"));
     });
   }
 

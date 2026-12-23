@@ -46,7 +46,10 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
   // Hash used to keep login timing similar when the user does not exist.
   const dummyHash = bcrypt.hashSync("funhost-dummy-password", BCRYPT_COST);
 
+  // Ліміт стримує перебір паролів і розсилку листів. Читання (GET, зокрема /me на кожній сторінці сайту) не рахуємо:
+  // інакше люди в спільному Wi-Fi чи мобільній мережі вичерпують його, і ведучий не може увійти.
   const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 50, standardHeaders: true, legacyHeaders: false,
+    skip: (req) => req.method === "GET",
     message: { error: "Забагато спроб. Спробуйте пізніше." } });
   router.use(limiter);
 

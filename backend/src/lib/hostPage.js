@@ -70,13 +70,20 @@ async function findPublicPage(prisma, slug, admins = []) {
 }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+// Замінює заголовок, опис і картинку головної сторінки (frontend/index.html) на власні теги сторінки.
+function replaceMeta(html, tags) {
+  return html
+    .replace(/[ \t]*<meta (?:name="(?:description|twitter:[^"]*)"|property="og:[^"]*")[^>]*>\r?\n?/g, "")
+    .replace(/<title>[\s\S]*?<\/title>/, () => tags);
+}
+
 // Заголовок і картинка для попереднього перегляду посилання в Telegram, Viber тощо.
 function withMeta(html, page, siteUrl) {
   const title = esc(`${page.name} — інтерактиви на вашому святі`);
   const desc = esc(page.about || "Гості грають зі своїх телефонів. Оберіть гру й спробуйте її наживо.");
   const base = esc(String(siteUrl || "").replace(/\/$/, ""));
   const tags = `<title>${title}</title>\n    <meta name="description" content="${desc}" />\n    <meta property="og:type" content="website" />\n    <meta property="og:title" content="${title}" />\n    <meta property="og:description" content="${desc}" />\n    <meta property="og:url" content="${base}/p/${page.slug}" />\n    <meta property="og:image" content="${base}/games/loud-races/cover.jpg" />\n    <meta name="twitter:card" content="summary_large_image" />`;
-  return html.replace(/<title>[\s\S]*?<\/title>/, () => tags);
+  return replaceMeta(html, tags);
 }
 
-module.exports = { slugify, hostPageSchema, publicPage, ensurePage, findPublicPage, withMeta, SAMPLE_SLUG };
+module.exports = { slugify, hostPageSchema, publicPage, ensurePage, findPublicPage, withMeta, replaceMeta, SAMPLE_SLUG };
