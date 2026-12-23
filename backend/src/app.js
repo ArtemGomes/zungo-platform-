@@ -25,6 +25,7 @@ const { createAccessReminders } = require("./lib/accessReminders");
 const { createMusic } = require("./lib/music");
 const { createStorage } = require("./lib/storage");
 const { createDjFiles } = require("./lib/djFiles");
+const { createPartnerNews } = require("./lib/partnerNews");
 const { createReferralsRouter } = require("./routes/referrals");
 const { createHostPagesRouter } = require("./routes/hostPages");
 const { findPublicPage, withMeta, replaceMeta, SAMPLE_SLUG } = require("./lib/hostPage");
@@ -83,7 +84,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use("/api/timings", express.json({ limit: "512kb" }), createTimingsRouter({ prisma, jwtSecret, admins }));
   app.use("/api/event-guests", express.json({ limit: "80kb" }), createEventGuestsRouter({ prisma, jwtSecret, admins, gameHub: { get: (id) => gameHubProxy.get(id) } }));
   app.use("/api/admin/channel", createChannelRouter({ prisma, jwtSecret, admins, channel }));
-  const payments = createPayments({ prisma, provider: wayforpay, mailer, frontendUrl });
+  const payments = createPayments({ prisma, provider: wayforpay, mailer, frontendUrl, partnerNews: createPartnerNews({ prisma, bot, frontendUrl }) });
   app.locals.payments = payments;
   app.use("/api/payments", createPaymentsRouter({ prisma, jwtSecret, admins, payments, adminOnly: paymentsAdminOnly }));
   app.use("/api/dj/a", express.json({ limit: "40kb" })); // замовник може вставити довгий список пісень

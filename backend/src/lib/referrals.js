@@ -96,4 +96,4 @@ function balance(people, payouts, now = new Date()) {
   return { earnedKop, heldKop, paidKop, dueKop: earnedKop - heldKop - paidKop };
 }
 
-module.exports = { COOKIE_NAME, COOKIE_TTL_MS, commissionFor, balance, readCode, findActiveLink, referralForSignup, freeCode, linkOfPartner, shortName, maskEmail, listPeople, totals };
+module.exports = { COOKIE_NAME, COOKIE_TTL_MS, HOLD_MS, commissionFor, balance, readCode, findActiveLink, referralForSignup, freeCode, linkOfPartner, shortName, maskEmail, listPeople, totals };

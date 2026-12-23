@@ -554,12 +554,14 @@ model ReferralLink {
   payouts ReferralPayout[]
 }
 
-// Виплата партнеру: гроші адміністратор переказує сам, а тут лише записує суму.
+// Виплата партнеру. Гроші адміністратор переказує сам, а тут лише записує суму.
+// planKind: партнер узяв не гроші, а доступ за тарифом (amountKop тоді — його ціна).
 model ReferralPayout {
-  id        String   @id @default(cuid())
+  id        String        @id @default(cuid())
   linkId    String
   amountKop Int
-  createdAt DateTime @default(now())
+  planKind  PlanInterval?
+  createdAt DateTime      @default(now())
 
   link ReferralLink @relation(fields: [linkId], references: [id], onDelete: Restrict)
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { downloadFile, qrPng } from './qr'
 
 const planName = { DAY: 'День', WEEK: 'Тиждень', MONTH: 'Місяць', YEAR: 'Рік' }
 const fmtDay = (value) => new Date(value).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -53,8 +54,91 @@ function Money({ balance }) {
   )
 }
 
+const payoutText = (p) => (p.kind ? `Доступ «${planName[p.kind]}» замість ${fmtKop(p.amountKop)}, ${fmtDay(p.at)}` : `Виплата ${fmtKop(p.amountKop)}, ${fmtDay(p.at)}`)
+
+// Відсоток можна забрати не грошима, а доступом за ціною тарифу.
+function TakeAccess({ dueKop, prices, onChange }) {
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState(null)
+  async function take(kind) {
+    if (!window.confirm(`Взяти доступ «${planName[kind]}» за ${fmtSum(prices[kind])} з вашого відсотка? Повернути цю суму грошима вже не можна.`)) return
+    setBusy(true)
+    const r = await api('/api/referrals/mine/access', { method: 'POST', body: { kind } })
+    setBusy(false)
+    if (r.ok) onChange(r.data)
+    setMessage(r.ok
+      ? { type: 'success', text: kind === 'DAY' ? 'Доступ «День» додано. 24 години почнуться з першого запуску гри.' : `Доступ «${planName[kind]}» додано. Якщо у вас уже є доступ, новий почнеться після нього.` }
+      : { type: 'error', text: r.data.error || 'Не вдалося. Спробуйте ще раз.' })
+  }
+  return (
+    <div className="ref-take">
+      <p>Можна взяти доступом замість грошей{dueKop < prices.DAY * 100 ? `: щойно до виплати буде ${fmtSum(prices.DAY)}, стане доступний «День».` : ':'}</p>
+      <div>{Object.entries(prices).map(([kind, price]) => (
+        <button key={kind} className="small-button" type="button" disabled={busy || dueKop < price * 100} onClick={() => take(kind)}>{planName[kind]}, {fmtSum(price)}</button>
+      ))}</div>
+      {message && <p className={`form-message ${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>{message.text}</p>}
+    </div>
+  )
+}
+
+const promoTexts = (url) => [
+  ['Допис', `Ведучі, гляньте Event Space 🎉
+
+Це ігри для гостей на великому екрані: вікторина, гучні перегони, стіна вітань та інші. Гості сканують QR-код і грають зі своїх телефонів, нічого не встановлюючи.
+
+Після реєстрації є безкоштовне демо на 5 хвилин, а доступ можна взяти навіть на один день.
+
+Моє партнерське посилання: ${url}`],
+  ['Повідомлення колезі', `Привіт! Є Event Space: ігри для свят, у які гості грають зі своїх телефонів за QR-кодом. Демо безкоштовне. Якщо захочеш спробувати, ось моє партнерське посилання: ${url}`],
+]
+
+function PromoText({ title, text }) {
+  const [copied, setCopied] = useState(false)
+  const field = useRef(null)
+  async function copy() {
+    try { await navigator.clipboard.writeText(text) } catch { field.current.select(); document.execCommand('copy') }
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+  return (
+    <div className="ref-text">
+      <h4>{title}</h4>
+      <textarea ref={field} readOnly value={text} rows={title === 'Допис' ? 11 : 5} aria-label={title} />
+      <button className="small-button" type="button" onClick={copy} aria-live="polite">{copied ? 'Скопійовано' : 'Копіювати текст'}</button>
+    </div>
+  )
+}
+
+// Набір для реклами: QR-код, картинка для сторіс і готові тексти з посиланням партнера.
+function PromoKit({ url }) {
+  const [qr, setQr] = useState('')
+  useEffect(() => {
+    let alive = true
+    qrPng(url).then((png) => { if (alive) setQr(png) }).catch(() => {})
+    return () => { alive = false }
+  }, [url])
+  return (
+    <>
+      <h3 className="ref-people-title">Набір для реклами</h3>
+      <div className="ref-kit">
+        <figure>
+          <img className="ref-story" src="/partner/story.jpg" alt="Картинка для сторіс: ігри для твоїх подій" width="1080" height="1920" loading="lazy" />
+          <figcaption><strong>Картинка для сторіс</strong>На вільне місце під текстом додайте наліпку «Посилання».</figcaption>
+          <a className="small-button" href="/partner/story.jpg" download="event-space-story.jpg">Завантажити</a>
+        </figure>
+        <figure>
+          {qr ? <img className="ref-qr" src={qr} alt="QR-код вашого посилання" /> : <div className="ref-qr" />}
+          <figcaption><strong>QR-код</strong>Для слайда, візитки чи афіші. Веде на ваше посилання.</figcaption>
+          <button className="small-button" type="button" disabled={!qr} onClick={() => downloadFile(qr, `event-space-${url.split('/').pop()}.png`)}>Завантажити</button>
+        </figure>
+        <div className="ref-texts">{promoTexts(url).map(([title, text]) => <PromoText key={title} title={title} text={text} />)}</div>
+      </div>
+    </>
+  )
+}
+
 // Вкладка «Запрошені» в кабінеті ведучого, якому адміністратор створив посилання.
-export function PartnerSection({ data }) {
+export function PartnerSection({ data, onChange, onLinkTelegram }) {
   const { link, totals, people, balance, payouts } = data
   return (
     <section className="cabinet-section" aria-labelledby="partner-title">
@@ -72,8 +156,11 @@ export function PartnerSection({ data }) {
         <h3 className="ref-people-title">Ваш відсоток</h3>
         <Money balance={balance} />
         <p className="page-intro">Відсоток стає доступним до виплати через 14 днів після покупки: доти покупець може повернути кошти.</p>
-        {payouts.length > 0 && <ul className="ref-payouts">{payouts.map((p) => <li key={p.id}>Виплата {fmtKop(p.amountKop)}, {fmtDay(p.at)}</li>)}</ul>}
+        <TakeAccess dueKop={balance.dueKop} prices={data.prices} onChange={onChange} />
+        {payouts.length > 0 && <ul className="ref-payouts">{payouts.map((p) => <li key={p.id}>{payoutText(p)}</li>)}</ul>}
+        {onLinkTelegram && <p className="page-intro">Бот може писати вам про кожну покупку за посиланням. <button className="text-button ref-inline" type="button" onClick={onLinkTelegram}>Привʼязати Telegram</button></p>}
       </>}
+      {link.isActive && <PromoKit url={link.url} />}
       {people.length ? <>
         <h3 className="ref-people-title">Хто прийшов</h3>
         <People people={people} />
@@ -137,7 +224,7 @@ function PartnerCard({ link, busy, onSave, onPay, onUnpay }) {
       </dl>
       <Money balance={balance} />
       {payouts.length > 0 && <ul className="ref-payouts">{payouts.map((p) => (
-        <li key={p.id}>Виплата {fmtKop(p.amountKop)}, {fmtDay(p.at)}<button className="text-button" type="button" disabled={busy} onClick={() => onUnpay(link, p)}>Прибрати запис</button></li>
+        <li key={p.id}>{payoutText(p)}{!p.kind && <button className="text-button" type="button" disabled={busy} onClick={() => onUnpay(link, p)}>Прибрати запис</button>}</li>
       ))}</ul>}
       <div className="ref-actions">
         {balance.earnedKop > balance.paidKop && <button className="text-button" type="button" aria-expanded={paying} onClick={togglePaying}>Записати виплату</button>}

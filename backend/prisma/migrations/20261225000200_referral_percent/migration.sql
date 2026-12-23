@@ -9,6 +9,7 @@ CREATE TABLE "ReferralPayout" (
     "id" TEXT NOT NULL,
     "linkId" TEXT NOT NULL,
     "amountKop" INTEGER NOT NULL,
+    "planKind" "PlanInterval",
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "ReferralPayout_pkey" PRIMARY KEY ("id")

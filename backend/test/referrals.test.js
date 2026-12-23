@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const jwt = require("jsonwebtoken");
+const { createPartnerNews } = require("../src/lib/partnerNews");
 const { createApp } = require("../src/app");
 const { shortName, maskEmail, commissionFor } = require("../src/lib/referrals");
 
@@ -10,7 +11,7 @@ const PHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) Safari/604
 // Підробна база: лише те, чого торкаються посилання, реєстрація і список людей.
 function fakePrisma() {
   let seq = 0;
-  const db = { users: [], links: [], payments: [], payouts: [], audit: [] };
+  const db = { users: [], links: [], payments: [], payouts: [], audit: [], plans: [], subs: [] };
   const match = (row, where) => Object.entries(where).every(([k, v]) => (row[k] ?? null) === v);
   const unique = (data, self) => {
     for (const k of ["code", "email", "userId"]) if (data[k] && db.links.some((l) => l !== self && l[k] === data[k])) throw Object.assign(new Error("unique"), { code: "P2002" });
@@ -19,6 +20,8 @@ function fakePrisma() {
     db,
     $transaction: async (fn) => fn(prisma),
     $queryRaw: async () => [],
+    plan: { upsert: async ({ create }) => ({ id: create.code, ...create }) },
+    subscription: { findMany: async ({ where }) => db.subs.filter((s) => match(s, where)), create: async ({ data }) => { const s = { id: `s${++seq}`, ...data }; db.subs.push(s); return s; } },
     auditLog: { create: async ({ data }) => { db.audit.push(data); } },
     referralPayout: {
       findMany: async ({ where }) => db.payouts.filter((p) => match(p, where)),
@@ -184,6 +187,45 @@ run("commission is fixed at payment, waits 14 days and is reduced by payouts and
   assert.equal((await call(`${payouts}/${payout.id}`, host, undefined, "DELETE")).status, 403);
   assert.equal((await call(`${payouts}/${payout.id}`, boss, undefined, "DELETE")).status, 200);
   assert.deepEqual([(await mine()).payouts.length, prisma.db.audit.map((a) => a.action)], [0, ["referral.payout", "referral.payout_removed"]]);
+});
+
+run("the partner takes access instead of money only from the available sum", async ({ prisma, boss, host, call, signUp }) => {
+  await call("/admin/referrals", boss, { name: "Olena", email: "olena@x.com", percent: 20 });
+  const [link] = prisma.db.links;
+  const maria = await signUp("maria@x.com", "es_ref=olena");
+  const buy = (commissionKop, daysAgo) => prisma.db.payments.push({ userId: maria.id, status: "PAID", planKind: "MONTH", amountUah: 2380, commissionKop, paidAt: new Date(Date.now() - daysAgo * 86400000) });
+  const take = (who, kind) => call("/referrals/mine/access", who, { kind });
+  buy(47600, 3);
+  assert.equal((await take(null, "DAY")).status, 401);
+  assert.equal((await take(boss, "DAY")).status, 404, "не партнер");
+  assert.equal((await take(host, "DAY")).status, 400, "14 днів ще не минуло");
+  buy(47600, 15);
+  assert.equal((await take(host, "WEEK")).status, 400, "бракує на тиждень");
+  assert.equal((await take(host, "YEAR")).status, 400);
+  const taken = await take(host, "DAY");
+  assert.equal(taken.status, 201);
+  assert.deepEqual([taken.json.balance.dueKop, taken.json.payouts[0].kind], [12600, "DAY"]);
+  assert.equal((await take(host, "DAY")).status, 400, "двічі ті самі гроші не витратити");
+  assert.deepEqual(prisma.db.subs.map((s) => [s.userId, s.status]), [[host.id, "PENDING"]]);
+  assert.equal((await call(`/admin/referrals/${link.id}/payouts/${taken.json.payouts[0].id}`, boss, undefined, "DELETE")).status, 404, "узятий доступ не прибрати записом");
+});
+
+test("the bot tells the partner about a purchase and a refund, without the buyer's data", async () => {
+  const prisma = fakePrisma(), sent = [];
+  const host = await prisma.user.create({ data: { email: "olena@x.com", telegramChatId: "77" } });
+  const quiet = await prisma.user.create({ data: { email: "quiet@x.com", telegramChatId: null } });
+  const buyer = async (userId) => { const l = await prisma.referralLink.create({ data: { code: userId, name: "П", userId } }); return prisma.user.create({ data: { email: `b-${userId}@x.com`, name: "Марія", referralLinkId: l.id } }); };
+  const news = createPartnerNews({ prisma, bot: { enabled: true, sendMessage: async (...a) => sent.push(a) }, frontendUrl: "https://site.example" });
+  const now = new Date("2026-12-23T17:00:00Z"), paid = { userId: (await buyer(host.id)).id, planKind: "MONTH" };
+  await news.purchased(paid, 35700, now);
+  await news.refunded(paid, 35700);
+  await news.purchased({ userId: (await buyer(quiet.id)).id, planKind: "DAY" }, 5250, now);
+  assert.equal(sent.length, 2, "без прив'язаного Telegram бот мовчить");
+  assert.equal(sent[0][0], "77");
+  assert.match(sent[0][1], /«Місяць».*357 ₴[\s\S]*6 січня/);
+  assert.equal(sent[0][2].reply_markup.inline_keyboard[0][0].url, "https://site.example/#cabinet?tab=partner");
+  assert.match(sent[1][1], /повернули.*357 ₴/);
+  assert.equal(JSON.stringify(sent).includes("Марія"), false);
 });
 
 test("names and e-mails are shortened for the partner", () => {
