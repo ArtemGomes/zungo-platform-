@@ -128,43 +128,19 @@ h1{font-family:var(--display);font-size:clamp(26px,4vw,72px);line-height:1.05;te
 </div>
 <script src="../_shared/qrcode.js"></script>
 <script src="../_shared/funhost-game.js"></script>
+<script src="defaults.js"></script>
 <script src="../_shared/bar-toggle.js"></script>
 <script>FunHostBar({ el: '#bar', game: "moment", css: "body.fh-nobar #drawer{bottom:0}#drawer{transition:transform .25s,bottom .25s}" });</script>
 <script>
 const $ = (id) => document.getElementById(id);
 const TRIGGERS_MAX = 6;
-const DEF = {
-  song: [
-    { emoji: "🍷", word: "вино", task: "селфі з келихом" },
-    { emoji: "🙌", word: "руки вгору", task: "селфі з піднятими руками" },
-    { emoji: "🎧", word: "діджей", task: "селфі в образі діджея" },
-    { emoji: "💍", word: "наречений / наречена", task: "селфі з молодятами або з обручкою" },
-    { emoji: "🍾", word: "шампанське", task: "селфі з пляшкою чи келихом шампанського" },
-    { emoji: "💃", word: "танці", task: "селфі в танцювальній позі" },
-  ],
-  emoji: [
-    { emoji: "🍷", word: "", task: "" },
-    { emoji: "🥂", word: "", task: "" },
-    { emoji: "🎉", word: "", task: "" },
-    { emoji: "💃", word: "", task: "" },
-    { emoji: "🔥", word: "", task: "" },
-    { emoji: "🥳", word: "", task: "" },
-  ],
-  text: [
-    { emoji: "📸", word: "", task: "Підніміть келихи за молодих!" },
-    { emoji: "📸", word: "", task: "Обійміть того, хто поруч!" },
-    { emoji: "📸", word: "", task: "Покажіть свій найкращий танцювальний рух!" },
-    { emoji: "📸", word: "", task: "Станьте в коло й посміхніться на камеру!" },
-    { emoji: "📸", word: "", task: "Скажіть разом «Гірко!»" },
-    { emoji: "📸", word: "", task: "Покажіть сердечко руками!" },
-  ],
-};
+const { triggers: DEF, emoji: EMOJI_SET } = window.MOMENT_DEFAULTS;
 let settings = { secs: 30, maxPlayers: 100, elim: 'last', mode: 'song', triggers: DEF.song.map((t) => Object.assign({}, t)) };
 try { const s = JSON.parse(localStorage.getItem('fh_moment_settings') || 'null'); if (s && Array.isArray(s.triggers)) settings = Object.assign(settings, s); } catch (e) {}
-let trig = null, S = null, sound = true, started = false;
+let trig = null, rset = 0, S = null, sound = true, started = false;
 const save = () => { try { localStorage.setItem('fh_moment_settings', JSON.stringify(settings)); } catch (e) {} };
 
-const host = FunHost.host({ game: 'catch-moment', title: 'Лови мить', manual: true, hello: () => ({ settings }), onState, onRoom: (m, url) => { window.__url = url; paintQr(); } });
+const host = FunHost.host({ game: 'catch-moment', title: 'Лови мить', manual: true, hello: () => ({ settings }), onState, onCmd: (m) => { if (m.do === 'sound') $('bSound').click(); }, onRoom: (m, url) => { window.__url = url; paintQr(); } });
 function start() { started = true; host.connect(); }
 
 // ---------- звук ----------
@@ -194,6 +170,7 @@ function chips(list) { const d = el('div', 'chips'); list.forEach((x) => { const
 let sig = '', seen = new Set(), lastPhase = '';
 function onState(m) {
   S = m; if (m.trig != null && trig == null) trig = m.trig;
+  if (m.rset !== rset) { rset = m.rset; settings = JSON.parse(JSON.stringify(m.settings)); trig = m.trig; save(); if ($('drawer').classList.contains('open')) renderDrawer(); } // змінено з телефона
   const key = JSON.stringify([m.settings && m.settings.maxPlayers, m.phase, m.round, m.lobby, m.alive, m.slots, m.waiting, m.judge, m.lastOut, m.winners, m.gallery && m.gallery.length, m.fav, m.trigInfo, m.count]);
   if (key !== sig) { const prev = sig; sig = key; draw(m, prev); }
   const tm = document.getElementById('tm'); if (tm) { tm.textContent = m.left; tm.classList.toggle('low', m.left <= 5); }
@@ -279,7 +256,6 @@ function primary() { const b = $('acts').querySelector('button.go'); if (b && !b
 function paintQr() { if (!window.qrcode || !window.__url || !$('qr')) return; if ($('link')) $('link').textContent = window.__url.replace(/^https?:\/\//, ''); const q = window.qrcode(0, 'M'); q.addData(window.__url); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); }
 
 // ---------- панель слів ----------
-const EMOJI_SET = ['🍷','🥂','🍾','🍺','🎂','🍕','🎉','🎈','🎁','🎧','🎤','🎸','🎵','💃','🕺','🙌','💍','😘','❤️','😎','🤳','📸','🔥','🥳'];
 let emojiFor = -1;
 const MODE_HELP = {
   song: 'Оберіть слово, яке зараз прозвучить у пісні (кружечок зліва; також клавіші 1–9). Смайлик біля слова можна змінити. Його не видно залу, а в кінці раунду воно покаже, що треба було зняти. Зачиняйте це вікно (Esc), поки гості дивляться на екран.',
@@ -340,7 +316,8 @@ $('bSet').onclick = () => { if (!started) return; drawer(!$('drawer').classList.
 $('dClose').onclick = () => { if (!started) start(); drawer(false); };
 $('bHome').onclick = () => { if (FunHost.demo || confirm('Вийти на головну? Кімната лишиться відкритою, і ви зможете повернутись на цю сторінку.')) location.href = FunHost.home; };
 $('bFs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
-$('bSound').onclick = () => { sound = !sound; $('bSound').textContent = sound ? '🔊' : '🔇'; audio(); };
+$('bSound').onclick = () => { sound = !sound; $('bSound').textContent = sound ? '🔊' : '🔇'; audio(); host.ui({ sound }); };
+host.ui({ sound });
 addEventListener('keydown', (e) => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { if (e.key === 'Escape' && started) drawer(false); return; }
   if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); audio(); primary(); }

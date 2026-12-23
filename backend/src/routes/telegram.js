@@ -5,11 +5,13 @@ const { createRequireAuth } = require("../middleware/requireAuth");
 const { isAdmin } = require("../lib/access");
 const { NAV_CALLBACK } = require("../lib/channel");
 const { createPultManager } = require("../lib/telegramPult");
+const { verifyInitData, signPult } = require("../lib/telegramApp");
+const { GAME_NAMES } = require("../lib/gameNames");
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 const code = () => crypto.randomBytes(4).toString("hex"); // 8 символів, зручно набрати/вставити
 
-function createTelegramRouter({ prisma, jwtSecret, bot, gameHub, frontendUrl, webhookSecret, admins = [], channel }) {
+function createTelegramRouter({ prisma, jwtSecret, bot, botToken, gameHub, frontendUrl, webhookSecret, admins = [], channel }) {
   const router = express.Router();
   const requireAuth = createRequireAuth({ prisma, jwtSecret });
   const codes = new Map(); // code -> { userId, expires }
@@ -46,7 +48,20 @@ function createTelegramRouter({ prisma, jwtSecret, bot, gameHub, frontendUrl, we
 
   router.post("/unlink", requireAuth, async (req, res) => {
     await prisma.user.update({ where: { id: req.user.id }, data: { telegramChatId: null } });
+    gameHub.dropRemotes(req.user.id);
     res.json({ message: "Telegram відвʼязано" });
+  });
+
+  // Пульт (Mini App): за підписаними даними Telegram повертає ключ пульта і відкриті ігри цього акаунта.
+  router.post("/app/session", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const tg = verifyInitData(req.body?.initData, botToken);
+    if (!tg) return res.status(401).json({ code: "auth", error: "Закрийте пульт і відкрийте його ще раз кнопкою в боті." });
+    const user = await prisma.user.findUnique({ where: { telegramChatId: tg.id } });
+    if (!user) return res.status(403).json({ code: "unlinked", error: "Цей Telegram ще не привʼязано до акаунта FunHost." });
+    if (user.status !== "ACTIVE") return res.status(403).json({ code: "blocked", error: "Акаунт FunHost зараз недоступний. Напишіть у підтримку." });
+    const rooms = gameHub.roomsOf(user.id).map((r) => ({ game: r.game, name: GAME_NAMES[r.game] || r.game, room: r.room, laptop: r.laptop }));
+    res.json({ token: signPult(user, jwtSecret), rooms });
   });
 
   // Тіло вже розпарсив спільний express.json() у app.js до того, як запит дійшов сюди.
@@ -67,9 +82,11 @@ function createTelegramRouter({ prisma, jwtSecret, bot, gameHub, frontendUrl, we
         if (entry && entry.expires > Date.now()) {
           codes.delete(given);
           // Один Telegram-чат — один акаунт FunHost: знімаємо попередню прив'язку, якщо була.
+          const before = await findUserIdByChat(chatId);
           await prisma.user.updateMany({ where: { telegramChatId: chatId }, data: { telegramChatId: null } });
+          if (before) gameHub.dropRemotes(before);
           await prisma.user.update({ where: { id: entry.userId }, data: { telegramChatId: chatId } });
-          await bot.sendMessage(chatId, "✅ Акаунт FunHost привʼязано. Коли запустиш гру зі пультом модератора («Стіна вітань» або «Ялинка гостей»), сюди прийде повідомлення з кнопкою «Відкрити пульт».");
+          await bot.sendMessage(chatId, "✅ Акаунт FunHost привʼязано. Коли запустиш гру на ноутбуці, сюди прийде повідомлення з кнопкою «Відкрити пульт».");
         } else {
           await bot.sendMessage(chatId, "Привіт! Щоб привʼязати акаунт FunHost, зайди на сайті в «Акаунт → Telegram», отримай код і надішли його сюди командою: /start КОД");
         }

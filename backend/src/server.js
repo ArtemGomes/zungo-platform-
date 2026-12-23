@@ -6,7 +6,7 @@ const prisma = require("./config/prisma");
 const { attachGames } = require("./games/registry");
 const { adminEmails, isAdmin, ensureHostAccess, claimDemo } = require("./lib/access");
 const { createBot } = require("./lib/telegram");
-const { MODERATED_GAMES } = require("./lib/gameNames");
+const { createRemoteUser, pultUrl } = require("./lib/telegramApp");
 
 const isProduction = process.env.NODE_ENV === "production";
 // Публічна адреса сайту: потрібна для посилань у листах. Railway підставляє свій домен автоматично.
@@ -42,14 +42,14 @@ const server = app.listen(PORT, () => {
 const gameHub = attachGames(server, {
   jwtSecret,
   services: { prisma },
+  remoteUser: createRemoteUser({ prisma, jwtSecret }),
   onEvent: (e) => {
     prisma.auditLog.create({
       data: { userId: e.userId || null, action: `game.${e.type}`, metadata: { game: e.game, demo: Boolean(e.demo), players: e.players } },
     }).catch(() => {});
-    // Пульт у Telegram: якщо гру запустив користувач із привʼязаним Telegram, і це одна
-    // з двох ігор із пультом модератора — надсилаємо йому сповіщення з кнопкою «Відкрити пульт»,
-    // а коли ведучий закриває сторінку гри (і не повертається ~20с) — повідомлення, що гру завершено.
-    if (e.userId && e.room && MODERATED_GAMES.includes(e.game) && (e.type === "room_created" || e.type === "host_left")) {
+    // Пульт у Telegram: якщо гру запустив користувач із привʼязаним Telegram, надсилаємо йому
+    // сповіщення з кнопкою «Відкрити пульт», а коли ведучий закриває сторінку гри (і не повертається ~20с) — повідомлення, що гру завершено.
+    if (e.userId && e.room && (e.type === "room_created" || e.type === "host_left")) {
       prisma.user.findUnique({ where: { id: e.userId }, select: { telegramChatId: true } })
         .then((u) => {
           if (!(u && u.telegramChatId)) return;
@@ -84,4 +84,7 @@ if (isProduction && telegramToken) {
   const bot = createBot({ token: telegramToken });
   bot.setWebhook(`${frontendUrl}/api/telegram/webhook`, telegramWebhookSecret)
     .then((ok) => console.log(ok !== null ? "Telegram webhook встановлено" : "Telegram webhook: не вдалося встановити"));
+  // Кнопка «Пульт» біля поля вводу в чаті з ботом: відкриває список запущених ігор.
+  const url = pultUrl(frontendUrl);
+  if (url) bot.call("setChatMenuButton", { menu_button: { type: "web_app", text: "Пульт", web_app: { url } } });
 }

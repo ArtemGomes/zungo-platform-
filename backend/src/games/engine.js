@@ -13,6 +13,8 @@ const TICK_MS = 33;
 const HOST_EVERY = 2;     // стан ведучому: кожен 2-й тік
 const PLAYER_EVERY = 5;   // стан гравцям: кожен 5-й тік
 const IDLE_ROOM_MS = 6 * 3600 * 1000;
+const REMOTE_EVERY = 5;    // стан пульту в телефоні: кожен 5-й тік і лише якщо щось змінилось
+const UI_MAX = 24000;      // скільки символів може зайняти стан сторінки ведучого (див. повідомлення ui)
 const HOST_GONE_MS = 20 * 1000; // скільки чекати після закриття сторінки ведучого, перш ніж вважати гру завершеною
 
 // Код кімнати: 6 цифр (як PIN), легко вписати з телефона на сторінці «Приєднатися».
@@ -44,9 +46,12 @@ function readCookie(header, name) {
  *   tick(room, now, dt, api) — повертає true, якщо кімнату треба пропустити в цьому тіку
  *   hostState(room, now)    — об'єкт для ведучого (поле t: "state" додає рушій)
  *   playerState(room, player, now) — об'єкт для гравця (поле t: "me" додає рушій)
+ * Пульт у телефоні (Telegram, frontend/public/tg): повідомлення «remote» з ключем пульта. Він бачить hostState
+ *   і може все, що й ведучий (onHostMessage). Те, що живе лише на сторінці ведучого (звук, тема, слайд), сторінка
+ *   сама надсилає повідомленням ui, а команди cmd від пульта рушій передає їй.
  * api: { send, kick(pid, msg), clearPlayers(msg), emit(event) }
  */
-function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, services, codeTaken, hostGoneMs = HOST_GONE_MS }) {
+function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, services, codeTaken, remoteUser, hostGoneMs = HOST_GONE_MS }) {
   const wsPath = `/ws/${game.id}`;
   const wss = new WebSocketServer({ noServer: true, maxPayload: game.maxPayload || 2048 });
   const rooms = new Map();
@@ -90,6 +95,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
       room.players.clear();
     },
   };
+  const endRemotes = (room, msg) => { for (const w of room.remotes) { w.ctx = null; send(w, { t: "err", code: "gone", msg }); } room.remotes.clear(); };
   const roomApi = (room) => ({
     send, emit,
     kick: (pid, msg) => api.kick(room, pid, msg),
@@ -124,6 +130,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
         }
         let id; do { id = rid(); } while (rooms.has(id) || (codeTaken && codeTaken(id)));
         r = { id, key: crypto.randomBytes(8).toString("hex"), host: null, players: new Map(), touched: Date.now(),
+          remotes: new Set(), ui: null, rset: 0,
           hostUserId: guest ? null : ws.userId, guest, demoUntil: 0, ...game.createState(extra) };
         rooms.set(id, r);
         emit({ type: "room_created", userId: guest ? null : ws.userId, room: id, demo: Boolean(allowed && allowed.demoUntil) });
@@ -151,13 +158,32 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
       return send(ws, { t: "joined", pid: p.id, hue: p.hue, ...game.joinedInfo(r) });
     }
 
+    if (m.t === "remote") {
+      let userId = null;
+      try { userId = remoteUser ? await remoteUser(m.token) : null; } catch { /* вважаємо, що ключ не підходить */ }
+      if (!userId) return send(ws, { t: "err", code: "auth", msg: "Пульт треба відкрити ще раз." });
+      const r = roomOf(m.room, userId);
+      if (!r) return send(ws, { t: "err", code: "gone", msg: "Цю гру вже закрито." });
+      if (ws.readyState !== 1) return;
+      if (ws.ctx && ws.ctx.role === "remote") rooms.get(ws.ctx.room)?.remotes.delete(ws);
+      ws.ctx = { role: "remote", room: r.id, userId, last: "" };
+      r.remotes.add(ws);
+      return;
+    }
+
     if (!ctx) return;
+    if (ctx.role === "remote" && m.t === "ping") return send(ws, { t: "pong" });
     const r = rooms.get(ctx.room); if (!r) return;
     r.touched = Date.now();
     if (ctx.role === "player") {
       const p = r.players.get(ctx.pid);
       if (p) game.onPlayerMessage(r, p, m, roomApi(r));
     } else if (ctx.role === "host" && r.host === ws) {
+      if (m.t === "ui") { if (m.ui && typeof m.ui === "object" && JSON.stringify(m.ui).length <= UI_MAX) r.ui = m.ui; return; }
+      game.onHostMessage(r, m, roomApi(r));
+    } else if (ctx.role === "remote") {
+      if (m.t === "cmd") return send(r.host, { ...m, t: "cmd" });
+      if (["settings", "theme", "trig"].includes(m.t)) r.rset++; // сторінка ведучого побачить, що налаштування змінив пульт
       game.onHostMessage(r, m, roomApi(r));
     }
   }
@@ -169,6 +195,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
       const c = ws.ctx; if (!c) return;
       const r = rooms.get(c.room); if (!r) return;
       if (c.role === "host" && r.host === ws) { r.host = null; r.hostLeftAt = Date.now(); }
+      if (c.role === "remote") r.remotes.delete(ws);
       if (c.role === "player") { const p = r.players.get(c.pid); if (p && p.ws === ws) { p.ws = null; p.off = Date.now(); } }
     });
     ws.on("error", () => {});
@@ -189,19 +216,25 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
       if (r.demoUntil && now >= r.demoUntil) {
         if (r.host) send(r.host, { t: "err", code: "demo_end", msg: r.guest ? GUEST_DEMO_END : "Демо на 5 хвилин завершено. Щоб продовжити, відкрийте доступ — тарифи на головній сторінці." });
         for (const p of r.players.values()) if (p.ws) send(p.ws, { t: "err", msg: "Демо-гру завершено ведучим." });
+        endRemotes(r, "Демо завершено.");
         rooms.delete(r.id);
         continue;
       }
       if (game.tick(r, now, dt, roomApi(r), tick)) continue;
       if (tick % HOST_EVERY === 0 && r.host) {
-        send(r.host, { t: "state", ...game.hostState(r, now),
+        send(r.host, { t: "state", ...game.hostState(r, now), rset: r.rset,
           demoLeft: r.demoUntil ? Math.max(0, Math.ceil((r.demoUntil - now) / 1000)) : null });
+      }
+      if (tick % REMOTE_EVERY === 0 && r.remotes.size) {
+        const s = JSON.stringify({ t: "state", game: game.id, room: r.id, laptop: Boolean(r.host), ui: r.ui, s: game.hostState(r, now),
+          demoLeft: r.demoUntil ? Math.max(0, Math.ceil((r.demoUntil - now) / 1000)) : null });
+        for (const w of r.remotes) if (w.readyState === 1 && w.ctx.last !== s) { w.ctx.last = s; w.send(s); }
       }
       if (tick % PLAYER_EVERY === 0) {
         for (const p of r.players.values()) if (p.ws) send(p.ws, { t: "me", ...game.playerState(r, p, now) });
       }
     }
-    if (tick % 600 === 0) for (const [id, r] of rooms) if (now - r.touched > IDLE_ROOM_MS) rooms.delete(id);
+    if (tick % 600 === 0) for (const [id, r] of rooms) if (now - r.touched > IDLE_ROOM_MS) { endRemotes(r, "Цю гру вже закрито."); rooms.delete(id); }
   }, TICK_MS);
 
   // Пульт модератора з Telegram-бота: «віртуальний» гравець без справжнього сокета (ws: null),
@@ -241,6 +274,15 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
       const out = [];
       for (const r of rooms.values()) if (r.hostUserId === userId) out.push({ id: r.id, touched: r.touched });
       return out.sort((a, b) => b.touched - a.touched).map((x) => x.id);
+    },
+    // Кімнати цього акаунта для списку в пульті.
+    roomsOf(userId) {
+      return [...rooms.values()].filter((r) => userId && r.hostUserId === userId)
+        .map((r) => ({ game: game.id, room: r.id, laptop: Boolean(r.host), touched: r.touched }));
+    },
+    // Telegram відвʼязали: відкриті пульти цього акаунта більше не керують грою.
+    dropRemotes(userId) {
+      for (const r of rooms.values()) if (r.hostUserId === userId) endRemotes(r, "Telegram відвʼязано від акаунта FunHost.");
     },
     // Лічильники для моніторингу: скільки кімнат, ведучих і гравців онлайн (без імен).
     stats() {
