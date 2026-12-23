@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { api } from './api'
 import { siteInfo } from './siteInfo'
 
 const L = {
@@ -113,13 +114,16 @@ export function ContactButtons({ lang = 'uk', subject }) {
 }
 
 function Contact({ lang, withSeller }) {
-  const s = siteInfo.seller
+  const [s, setSeller] = useState(null)
+  useEffect(() => {
+    if (withSeller) api('/api/seller').then((r) => setSeller(r.ok ? r.data.seller : {}))
+  }, [withSeller])
   const missing = lang === 'uk' ? 'буде додано' : 'to be added'
   return (
     <>
       <p>{lang === 'uk' ? 'Електронна пошта: ' : 'Email: '}<a href={`mailto:${siteInfo.supportEmail}`}>{siteInfo.supportEmail}</a></p>
       <p>Telegram: <a href={`https://t.me/${siteInfo.telegram}`} target="_blank" rel="noopener noreferrer">@{siteInfo.telegram}</a></p>
-      {withSeller && (
+      {withSeller && s && (
         <>
           <p>{lang === 'uk' ? 'Продавець: ' : 'Seller: '}{s.name || missing}</p>
           {s.taxId ? <p>{lang === 'uk' ? 'Код: ' : 'Tax ID: '}{s.taxId}</p> : null}

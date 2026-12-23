@@ -460,7 +460,7 @@ function App() {
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
           : user ? <Cabinet name={user.name || 'Гравець'} email={user.email} access={user.access} onNameChange={saveName} />
             : <AccountPage notice="Увійдіть, щоб відкрити особистий кабінет." onAuth={handleAuth} />
-      ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} /> : inConfirmEmail ? <ConfirmEmailChangePage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} /> : inQuizzes ? (
+      ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} plan={hashQuery.get('plan')} /> : inConfirmEmail ? <ConfirmEmailChangePage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} plan={hashQuery.get('plan')} /> : inQuizzes ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
           : user ? <QuizzesPage /> : <AccountPage notice="Увійдіть, щоб складати вікторини." onAuth={handleAuth} />
       ) : inMyPage ? (
@@ -474,7 +474,7 @@ function App() {
           : user ? <DjPage user={user} view={hash.split('?')[1] || ''} /> : <AccountPage notice="Увійдіть, щоб відкрити розділ для діджея." onAuth={handleAuth} />
       ) : inCheckout || inPayment ? (
         authStatus === 'loading' || !payConfig ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
-          : !user ? <AccountPage notice={inCheckout ? 'Увійдіть або зареєструйтесь, щоб оплатити доступ.' : 'Увійдіть, щоб побачити стан оплати.'} onAuth={handleAuth} />
+          : !user ? <AccountPage notice={inCheckout ? 'Увійдіть або зареєструйтесь, щоб оплатити доступ.' : 'Увійдіть, щоб побачити стан оплати.'} plan={inCheckout ? hashQuery.get('plan') || undefined : undefined} onAuth={handleAuth} />
             : inCheckout ? <CheckoutPage key={hashQuery.get('plan')} kind={hashQuery.get('plan')} user={user} config={payConfig} enabled={payOnline} lang={lang} />
               : <PaymentResultPage key={hashQuery.get('id')} id={hashQuery.get('id') || ''} lang={lang} onPaid={setUser} />
       ) : inJoin ? <JoinPage lang={lang} /> : (inAdmin || inAccount) && authPending ? (

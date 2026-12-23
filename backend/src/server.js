@@ -31,7 +31,10 @@ const telegramToken = process.env.TELEGRAM_BOT_TOKEN;
 const telegramWebhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
 // PAYMENTS_ADMIN_ONLY=1: кнопки оплати бачать лише адміністратори (перевірка з тестовим ключем).
 const paymentsAdminOnly = process.env.PAYMENTS_ADMIN_ONLY === "1";
-const app = createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction, admins, telegramToken, telegramWebhookSecret, paymentsAdminOnly });
+// Продавець у «Умовах»: адреса й код ФОП не зберігаються в коді, бо репозиторій публічний.
+const env = (name) => (process.env[name] || "").trim();
+const seller = { name: env("SELLER_NAME"), taxId: env("SELLER_TAX_ID"), address: env("SELLER_ADDRESS") };
+const app = createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction, admins, telegramToken, telegramWebhookSecret, paymentsAdminOnly, seller });
 
 const PORT = process.env.PORT || 3000;
 
