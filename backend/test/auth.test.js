@@ -68,6 +68,17 @@ async function start() {
   return { prisma, sent, call, logs: prisma.logs, close: () => server.close() };
 }
 
+test("opening pages does not use up the sign-in limit, password guessing does", async () => {
+  const { call, close } = await start();
+  try {
+    for (let i = 0; i < 60; i++) assert.equal((await call("/auth/me")).status, 401);
+    const wrong = { email: "nobody@example.com", password: "wrong-password" };
+    assert.equal((await call("/auth/login", wrong)).status, 401, "вхід працює після 60 відкритих сторінок");
+    for (let i = 0; i < 49; i++) await call("/auth/login", { email: "" });
+    assert.equal((await call("/auth/login", wrong)).status, 429, "перебір паролів і далі обмежено");
+  } finally { close(); }
+});
+
 test("full flow: register, verify email, login, me, logout", async () => {
   const { prisma, sent, call, close } = await start();
   try {
