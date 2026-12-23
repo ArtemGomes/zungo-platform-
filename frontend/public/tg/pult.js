@@ -135,7 +135,7 @@
     if (notice) patch($('notes'), [{ id: 'gone', data: notice, build: () => h('p', 'note', notice) }]);
     const rooms = j.rooms.filter((r) => PULT.games[r.game]);
     const plan = j.access;
-    patch($('main'), [plan && { id: 'plan', data: plan, build: () => { const d = h('section', plan.soon ? 'plan soon' : 'plan'); d.append(h('b', '', plan.title)); if (plan.note) d.append(h('p', '', plan.note)); return d; } }, { id: 'list', data: rooms, build: () => {
+    patch($('main'), [plan && { id: 'plan', data: plan, build: () => { const d = h('section', plan.soon ? 'plan soon' : 'plan'); d.append(h('b', '', plan.title)); if (plan.note) d.append(h('p', '', plan.note)); if (plan.link) d.append(link(plan.link, '/#tariffs')); return d; } }, { id: 'list', data: rooms, build: () => {
       const d = h('section', 'sec');
       if (!rooms.length) { const n = h('div', 'now'); n.append(h('p', 'big', 'Запустіть гру на ноутбуці'), h('p', '', 'Щойно ви відкриєте гру на сайті, вона з’явиться тут.')); d.append(n); return d; }
       d.append(h('h2', '', 'Ваші ігри'));

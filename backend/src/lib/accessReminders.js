@@ -1,12 +1,12 @@
 // Залишок підписки людською мовою (для пульта в Telegram) і нагадування бота про її кінець.
-// Нагадуємо за 7 днів, 3 дні, 1 день і 3 години; для доступу «День» лише за 3 години.
+// Нагадуємо за 7 днів, 3 дні, 1 день і 3 години, але лише за строк, коротший за сам доступ:
+// «Тиждень» починаємо з 3 днів, «День» із 3 годин. Продовжують на сайті, у розділі «Тарифи».
 // Уночі за Києвом (22:00–9:00) бот мовчить: нічне нагадування йде напередодні о 21:00.
 const { summarize, isAdmin } = require("./access");
 const { pultUrl } = require("./telegramApp");
 
 const HOUR = 60 * 60 * 1000, DAY = 24 * HOUR;
 const MARKS = [3 * HOUR, DAY, 3 * DAY, 7 * DAY];
-const SUPPORT = "support@funhost.app";
 const ACTION = "access.reminder";
 const RUN_MS = 10 * 60 * 1000;
 const FIRST_MS = 2 * 60 * 1000; // під час оновлення сайту старий сервер ще живий: чекаємо, щоб не написати двічі
@@ -27,17 +27,24 @@ function dateText(until, now, withTime) {
   return kyiv(until, { day: "numeric", month: "long" }) + year + (withTime ? `, ${kyiv(until, { hour: "2-digit", minute: "2-digit" })}` : "");
 }
 
-// Рядок для головного екрана пульта: { title, note, soon }.
+// Позначки, коротші за останній куплений строк: інакше «Тиждень» нагадував би про кінець одразу після покупки.
+function marksFor(subs, until) {
+  const last = subs.find((s) => s.status === "ACTIVE" && s.endsAt && s.endsAt.getTime() === until.getTime());
+  const length = last?.startsAt ? last.endsAt - last.startsAt : Infinity;
+  return MARKS.filter((m) => m < length);
+}
+
+// Рядок для головного екрана пульта: { title, note, soon, link } (link — напис кнопки, що веде до тарифів).
 function accessLine(subs, admin, now = new Date()) {
   if (admin) return { title: "Доступ без обмежень", note: "Ви адміністратор Event Space.", soon: false };
   const a = summarize(subs, now);
   const passes = a.pendingDayPasses ? `Є доступ «День»: ${a.pendingDayPasses}. 24 години підуть від першого запуску гри.` : "";
   if (a.active) {
-    const left = a.until - now, soon = left <= 7 * DAY;
-    return { title: `Підписка: ще ${leftText(left)}, до ${dateText(a.until, now, left < DAY)}`, note: passes || (soon ? `Щоб продовжити, напишіть на ${SUPPORT}.` : ""), soon };
+    const left = a.until - now, soon = left <= Math.max(...marksFor(subs, a.until));
+    return { title: `Підписка: ще ${leftText(left)}, до ${dateText(a.until, now, left < DAY)}`, note: passes, soon, ...(soon && { link: "Продовжити на сайті" }) };
   }
   if (passes) return { title: "Доступ «День» ще не почався", note: passes, soon: false };
-  return { title: "Активної підписки немає", note: `Щоб відкрити доступ, напишіть на ${SUPPORT}.`, soon: true };
+  return { title: "Активної підписки немає", note: "", soon: true, link: "Переглянути тарифи" };
 }
 
 const kyivClock = (t) => kyiv(t, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).split(":").map(Number);
@@ -53,16 +60,14 @@ function dueAt(until, mark) {
 function dueReminder(subs, now = new Date()) {
   const { active, until } = summarize(subs, now);
   if (!active) return null;
-  const last = subs.find((s) => s.status === "ACTIVE" && s.endsAt && s.endsAt.getTime() === until.getTime());
-  const marks = last?.plan?.interval === "DAY" ? MARKS.slice(0, 1) : MARKS;
-  const mark = marks.find((m) => dueAt(until, m) <= now.getTime());
+  const mark = marksFor(subs, until).find((m) => dueAt(until, m) <= now.getTime());
   return mark ? { until, mark } : null;
 }
 
 function reminderText(subs, until, now) {
   const { pendingDayPasses } = summarize(subs, now);
   return `⏳ <b>Підписка Event Space закінчується: ще ${leftText(until - now)}</b>\nДіє до ${dateText(until, now, true)} за Києвом.\n\n`
-    + (pendingDayPasses ? "Далі у вас є доступ «День»: він почнеться з першого запуску гри." : `Щоб продовжити, напишіть на ${SUPPORT}.`);
+    + (pendingDayPasses ? "Далі у вас є доступ «День»: він почнеться з першого запуску гри." : "Продовжити можна на сайті: новий строк почнеться, коли закінчиться поточний.");
 }
 
 function createAccessReminders({ prisma, bot, frontendUrl, admins = [] }) {
@@ -74,8 +79,8 @@ function createAccessReminders({ prisma, bot, frontendUrl, admins = [] }) {
     const key = { until: due.until.toISOString(), mark: due.mark };
     const sent = await prisma.auditLog.findMany({ where: { userId: user.id, action: ACTION, createdAt: { gte: new Date(now.getTime() - 9 * DAY) } }, select: { metadata: true } });
     if (sent.some(({ metadata: m }) => m?.until === key.until && m.mark <= key.mark)) return;
-    const url = pultUrl(frontendUrl);
-    const r = await bot.request("sendMessage", { chat_id: user.telegramChatId, text: reminderText(user.subscriptions, due.until, now), parse_mode: "HTML", ...(url && { reply_markup: { inline_keyboard: [[{ text: "Відкрити пульт", web_app: { url } }]] } }) });
+    const pult = pultUrl(frontendUrl); // лише для https: інших адрес Telegram у кнопках не приймає
+    const r = await bot.request("sendMessage", { chat_id: user.telegramChatId, text: reminderText(user.subscriptions, due.until, now), parse_mode: "HTML", ...(pult && { reply_markup: { inline_keyboard: [[{ text: "Продовжити на сайті", url: new URL("/#tariffs", pult).href }]] } }) });
     // Бота заблоковано: повторювати марно. Збій мережі: спробуємо наступного разу.
     if (!r.ok && !/^(Forbidden|Bad Request)/.test(r.description || "")) return;
     await prisma.auditLog.create({ data: { userId: user.id, action: ACTION, metadata: { ...key, ok: r.ok } } });

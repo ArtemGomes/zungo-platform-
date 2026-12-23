@@ -18,7 +18,7 @@ test("рядок у пульті: підписка, останній день, �
   const now = at("2026-12-23T06:00:00Z");
   assert.deepEqual(accessLine([month], false, now), { title: "Підписка: ще 12 днів, до 4 січня", note: "", soon: false });
   const last = accessLine([month], false, at("2027-01-04T07:00:00Z"));
-  assert.equal(last.title, "Підписка: ще 5 годин, до 4 січня, 14:00"); assert.equal(last.soon, true); assert.match(last.note, /support@funhost\.app/);
+  assert.equal(last.title, "Підписка: ще 5 годин, до 4 січня, 14:00"); assert.equal(last.soon, true); assert.equal(last.link, "Продовжити на сайті");
   const year = sub("2027-01-04T12:00:00Z", "2028-01-04T12:00:00Z", "YEAR");
   assert.equal(summarize([month, year], now).until, year.endsAt);
   assert.match(accessLine([month, year], false, now).title, /до 4 січня 2028/);
@@ -26,6 +26,7 @@ test("рядок у пульті: підписка, останній день, �
   assert.equal(accessLine([pass], false, now).title, "Доступ «День» ще не почався");
   assert.equal(accessLine([], true, now).title, "Доступ без обмежень");
   assert.equal(accessLine([], false, now).title, "Активної підписки немає");
+  assert.equal(accessLine([month], false, now).link, undefined);
 });
 
 test("коли нагадувати: 7 днів, 3 дні, 1 день, 3 години; вночі переносимо на вечір", () => {
@@ -43,6 +44,11 @@ test("коли нагадувати: 7 днів, 3 дні, 1 день, 3 год�
   const day = sub("2027-01-03T12:00:00Z", "2027-01-04T12:00:00Z", "DAY");
   assert.equal(mark([day], "2027-01-03T13:00:00Z"), null, "«День»: лише за 3 години");
   assert.equal(mark([day], "2027-01-04T09:00:00Z"), 3 * HOUR);
+  const week = sub("2026-12-28T12:00:00Z", "2027-01-04T12:00:00Z", "WEEK");
+  assert.equal(mark([week], "2026-12-28T12:10:00Z"), null, "«Тиждень»: не нагадуємо одразу після покупки");
+  assert.equal(accessLine([week], false, at("2026-12-29T12:00:00Z")).soon, false);
+  assert.equal(accessLine([week], false, at("2027-01-02T12:00:00Z")).soon, true);
+  assert.equal(mark([week], "2027-01-01T12:00:00Z"), 3 * DAY);
 });
 
 test("бот пише один раз на кожну позначку, мовчить уночі, після продовження й адміністратору", async () => {
@@ -62,6 +68,7 @@ test("бот пише один раз на кожну позначку, мовч
   await r.run(at("2026-12-28T12:05:00Z")); await r.run(at("2026-12-28T12:15:00Z"));
   assert.equal(sent.length, 1); assert.equal(sent[0].chat_id, "1");
   assert.match(sent[0].text, /ще 7 днів/); assert.match(sent[0].text, /до 4 січня, 14:00/);
+  assert.deepEqual(sent[0].reply_markup.inline_keyboard, [[{ text: "Продовжити на сайті", url: "https://funhost.app/#tariffs" }]]);
 
   reply = { ok: false, description: "немає відповіді" };
   await r.run(at("2027-01-01T12:05:00Z")); assert.equal(sent.length, 2);
