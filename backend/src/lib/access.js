@@ -1,4 +1,4 @@
-// Доступ до запуску ігор: «день» (відлік від першого запуску), «тиждень», «місяць» і «рік».
+// Доступ до запуску ігор: «день» (відлік від першого запуску), «тиждень» і «місяць». Річний тариф прибрано 23.12.2026, видані раніше роки діють до свого кінця.
 // Зберігається в таблицях Plan і Subscription; видає доступ адміністратор вручну або оплата на сайті (lib/payments.js).
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEMO_MS = 5 * 60 * 1000; // безкоштовне демо: одноразово, 5 хвилин
@@ -7,14 +7,12 @@ const PLANS = {
   DAY: { code: "day", name: "Доступ на день", interval: "DAY", priceUah: 350 },
   WEEK: { code: "week", name: "Доступ на тиждень", interval: "WEEK", priceUah: 870 },
   MONTH: { code: "month", name: "Доступ на місяць", interval: "MONTH", priceUah: 2380 },
-  YEAR: { code: "year", name: "Доступ на рік", interval: "YEAR", priceUah: 4990 },
 };
 
 function addPeriod(date, kind) {
   const d = new Date(date);
   if (kind === "WEEK") d.setUTCDate(d.getUTCDate() + 7);
   else if (kind === "MONTH") d.setUTCMonth(d.getUTCMonth() + 1);
-  else if (kind === "YEAR") d.setUTCFullYear(d.getUTCFullYear() + 1);
   return d;
 }
 
@@ -99,9 +97,9 @@ async function grant(prisma, { userId, kind, by, payment }, now = new Date()) {
   if (kind === "DAY") {
     data = { userId, planId: plan.id, status: "PENDING" };
   } else {
-    // Новий період починається після кінця поточного, щоб дострокове продовження не «з'їдало» залишок.
-    const current = summarize(await listSubscriptions(prisma, userId), now).until;
-    const startsAt = current && current > now ? current : now;
+    // Новий період починається після всіх оплачених, зокрема тих, що ще не почалися: інакше третя покупка наклалася б на другу.
+    const paid = (await listSubscriptions(prisma, userId)).filter((s) => s.status === "ACTIVE" && s.endsAt);
+    const startsAt = paid.reduce((last, s) => (s.endsAt > last ? s.endsAt : last), now);
     data = { userId, planId: plan.id, status: "ACTIVE", startsAt, endsAt: addPeriod(startsAt, kind) };
   }
   const sub = await prisma.subscription.create({ data });
