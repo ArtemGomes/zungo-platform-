@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const { PLANS, grant } = require("./access");
 const { commissionFor } = require("./referrals");
+const { bestDiscount, discountedPrice } = require("./promos");
 
 const REUSE_MS = 45 * 60 * 1000; // незавершену оплату відкриваємо ту саму, щоб не заплатили двічі
 const SWEEP_MS = 5 * 60 * 1000;
@@ -16,21 +17,26 @@ function createPayments({ prisma, provider, mailer, frontendUrl, partnerNews }) 
   const base = frontendUrl.replace(/\/$/, "");
   const domain = new URL(base).hostname;
 
-  async function checkout(user, kind, now = new Date()) {
+  // expected: ціна, яку людина бачила на сторінці. Якщо знижка тим часом зникла, повертаємо null, а не беремо більше.
+  async function checkout(user, kind, expected, now = new Date()) {
     const plan = PLANS[kind];
+    const discount = await bestDiscount(prisma, user.id, now);
+    const amountUah = discount ? discountedPrice(plan.priceUah, discount.promo.percent) : plan.priceUah;
+    if (expected !== undefined && expected !== amountUah) return null;
+    const promoRedemptionId = discount ? discount.id : null;
     const open = await prisma.payment.findFirst({
-      where: { userId: user.id, planKind: kind, status: "PENDING", amountUah: plan.priceUah, pageUrl: { not: null }, createdAt: { gt: new Date(now.getTime() - REUSE_MS) } },
+      where: { userId: user.id, planKind: kind, status: "PENDING", amountUah, promoRedemptionId, pageUrl: { not: null }, createdAt: { gt: new Date(now.getTime() - REUSE_MS) } },
       orderBy: { createdAt: "desc" },
     });
     if (open) return open;
 
     const payment = await prisma.payment.create({
-      data: { userId: user.id, type: "ONE_TIME", provider: "WAYFORPAY", amountUah: plan.priceUah, planKind: kind, consentAt: now, orderReference: crypto.randomUUID() },
+      data: { userId: user.id, type: "ONE_TIME", provider: "WAYFORPAY", amountUah, promoRedemptionId, planKind: kind, consentAt: now, orderReference: crypto.randomUUID() },
     });
     let pageUrl;
     try {
       pageUrl = await provider.createPage({
-        orderReference: payment.orderReference, amount: plan.priceUah, productName: `Event Space: ${plan.name.toLowerCase()}`,
+        orderReference: payment.orderReference, amount: amountUah, productName: `Event Space: ${plan.name.toLowerCase()}`,
         domain, email: user.email, returnUrl: `${base}/pay/${payment.id}`, serviceUrl: `${base}/api/payments/wayforpay/notice`,
       });
     } catch (e) {
@@ -61,6 +67,7 @@ function createPayments({ prisma, provider, mailer, frontendUrl, partnerNews }) 
       // Дві різні оплати однієї людини водночас: другий період має початися після першого.
       await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${payment.userId} FOR UPDATE`;
       const created = await grant(tx, { userId: payment.userId, kind: payment.planKind, by: "WayForPay", payment });
+      if (payment.promoRedemptionId) await tx.promoRedemption.updateMany({ where: { id: payment.promoRedemptionId, usedAt: null }, data: { usedAt: new Date() } });
       const commissionKop = await commissionFor(tx, payment);
       await tx.payment.update({ where: { id: payment.id }, data: { subscriptionId: created.id, commissionKop } });
       return { created, commissionKop };

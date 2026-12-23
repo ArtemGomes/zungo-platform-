@@ -37,6 +37,7 @@ function fakePrisma() {
       update: async ({ where, data }) => Object.assign(db.subs.find((s) => match(s, where)), data),
       updateMany: async ({ where, data }) => { const hit = db.subs.filter((s) => match(s, where)); hit.forEach((s) => Object.assign(s, data)); return { count: hit.length }; },
     },
+    promoRedemption: { findMany: async () => [] },
     trialUsage: {
       findUnique: async ({ where }) => db.trials.find((t) => t.userId === where.userId) ?? null,
       create: async ({ data }) => { if (db.trials.some((t) => t.userId === data.userId)) throw new Error("unique"); db.trials.push({ ...data }); return data; },

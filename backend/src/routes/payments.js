@@ -7,6 +7,7 @@ const { PLANS, isAdmin } = require("../lib/access");
 const checkoutSchema = z.object({
   kind: z.enum(Object.keys(PLANS), { error: "Оберіть тариф" }),
   consent: z.literal(true, { error: "Підтвердьте згоду, щоб перейти до оплати" }),
+  amountUah: z.number().int().optional().catch(undefined), // ціна, яку бачила людина
 });
 
 const view = (p) => ({ id: p.id, status: p.status, kind: p.planKind, amountUah: p.amountUah });
@@ -36,7 +37,8 @@ function createPaymentsRouter({ prisma, jwtSecret, admins = [], payments, adminO
     const parsed = checkoutSchema.safeParse(req.body ?? {});
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
     try {
-      const payment = await payments.checkout(req.user, parsed.data.kind);
+      const payment = await payments.checkout(req.user, parsed.data.kind, parsed.data.amountUah);
+      if (!payment) return res.status(409).json({ code: "PRICE_CHANGED", error: "Ціна змінилася. Перевірте нову суму й натисніть кнопку ще раз." });
       res.status(201).json({ id: payment.id, pageUrl: payment.pageUrl });
     } catch (e) {
       console.error("Створення оплати:", e.message);

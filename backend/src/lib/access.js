@@ -89,8 +89,8 @@ async function claimDemo(prisma, userId, now = new Date()) {
 }
 
 // Ціну на момент видачі зберігаємо в журналі, щоб історія покупок не змінювалася разом із тарифами.
-// payment: { id, amountUah }, якщо доступ куплено на сайті.
-async function grant(prisma, { userId, kind, by, payment }, now = new Date()) {
+// payment: { id, amountUah }, якщо доступ куплено на сайті. promo: промокод, за яким доступ безкоштовний.
+async function grant(prisma, { userId, kind, by, payment, promo }, now = new Date()) {
   const def = PLANS[kind];
   if (!def) throw new Error("Невідомий тип доступу");
   const plan = await prisma.plan.upsert({
@@ -108,7 +108,7 @@ async function grant(prisma, { userId, kind, by, payment }, now = new Date()) {
     data = { userId, planId: plan.id, status: "ACTIVE", startsAt, endsAt: addPeriod(startsAt, kind) };
   }
   const sub = await prisma.subscription.create({ data });
-  await prisma.auditLog.create({ data: { userId, action: "admin.grant", metadata: { kind, by, subscriptionId: sub.id, amountUah: payment ? payment.amountUah : def.priceUah, ...(payment && { paymentId: payment.id }) } } });
+  await prisma.auditLog.create({ data: { userId, action: "admin.grant", metadata: { kind, by, subscriptionId: sub.id, amountUah: promo ? 0 : payment ? payment.amountUah : def.priceUah, ...(payment && { paymentId: payment.id }), ...(promo && { promo }) } } });
   return sub;
 }
 

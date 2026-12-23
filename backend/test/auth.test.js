@@ -23,6 +23,7 @@ function createFakePrisma() {
       create: async ({ data }) => { prismaLogs.push({ id: "l" + (++seq), createdAt: new Date(), ...data }); return data; },
     },
     subscription: { findMany: async () => [] },
+    promoRedemption: { findMany: async () => [] },
     trialUsage: { findUnique: async () => null },
     devices,
     device: {

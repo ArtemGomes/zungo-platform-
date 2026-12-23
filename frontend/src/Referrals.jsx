@@ -7,7 +7,7 @@ const fmtDay = (value) => new Date(value).toLocaleDateString('uk-UA', { day: 'nu
 const fmtSum = (value) => `${value.toLocaleString('uk-UA')} ₴`
 const fmtKop = (kop) => `${(kop / 100).toLocaleString('uk-UA', { minimumFractionDigits: kop % 100 ? 2 : 0, maximumFractionDigits: 2 })} ₴`
 
-function LinkField({ url, label }) {
+export function LinkField({ url, label }) {
   const [copied, setCopied] = useState(false)
   const field = useRef(null)
   async function copy() {

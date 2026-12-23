@@ -16,6 +16,7 @@ export function AccountPage({ notice, onAuth, plan }) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [promo, setPromo] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(null)
   const [needsVerify, setNeedsVerify] = useState(false)
@@ -42,7 +43,7 @@ export function AccountPage({ notice, onAuth, plan }) {
     setNeedsVerify(false)
     let result
     if (mode === 'login') result = await api('/api/auth/login', { method: 'POST', body: { email, password, replace } })
-    else if (mode === 'register') result = await api('/api/auth/register', { method: 'POST', body: { name, email, password, plan } })
+    else if (mode === 'register') result = await api('/api/auth/register', { method: 'POST', body: { name, email, password, plan, promo } })
     else result = await api('/api/auth/forgot-password', { method: 'POST', body: { email, plan } })
     setBusy(false)
 
@@ -110,6 +111,10 @@ export function AccountPage({ notice, onAuth, plan }) {
           {mode !== 'recovery' && <label>Пароль
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={mode === 'register' ? 'Щонайменше 8 символів' : 'Пароль'}
               minLength={mode === 'register' ? 8 : undefined} maxLength={72} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} required />
+          </label>}
+          {mode === 'register' && <label>Промокод, якщо є
+            <input value={promo} onChange={(e) => setPromo(e.target.value)} maxLength={60} autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-describedby="promo-hint" />
+            <small id="promo-hint">Спрацює, щойно ви підтвердите пошту.</small>
           </label>}
           {mode === 'register' && invited && <p className="device-note">Ви прийшли за посиланням нашого партнера. Він побачить ваше ім’я, частину пошти й куплені тарифи та отримає від нас відсоток. Ваша ціна від цього не змінюється. <a className="note-link" href="#privacy">Докладніше</a></p>}
           {message && <p className={`form-message ${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>{message.text}</p>}
