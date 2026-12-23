@@ -5,7 +5,7 @@ const DEMO_MS = 5 * 60 * 1000; // безкоштовне демо: однора�
 
 const PLANS = {
   DAY: { code: "day", name: "Доступ на день", interval: "DAY", priceUah: 350 },
-  WEEK: { code: "week", name: "Доступ на тиждень", interval: "WEEK", priceUah: 870 },
+  WEEK: { code: "week", name: "Доступ на тиждень", interval: "WEEK", priceUah: 1180 },
   MONTH: { code: "month", name: "Доступ на місяць", interval: "MONTH", priceUah: 2380 },
 };
 
