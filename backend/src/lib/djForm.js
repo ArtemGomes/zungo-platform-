@@ -3,6 +3,7 @@ const crypto = require("crypto");
 const { z } = require("zod");
 const { line } = require("./dj");
 const { trackKey } = require("./music");
+const { pultUrl } = require("./telegramApp");
 
 const QUIET_MS = 10 * 60 * 1000; // зміни йдуть у Telegram одним повідомленням, коли замовник закінчив
 const MAX = { forms: 500, want: 150, stop: 150, own: 20, changes: 150 };
@@ -156,7 +157,8 @@ function createNotifier({ prisma, bot, frontendUrl }) {
         // Версія не дасть двом копіям сервера надіслати те саме двічі.
         const mine = await prisma.djForm.updateMany({ where: { id: f.id, version: f.version, notifyAt: f.notifyAt }, data: { changes: f.changes.map((c) => ({ ...c, sent: true })), notifyAt: null, version: f.version + 1 } });
         const chat = f.page.user?.status === "ACTIVE" && f.page.user.telegramChatId;
-        if (mine.count && fresh.length && chat) await bot.sendMessage(chat, message(f, fresh), { disable_web_page_preview: true, reply_markup: { inline_keyboard: [[{ text: "Відкрити анкету", url: `${frontendUrl}/#dj?form=${f.id}` }]] } });
+        const app = pultUrl(frontendUrl, null, `?go=form&id=${f.id}`);
+        if (mine.count && fresh.length && chat) await bot.sendMessage(chat, message(f, fresh), { disable_web_page_preview: true, reply_markup: { inline_keyboard: [[{ text: "Відкрити анкету", ...(app ? { web_app: { url: app } } : { url: `${frontendUrl}/#dj?form=${f.id}` }) }]] } });
       }
       const next = await prisma.djForm.findFirst({ where: { notifyAt: { not: null } }, orderBy: { notifyAt: "asc" } });
       if (next) arm(next.notifyAt);

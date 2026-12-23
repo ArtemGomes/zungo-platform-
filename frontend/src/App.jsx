@@ -123,7 +123,7 @@ function TelegramLinkForm({ onDone, onLinkChange }) {
     <div className="profile-form">
       {status.linked ? (
         <>
-          <p className="page-intro">Telegram привʼязано до вашого акаунта. Коли ви запускаєте гру, у бот приходить сповіщення з кнопкою «Відкрити пульт»: з нього можна вести гру з телефона. Там само діджей приймає замовлення пісень.</p>
+          <p className="page-intro">Telegram привʼязано до вашого акаунта. Коли ви запускаєте гру, у бот приходить сповіщення з кнопкою «Відкрити пульт»: з нього можна вести гру з телефона. Там само діджей приймає замовлення пісень і читає анкети замовників.</p>
           <div className="profile-form-actions">
             <button className="primary-button" type="button" onClick={unlink} disabled={busy}>{busy ? 'Зачекайте…' : 'Відвʼязати Telegram'}</button>
             <button className="small-button" type="button" onClick={onDone}>Закрити</button>

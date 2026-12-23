@@ -8,11 +8,11 @@
   const show = async (x, s) => { if (await x.api('/songs/' + s.id + '/show', post())) x.flash('Присвята зараз на великому екрані.'); };
   let event = '';
 
-  function cover(s) {
+  const cover = PULT.ui.cover = (s) => {
     const none = () => { const d = h('span', 'art'); d.append(icon('note')); return d; };
     if (!s.cover) return none();
     const i = h('img', 'art'); i.alt = ''; i.loading = 'lazy'; i.src = s.cover; i.onerror = () => i.replaceWith(none()); return i;
-  }
+  };
   const keys = (...list) => { const r = h('div', 'keys'); r.append(...list.filter(Boolean)); return r; };
 
   const song = (s, x) => ({ id: 's-' + s.id, data: s, build: () => {
