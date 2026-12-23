@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Зимовий батл</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@600;800&family=Unbounded:wght@900&display=swap" rel="stylesheet">
+<style>
+:root{--asphalt:#1b2140;--lane:#2a3260;--line:#3f4a86;--yellow:#ffc933;--text:#f6f9ff;--muted:#c3d6fb;
+  --display:"Unbounded",system-ui,sans-serif;--body:"Onest",system-ui,Arial,sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:linear-gradient(90deg,#1d49c9 50%,#cf2036 50%);color:var(--text);font-family:var(--body);overflow:hidden}
+/* сцена завжди 1920×1080, скрипт підганяє її під вікно */
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden}
+#stage canvas,#hud,#hud svg{position:absolute;inset:0;width:1920px;height:1080px;display:block}
+#hud{pointer-events:none}
+#join{display:none}
+body[data-phase=lobby] #join{display:block}
+#qrbox{position:absolute;left:745px;top:300px;width:430px;height:430px;background:#fff;border-radius:22px;padding:36px;box-shadow:0 9px 18px #0a0f2e61}
+#qr svg{width:358px;height:358px;display:block}
+#how{position:absolute;left:540px;top:752px;width:840px;background:#1b2140;border-radius:20px;padding:14px 20px 16px;text-align:center;font-weight:800;font-size:36px;line-height:1.25;box-shadow:0 9px 18px #0a0f2e61}
+#how small{display:block;font-size:26px;font-weight:600;color:var(--muted)}#how b{color:var(--yellow)}
+#link{display:none}
+.go{position:absolute;left:50%;transform:translateX(-50%);top:926px;min-width:380px;padding:0 56px;height:104px;border:0;border-radius:52px;background:var(--yellow);color:#1b2140;font:800 40px var(--body);cursor:pointer;box-shadow:0 9px 18px #0a0f2e61;white-space:nowrap}
+.go:hover{background:#ffd95f}.go:active{transform:translateX(-50%) scale(.98)}
+.go:disabled{background:#59618c;color:#c9cfee;cursor:not-allowed}.go[hidden]{display:none}
+button:focus-visible,a:focus-visible{outline:4px solid #fff;outline-offset:3px}
+.tools{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:8px;z-index:10;width:max-content;max-width:98vw}
+.tools button,.tools a{font:600 14px var(--body);color:var(--text);background:#1b2140;border:1px solid var(--line);border-radius:10px;padding:8px 14px;text-decoration:none;white-space:nowrap;cursor:pointer}
+.tools button:hover,.tools a:hover{border-color:var(--yellow)}.tools button:disabled{opacity:.45;cursor:not-allowed}
+/* екран для гостей на проєкторі: лише гра */
+.fh-show .tools,.fh-show .go{display:none}
+</style>
+</head>
+<body data-phase="lobby">
+<main id="stage">
+  <canvas id="cv" width="1920" height="1080"></canvas>
+  <div id="hud" aria-live="off"></div>
+  <div id="join">
+    <div id="qrbox"><div id="qr"></div></div>
+    <p id="how">Наведіть камеру й оберіть команду<small>або введіть код <b id="code"></b> на funhost.app/#join</small></p>
+    <span id="link"></span>
+  </div>
+  <button class="go" id="bGo">Почати гру</button>
+</main>
+<div class="tools">
+  <a href="/">← На головну</a>
+  <button id="bFull" title="На весь екран (F)">На весь екран</button>
+  <button id="bBot">+ 10 тестових гостей</button>
+  <button id="bNoBots">Прибрати тестових</button>
+  <button id="bStop">Завершити конкурс</button>
+  <button id="bReset">Почати спочатку</button>
+  <button id="bClear">Прибрати всіх</button>
+</div>
+<script src="../_shared/qrcode.js"></script>
+<script src="../_shared/funhost-game.js"></script>
+<script src="../_shared/bar-toggle.js"></script>
+<script src="art.js"></script>
+<script src="common.js"></script>
+<script src="scene.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const A = ART, B = BATTLE;
+let S = null;
+
+// Сцена займає місце над нижнім меню; коли меню сховано, увесь екран.
+function fit() {
+  const bar = document.querySelector('.tools'), hidden = document.body.classList.contains('fh-nobar') || !bar.offsetHeight;
+  const h = innerHeight - (hidden ? 0 : bar.offsetHeight + 34), k = Math.min(innerWidth / 1920, h / 1080);
+  $('stage').style.transform = `translate(${(innerWidth - 1920 * k) / 2}px,${Math.max(0, (h - 1080 * k) / 2)}px) scale(${k})`;
+}
+addEventListener('resize', fit);
+FunHostBar({ el: '.tools', game: 'winter', onChange: fit });
+fit();
+
+const scene = BattleScene($('cv'));
+const game = FunHost.host({
+  game: 'winter-battle', title: 'Зимовий батл',
+  onRoom: m => { $('code').textContent = m.id.replace(/(\d{3})(\d{3})/, '$1 $2'); },
+  onState: s => { S = s; render(s); },
+});
+const send = game.send;
+
+const time = n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+// Під час гри показуємо цілі числа, а в результаті десяті: переможця визначають саме за ними.
+const val = (s, team, exact) => { const v = s.score[team]; return s.contest === 'round' ? Math.floor(v) + '%' : exact ? String(v).replace('.', ',') : Math.floor(v); };
+const balls = s => s.contests.map((_, i) => (s.results[i] ? s.results[i].win || '=' : 0));
+
+let shown = '';
+function hud(s) {
+  const C = A.C, D = B.contest[s.contest], top = () => A.title(D.name.toUpperCase(), time(s.left)) + A.plate(250, B.team.s, val(s, 's'), C.blue) + A.plate(1670, B.team.e, val(s, 'e'), C.red) + A.baubles(balls(s), 960, 50, 17);
+  const line = (y, size, t, fill) => A.txt(960, y, size, t, `style="fill:${fill || C.snow}"`);
+  if (s.phase === 'lobby') {
+    const box = (x, t, n, c) => `<g filter="url(#ps)"><path d="M${x - 250} 930H${x + 250}L${x + 225} 985 ${x + 250} 1040H${x - 250}L${x - 225} 985Z" fill="${C.cream}"/></g><text x="${x - 190}" y="1000" font-size="44" font-family="Onest" font-weight="800" fill="${c}">${t}</text><text x="${x + 195}" y="1006" font-size="62" text-anchor="end" font-family="Unbounded" font-weight="900" fill="${c}">${n}</text>`;
+    return `<g filter="url(#ps)">${line(130, 104, 'ЗИМОВИЙ')}${line(252, 124, 'БАТЛ', C.gold)}</g>` + box(400, B.team.s, s.count.s, C.blue) + box(1520, B.team.e, s.count.e, C.red);
+  }
+  if (s.phase === 'intro') {
+    return A.baubles(balls(s), 960, 60, 20) + `<g filter="url(#ps)"><path d="M330 250H1590L1550 480 1590 710H330L370 480Z" fill="${C.coal}"/></g>` +
+      line(410, 120, D.name) + A.bod(960, 500, 36, D.how) + line(660, 130, s.left > 0 ? s.left : 'Старт!', C.gold);
+  }
+  if (s.phase === 'play') {
+    return top() + (s.contest === 'dance' ? `<g filter="url(#ps)"><path d="M520 262H1400L1370 330 1400 398H520L550 330Z" fill="${C.gold}"/></g>` + A.txt(960, 352, 60, B.prompts[s.prompt], `style="fill:${C.coal}"`) : '');
+  }
+  if (s.phase === 'result') {
+    const last = s.results[s.results.length - 1], w = last.win;
+    return A.title(D.name.toUpperCase(), '') + A.plate(250, B.team.s, val(s, 's', true), C.blue) + A.plate(1670, B.team.e, val(s, 'e', true), C.red) + A.baubles(balls(s), 960, 50, 17) +
+      `<g filter="url(#ps)">${line(300, 92, w ? B.team[w].toUpperCase() : 'НІЧИЯ!')}${w ? line(405, 80, 'ВИГРАЛИ КОНКУРС!', C.gold) : ''}</g>`;
+  }
+  const w = s.wins.s === s.wins.e ? null : s.wins.s > s.wins.e ? 's' : 'e', x = w === 's' ? 800 : w === 'e' ? 1120 : 960, sx = w === 's' ? 1710 : w === 'e' ? 210 : 960, sy = w ? 170 : 470;
+  const big = (y, size, t, fill) => A.txt(x, y, size, t, `style="fill:${fill}"`);
+  return `<g filter="url(#ps)">${w ? big(170, 88, B.team[w].toUpperCase(), C.snow) + big(280, 88, 'ПЕРЕМОГЛИ!', C.gold) : big(210, 110, 'НІЧИЯ!', C.gold)}</g>` + A.baubles(balls(s), x, w ? 352 : 300, 28) +
+    `<g filter="url(#ps)"><path d="M${sx - 150} ${sy - 100}H${sx + 150}L${sx + 130} ${sy} ${sx + 150} ${sy + 100}H${sx - 150}L${sx - 130} ${sy}Z" fill="${C.cream}"/></g><text x="${sx}" y="${sy + 41}" font-size="112" text-anchor="middle" font-family="Unbounded" font-weight="900" fill="${C.coal}"><tspan fill="${C.blue}">${s.wins.s}</tspan>:<tspan fill="${C.red}">${s.wins.e}</tspan></text>`;
+}
+
+function render(s) {
+  document.body.dataset.phase = s.phase;
+  const h = hud(s); if (h !== shown) { $('hud').innerHTML = A.svg(h, 1920, 1080); shown = h; }
+  scene.state(s);
+  const next = s.contests[s.ci + 1], both = s.count.s > 0 && s.count.e > 0, b = $('bGo');
+  const text = { lobby: both ? 'Почати гру' : 'Чекаємо гостей в обох командах', result: next ? 'Далі: ' + B.contest[next].name.toLowerCase() : 'Показати переможців', final: 'Зіграти ще раз' }[s.phase];
+  b.hidden = !text; b.disabled = s.phase === 'lobby' && !both; if (text && b.textContent !== text) b.textContent = text;
+  b.style.fontSize = s.phase === 'lobby' && !both ? '24px' : '';
+  $('bStop').disabled = s.phase !== 'play'; $('bNoBots').disabled = s.phase !== 'lobby' || !s.players.some(p => p.bot); $('bReset').disabled = s.phase === 'lobby';
+}
+
+$('bGo').onclick = () => { if (S) send({ t: S.phase === 'lobby' ? 'start' : S.phase === 'result' ? 'next' : 'reset' }); };
+$('bBot').onclick = () => send({ t: 'bot', n: 10 });
+$('bNoBots').onclick = () => send({ t: 'nobots' });
+$('bStop').onclick = () => send({ t: 'stop' });
+$('bReset').onclick = () => { if (confirm('Зупинити гру й почати спочатку? Гості залишаться в командах.')) send({ t: 'reset' }); };
+$('bClear').onclick = () => { if (confirm('Прибрати всіх гостей із гри?')) send({ t: 'clear' }); };
+$('bFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || /BUTTON|A/.test(e.target.tagName) && e.key === 'Enter') return;
+  const k = e.key.toLowerCase();
+  if (k === 'f' || k === 'а') $('bFull').click();
+  else if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && !$('bGo').hidden && !$('bGo').disabled) { e.preventDefault(); $('bGo').click(); }
+});
+</script>
+</body>
+</html>

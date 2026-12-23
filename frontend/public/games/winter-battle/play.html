@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d49c9">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Зимовий батл</title>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@600;800&family=Unbounded:wght@900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1d49c9;--deep:#153799;--hill:#3f74f2;--ink:#1b2140;--snow:#f6f9ff;--cream:#fff4dc;--gold:#ffc933;--display:"Unbounded",system-ui,sans-serif;--body:"Onest",system-ui,Arial,sans-serif}
+body[data-team=e]{--bg:#cf2036;--deep:#a01228;--hill:#ee4c5a}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--snow);font:800 clamp(16px,4.8vw,20px)/1.35 var(--body);touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+svg{display:block}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:4px solid #fff;outline-offset:3px}
+.screen{display:none;position:fixed;inset:0}.screen.on{display:flex}
+
+/* вибір команди: два поля на весь екран */
+#sPick{flex-direction:column}
+#sPick h1{position:absolute;z-index:2;left:0;right:0;top:max(18px,env(safe-area-inset-top));text-align:center;font:900 clamp(22px,7.4vw,32px)/1.1 var(--display);pointer-events:none}
+.side{flex:1;min-height:0;position:relative;display:flex;align-items:flex-end;text-align:left;padding:0 5vw}
+.side svg{height:86%;width:52vw;flex:none;overflow:visible}
+.side span{flex:1;min-width:0;align-self:center;padding-top:6vh}
+.side b{display:block;font:900 clamp(17px,5.7vw,26px)/1.15 var(--display)}.side small{font-size:clamp(15px,4.4vw,18px)}
+#pS{background:#1d49c9;z-index:1;padding-bottom:26px;clip-path:polygon(0 0,100% 0,100% calc(100% - 22px),92% 100%,84% calc(100% - 22px),76% 100%,68% calc(100% - 22px),60% 100%,52% calc(100% - 22px),44% 100%,36% calc(100% - 22px),28% 100%,20% calc(100% - 22px),12% 100%,4% calc(100% - 22px),0 calc(100% - 12px))}
+#pE{background:#cf2036;margin-top:-22px;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+#pE span{padding-left:5vw}
+.side:active svg{transform:scale(1.04)}
+.err{position:absolute;z-index:3;left:5vw;right:5vw;top:50%;transform:translateY(-50%);background:var(--ink);border-radius:18px;padding:18px;text-align:center}.err:empty{display:none}
+
+/* гра */
+#sPlay{flex-direction:column;align-items:center;text-align:center;padding:max(16px,env(safe-area-inset-top)) 5vw max(18px,env(safe-area-inset-bottom));
+  background:radial-gradient(120% 26% at 28% 106%,var(--hill) 99%,transparent) no-repeat,var(--bg)}
+header{width:100%;display:flex;justify-content:space-between;align-items:center;height:48px;flex:none}
+.chip{display:flex;align-items:center;gap:8px;background:var(--cream);color:var(--bg);border-radius:24px;height:48px;padding:0 18px 0 8px;font-size:18px}
+.chip svg{height:42px;width:36px}
+#left{font:900 24px var(--display);color:var(--gold);font-variant-numeric:tabular-nums}
+#title{font:900 clamp(26px,10.4vw,46px)/1.1 var(--display);margin-top:min(26px,3vh);text-transform:uppercase}
+#title.long{font-size:clamp(22px,7.6vw,34px);text-transform:none}
+#sub{margin-top:10px;max-width:22em;text-wrap:balance}
+#sub.flag{background:var(--gold);color:var(--ink);border-radius:12px;padding:12px 20px;font:900 clamp(18px,6.4vw,27px)/1.1 var(--display)}
+#art{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;padding:14px 0;position:relative}
+#art svg{max-width:100%;height:100%;overflow:visible}
+#num{font:900 clamp(44px,17vw,72px)/1 var(--display);font-variant-numeric:tabular-nums}
+#cap{text-wrap:balance;min-height:1.35em;margin-top:6px}
+.btn{width:100%;max-width:420px;min-height:62px;padding:10px 20px;border-radius:31px;background:var(--gold);color:var(--ink);font-size:20px;margin-top:14px}
+.link{text-decoration:underline;text-underline-offset:4px;min-height:48px;padding:8px 16px;margin-top:6px;font-size:17px}
+[hidden]{display:none!important}
+/* велика кнопка: сніжка або рукавиця */
+#tap{width:min(74vw,42vh);aspect-ratio:1;touch-action:none;transition:transform .08s ease-out}
+#tap svg{width:100%;height:100%}#tap.on{transform:scale(.93)}
+.fly{position:absolute;left:50%;top:40%;width:44px;height:44px;margin:-22px;border-radius:50%;background:var(--snow);pointer-events:none;animation:fly .5s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes fly{to{transform:translate(var(--dx),-52vh) scale(.35);opacity:.2}}
+#art.hop svg{animation:hop .26s ease-out}@keyframes hop{40%{transform:translateY(-22px) rotate(-3deg)}}
+@media (max-height:600px){#num{font-size:40px}.btn{min-height:52px;margin-top:8px}}
+@media (prefers-reduced-motion:reduce){.fly{display:none}#art.hop svg{animation:none}}
+</style>
+</head>
+<body>
+<section class="screen on" id="sPick">
+  <h1>За кого ви?</h1>
+  <button class="side" id="pS"><span><b>Сніговики</b><small id="nS"></small></span><i id="aS"></i></button>
+  <button class="side" id="pE"><i id="aE"></i><span><b>Ельфи</b><small id="nE"></small></span></button>
+  <p class="err" id="err" role="alert"></p>
+</section>
+
+<section class="screen" id="sPlay">
+  <header><span class="chip"><i id="face"></i><span id="team"></span></span><span id="left"></span></header>
+  <h1 id="title"></h1>
+  <p id="sub"></p>
+  <div id="art"></div>
+  <div id="num"></div>
+  <p id="cap"></p>
+  <button class="btn" id="bAllow" hidden>Дозволити рух</button>
+  <button class="link" id="bLink" hidden></button>
+</section>
+
+<script src="../_shared/funhost-game.js"></script>
+<script src="art.js"></script>
+<script src="common.js"></script>
+<script src="motion.js"></script>
+<script>
+const $ = id => document.getElementById(id), A = ART, B = BATTLE, F = { s: A.snowman, e: A.elf };
+const roomId = (new URLSearchParams(location.search).get('r') || '').toUpperCase();
+let me = null, team = null, mode = 'ask'; // ask: ще не питали про рух, motion: рахує датчик, tap: грає дотиками
+let own = 0, queue = 0, actAt = 0, drawn = ''; // own: число на екрані; одразу росте від дії, а потім звіряється із сервером
+let picking = true;                       // гість зараз обирає команду
+
+const person = (t, o) => A.svg(A.at(175, 385, 1, F[t](o), 'filter="url(#ps)"'), 350, 400);
+$('aS').outerHTML = person('s', { p: 'wave', m: 'open' }); $('aE').outerHTML = person('e', { p: 'wave', m: 'open' });
+if (!roomId) $('err').textContent = 'Немає коду кімнати. Наведіть камеру на QR-код з екрана.';
+
+const client = FunHost.player({
+  game: 'winter-battle', room: roomId,
+  onError: msg => { $('err').textContent = msg; me = null; picking = true; show('sPick'); },
+  onJoined: () => {},
+  onMe: m => {
+    me = m; $('nS').textContent = many(m.count.s, 'гравець', 'гравці', 'гравців'); $('nE').textContent = many(m.count.e, 'гравець', 'гравці', 'гравців');
+    if (picking && m.phase === 'lobby') return;
+    picking = false; team = m.team; document.body.dataset.team = team; show('sPlay'); render();
+  },
+});
+const show = id => document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+
+function pick(t) {
+  if (!roomId) return;
+  $('err').textContent = ''; picking = false;
+  if (me) client.send({ t: 'team', team: t }); else client.join('', { team: t });
+  if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {});
+  // Android дозволу не питає, тож одразу перевіряємо датчик. На iPhone спершу пояснюємо навіщо, а потім просимо.
+  if (mode === 'ask' && !BattleMotion.asks()) allow();
+}
+$('pS').onclick = () => pick('s'); $('pE').onclick = () => pick('e');
+document.addEventListener('visibilitychange', () => { if (!document.hidden && me && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); });
+
+/* ---- рухи ---- */
+let counter = null, counterFor = '';
+function allow() {
+  return BattleMotion.request().then(ok => {
+    mode = ok ? 'motion' : 'tap';
+    if (ok) addEventListener('devicemotion', onMotion);
+    drawn = ''; if (me) render();
+  });
+}
+function onMotion(e) {
+  if (!me || me.phase !== 'play' || me.contest === 'snow' || mode !== 'motion') return;
+  if (counterFor !== me.contest) { counterFor = me.contest; counter = BattleMotion.createCounter(me.contest === 'round' ? { min: 1.6, gap: 280 } : { min: 3, gap: 250 }); }
+  const a = e.accelerationIncludingGravity;
+  if (a && counter(a.x, a.y, a.z, performance.now())) { act(); const x = $('art'); x.classList.remove('hop'); void x.offsetWidth; x.classList.add('hop'); }
+}
+function act() { own++; queue++; actAt = performance.now(); $('num').textContent = me.contest === 'round' && mode === 'motion' ? $('num').textContent : own; }
+// Дії надсилаємо пачками, щоб 200 телефонів не засипали сервер повідомленнями.
+setInterval(() => {
+  if (!queue || !me) return;
+  client.send({ t: me.contest !== 'snow' && mode === 'motion' ? 'mv' : 'tap', n: queue }); queue = 0;
+}, 200);
+
+/* ---- екрани ---- */
+const flakeOn = r => A.svg(A.ball(150, 150, 140) + A.flake(150, 150, 0.85, A.C.shade), 300, 300);
+const mittOn = () => A.svg(`<circle cx="150" cy="150" r="146" fill="var(--hill)"/><circle cx="150" cy="150" r="118" fill="${A.C.gold}"/><g transform="translate(150 108) scale(2.7)">${A.mitten(team === 's' ? A.C.red : A.C.green)}</g>`, 300, 300);
+function bigButton(svg) {
+  $('art').innerHTML = '<button id="tap" aria-label="Тисніть">' + svg + '</button>';
+  const b = $('tap'), up = () => b.classList.remove('on');
+  b.onpointerdown = e => {
+    e.preventDefault(); if (!me || me.phase !== 'play') return;
+    b.classList.add('on'); act();
+    if (me.contest === 'snow') { const f = document.createElement('i'); f.className = 'fly'; f.style.setProperty('--dx', (Math.random() * 160 - 80) + 'px'); f.onanimationend = () => f.remove(); $('art').append(f); }
+  };
+  b.onpointerup = b.onpointercancel = b.onpointerleave = up;
+  b.onkeydown = e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && me && me.phase === 'play') act(); };
+}
+function garland(v) {
+  let d = ''; for (let i = 0; i < 24; i++) { const a = (i * 15 - 90) * Math.PI / 180, on = i < v / 100 * 24; d += `<circle cx="${170 + Math.cos(a) * 150}" cy="${170 + Math.sin(a) * 150}" r="${on ? 12 : 8}" fill="${on ? A.C.gold : 'var(--deep)'}"/>`; }
+  return A.svg(d + A.tree(170, 262, 0.37), 340, 340);
+}
+const winArt = (p, m) => person(team, { p, m, scarf: A.scarves[me.no % 7] });
+const many = (n, a, b, c) => { const x = n % 10, y = n % 100; return n + ' ' + (x === 1 && y !== 11 ? a : x > 1 && x < 5 && (y < 12 || y > 14) ? b : c); };
+
+let was = '';
+function render() {
+  const m = me, tapping = mode !== 'motion', key = [m.phase, m.contest].join();
+  if (key !== was) { was = key; own = 0; queue = 0; actAt = 0; }
+  if (m.phase === 'play' && performance.now() - actAt > 600) own = m.n + queue; // зайві надто швидкі дотики сервер не зараховує
+  $('team').textContent = B.team[team];
+  $('left').textContent = m.phase === 'play' ? Math.floor(m.left / 60) + ':' + String(m.left % 60).padStart(2, '0') : '';
+  let t = '', sub = '', flag = false, num = '', cap = '', art = () => {}, link = '', ask = false, id = key + team + m.no;
+  const pose = (p, mood) => () => { $('art').innerHTML = winArt(p, mood); };
+  if (m.phase === 'lobby') {
+    t = 'Ви в команді!'; art = pose('cheer', 'open'); link = 'Змінити команду';
+    if (mode === 'ask' && BattleMotion.asks()) { sub = 'Гра порахує ваші рухи в танцях і хороводі. Дозвольте доступ до руху.'; ask = true; link = 'Гратиму дотиками'; }
+    else sub = 'Ваш персонаж уже на екрані. Чекаємо старту.';
+  } else if (m.phase === 'intro') {
+    t = B.contest[m.contest].name; num = m.left || 'Старт!'; art = pose('cheer', 'open');
+    sub = m.contest === 'snow' || !tapping ? B.contest[m.contest].how : 'Тисніть на рукавицю в ритм музики';
+    if (m.contest !== 'snow' && mode === 'ask') { ask = true; sub = 'Дозвольте рух, щоб гра рахувала ваш танець'; link = 'Гратиму дотиками'; }
+  } else if (m.phase === 'play') {
+    if (m.contest === 'snow') { t = 'Кидай!'; sub = 'Один дотик, одна сніжка'; num = own; cap = 'ваших сніжок'; art = () => bigButton(flakeOn()); }
+    else if (tapping) {
+      t = 'Тисни!'; num = own; cap = 'ваших дотиків'; art = () => bigButton(mittOn()); id += 'tap';
+      sub = m.contest === 'round' ? 'Хоровід вашої команди: ' + Math.floor(m.mine) + '%' : 'Тисніть у ритм музики';
+    } else if (m.contest === 'dance') { t = 'Танцюй!'; sub = B.prompts[m.prompt]; flag = true; num = own; cap = 'ваших рухів'; id += m.prompt; art = pose(['up', 'wave', 'side', 'cheer', 'hold', 'hold'][m.prompt], 'open'); link = 'Не рахує? Грати дотиками'; }
+    else { t = 'Крокуй!'; sub = 'Замкніть хоровід першими'; num = Math.floor(m.mine) + '%'; cap = 'хоровід вашої команди'; id += Math.floor(m.mine / 100 * 24); art = () => { $('art').innerHTML = garland(m.mine); }; link = 'Не рахує? Грати дотиками'; }
+  } else if (m.phase === 'result') {
+    const w = m.won; t = !w ? 'Нічия!' : w === team ? 'Ваша команда виграла конкурс!' : B.team[w] + ' виграли конкурс'; id += w;
+    sub = 'Дивіться на екран, далі буде ще'; art = pose(w && w !== team ? 'idle' : 'up', w && w !== team ? 'sad' : 'open');
+    cap = m.n ? 'Ваш внесок: ' + (m.contest === 'snow' ? many(m.n, 'сніжка', 'сніжки', 'сніжок') : many(m.n, 'рух', 'рухи', 'рухів')) : '';
+  } else {
+    const a = m.wins[team], b = m.wins[team === 's' ? 'e' : 's'], T = m.total; t = a === b ? 'Нічия!' : a > b ? 'Перемога!' : 'Цього разу виграли ' + (team === 's' ? 'ельфи' : 'сніговики'); id += a + '' + b;
+    num = a + ':' + b; art = pose(a >= b ? 'up' : 'wave', a >= b ? 'open' : 'smile');
+    cap = 'Ви кинули ' + many(T.snow, 'сніжку', 'сніжки', 'сніжок') + ' і зробили ' + many(T.dance + T.round, 'рух', 'рухи', 'рухів');
+  }
+  $('title').textContent = t; $('title').classList.toggle('long', t.length > 10);
+  $('sub').textContent = sub; $('sub').classList.toggle('flag', flag);
+  $('num').textContent = num; $('num').hidden = num === ''; $('cap').textContent = cap;
+  $('bAllow').hidden = !ask; $('bLink').hidden = !link; $('bLink').textContent = link;
+  if (id !== drawn) { drawn = id; $('face').innerHTML = A.svg(A.at(45, 96, 0.27, F[team]({ scarf: A.scarves[m.no % 7] })), 90, 105); art(); }
+}
+$('bAllow').onclick = () => allow();
+$('bLink').onclick = () => {
+  if (me && me.phase === 'lobby' && $('bAllow').hidden) { picking = true; show('sPick'); return; }
+  mode = 'tap'; removeEventListener('devicemotion', onMotion); drawn = ''; if (me) { if (me.phase === 'play') queue = 0; render(); }
+};
+</script>
+</body>
+</html>
