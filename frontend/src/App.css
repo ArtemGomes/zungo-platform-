@@ -260,7 +260,7 @@ main#top .wall-row h2 { margin: 0; font-family: 'Fira Sans', sans-serif; font-we
 .wall-go:hover { filter: brightness(1.08); }
 .wall-go:active { transform: scale(.97); }
 /* На низькому екрані ноутбука кроки мають бути видні без гортання. */
-.game-dialog .game-art { max-height: 32vh; }
+.game-dialog .game-art { width: 100%; max-height: 32vh; }
 .game-dialog h3 { margin: 22px 0 8px; font-size: 20px; }
 .game-dialog .news-copy { padding-bottom: 8px; }
 .game-dialog .howto { gap: 8px; font-size: 16px; line-height: 1.45; }
