@@ -1,24 +1,26 @@
-// Event Space для комп'ютера: сайт funhost.app в окремому вікні. Гра відкривається у вікні ведучого,
-// а екран для гостей він виводить на проєктор кнопкою «Вивести» або клавішею V. Власної логіки ігор тут немає.
+// Event Space для комп'ютера. Головне вікно це пульт ведучого (src/pult): сцени, «Готую», «На екрані» та керування грою.
+// На проєктор іде окреме вікно без кнопок. Кабінет (акаунт, клієнти, таймінг) це сайт funhost.app у своєму вікні.
+// Власної логіки ігор тут немає: пульт відкриває ті самі сторінки сайту.
 const path = require("path");
-const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, net, powerSaveBlocker, screen, session, shell, systemPreferences } = require("electron");
-const { useOwnGames } = require("./ownGames");
-const { kindOf, showUrl, guestDisplay, screenNames, isOn, nextDisplay } = require("./routes");
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, net, powerSaveBlocker, screen, session, shell, systemPreferences, webContents } = require("electron");
+const { useOwnFiles } = require("./ownFiles");
+const { kindOf, showUrl, sceneOf, guestDisplay, screenNames, isOn, nextDisplay } = require("./routes");
 
 // Іншу адресу (наприклад, локальну копію сайту) можна задати лише під час розробки.
 const SITE = new URL((!app.isPackaged && process.env.FUNHOST_URL) || "https://funhost.app").origin;
 const OFFLINE = path.join(__dirname, "offline.html");
 const RETRY_MS = 4000;
+const BAR = 46; // висота верхньої смуги пульта
 const isMac = process.platform === "darwin";
-
-let main = null;
-const lives = new Map(); // шлях сторінки → { win, kind, on, show }: гра чи екран діджея та, для гри, екран для гостей
-
 const isOurs = (url) => { try { return new URL(url).origin === SITE; } catch { return false; } };
+
+let pult = null;  // пульт ведучого
+let site = null;  // кабінет
+let output = null; // вікно на проєкторі
 
 /* ---------- Вікна ---------- */
 
-function createWindow(url, options = {}) {
+function createWindow(options = {}) {
   const win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 380, minHeight: 480,
     backgroundColor: "#171626", title: "Event Space", show: false,
@@ -26,30 +28,11 @@ function createWindow(url, options = {}) {
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, ...options.webPreferences },
   });
   win.once("ready-to-show", () => win.show());
-  // Світла системна смуга прокрутки випадає з темного оформлення сайту.
-  win.webContents.on("dom-ready", () => win.webContents.insertCSS("html{scrollbar-color:#8f86b8 #171626}").catch(() => {}));
-  guard(win);
-  keepOnline(win, url);
-  // Ігри відкриваємо лише після того, як застосунок готовий віддати свої сторінки.
-  if (options.webPreferences === LIVE) useOwnGames(win.webContents, SITE).catch(() => {}).then(() => { if (!win.isDestroyed()) load(win, url); });
-  else load(win, url);
   return win;
 }
 
 // ERR_ABORTED та обриви завантаження обробляє keepOnline.
-const load = (win, url) => win.loadURL(url).catch(() => {});
-
-function openMain(url = SITE + "/") {
-  if (!main) {
-    main = createWindow(url);
-    main.on("closed", () => { main = null; });
-    return;
-  }
-  // «На головну» з екрана гри повертає туди, де ведучий був, а не перезавантажує сторінку.
-  const target = new URL(url), now = new URL(main.webContents.getURL() || SITE);
-  if (target.hash || target.pathname !== now.pathname) load(main, url);
-  focus(main);
-}
+const load = (wc, url) => wc.loadURL(url).catch(() => {});
 
 function focus(win) {
   if (win.isMinimized()) win.restore();
@@ -57,117 +40,108 @@ function focus(win) {
   win.focus();
 }
 
-/* ---------- Гра та екран діджея ---------- */
+function openSite(url = SITE + "/") {
+  if (site) {
+    const target = new URL(url), now = new URL(site.webContents.getURL() || SITE);
+    if (target.hash || target.pathname !== now.pathname) load(site.webContents, url);
+    return focus(site);
+  }
+  site = siteWindow(url);
+  site.on("closed", () => { site = null; tellPult("signin"); }); // могли увійти або вийти з акаунта
+}
 
-let picked = null; // екран, який ведучий вибрав сам; доки не вибрав, визначаємо автоматично
-const displayOf = (win) => screen.getDisplayMatching(win.getBounds());
-const mainDisplay = () => (main ? displayOf(main) : screen.getPrimaryDisplay());
-// Екран діджея сам переходить на проєктор, тому його «домівка» там, де головне вікно.
-const hostDisplay = (live) => (live.kind === "game" ? displayOf(live.win) : mainDisplay());
-const targetOf = (live) => guestDisplay(screen.getAllDisplays(), hostDisplay(live).id, picked);
-const awayFrom = (display) => screen.getAllDisplays().find((d) => d.id !== display.id) || display;
+function siteWindow(url) {
+  const win = createWindow();
+  // Світла системна смуга прокрутки випадає з темного оформлення сайту.
+  win.webContents.on("dom-ready", () => win.webContents.insertCSS("html{scrollbar-color:#8f86b8 #171626}").catch(() => {}));
+  guard(win.webContents);
+  keepOnline(win.webContents, url);
+  win.on("focus", () => tellPult("signin"));
+  win.on("blur", () => tellPult("signin"));
+  load(win.webContents, url);
+  return win;
+}
 
-const LIVE = {
+// Сторінки самого застосунку: пульт і вікно для проєктора. Усередині них <webview> зі сторінками ігор.
+const APP_PAGE = {
+  preload: path.join(__dirname, "bridge.js"),
+  webviewTag: true,
+  backgroundThrottling: false,               // гра не гальмує, коли ведучий працює в іншому вікні
   autoplayPolicy: "no-user-gesture-required", // звуки гри без зайвого клацання
-  backgroundThrottling: false,                // гра не гальмує, коли ведучий працює в іншому вікні
-  disableHtmlFullscreenWindowResize: true,    // розміром вікна керує setFull нижче
-  preload: path.join(__dirname, "screens.js"), // кнопка «Вивести» та клавіша V
 };
 
-// Вікно, яке відкривають один раз на сторінку: гра (керування) або екран діджея.
-function openLive(url, kind) {
-  const key = new URL(url).pathname;
-  const open = lives.get(key);
-  if (open) {
-    if (open.win.webContents.getURL() !== url) load(open.win, url);
-    return focus(open.win);
-  }
-  const win = createWindow(url, { ...mainDisplay().workArea, autoHideMenuBar: true, webPreferences: LIVE });
-  const live = { win, kind, on: false, show: null }; // on: ведучий хоче бачити це на другому екрані
-  lives.set(key, live);
+function appWindow(page, options) {
+  const win = createWindow({ ...options, webPreferences: APP_PAGE });
+  const wc = win.webContents;
+  wc.setWindowOpenHandler(({ url }) => { route(url); return { action: "deny" }; });
+  wc.on("will-navigate", (e) => e.preventDefault());
+  wc.on("will-attach-webview", (e, prefs, params) => {
+    delete prefs.preload;
+    Object.assign(prefs, { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" });
+    if (params.src !== "about:blank") e.preventDefault(); // справжню адресу ставить openWeb нижче
+  });
+  wc.on("render-process-gone", (e, { reason }) => { if (reason !== "clean-exit") wc.reload(); });
+  useOwnFiles(wc, SITE).then(() => { if (!win.isDestroyed()) load(wc, `${SITE}/_app/${page}.html`); });
+  return win;
+}
+
+function openPult() {
+  if (pult) return focus(pult);
+  const { width, height } = screen.getPrimaryDisplay().workArea;
+  pult = appWindow("pult", {
+    width: Math.min(1440, width), height: Math.min(900, height), minWidth: 1100, minHeight: 700, backgroundColor: "#121119",
+    ...(isMac ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 16, y: 16 } } : {}),
+    ...(process.platform === "win32" ? { titleBarStyle: "hidden", titleBarOverlay: { color: "#1d1b28", symbolColor: "#ece9f6", height: BAR } } : {}),
+    autoHideMenuBar: true,
+  });
   const awake = powerSaveBlocker.start("prevent-display-sleep");
-  win.on("closed", () => {
-    lives.delete(key);
-    powerSaveBlocker.stop(awake);
-    if (live.show) live.show.close();
+  pult.on("close", (e) => {
+    if (!show.live || quitting) return;
+    const stay = dialog.showMessageBoxSync(pult, { type: "question", buttons: ["Залишитися", "Закрити пульт"], defaultId: 0, cancelId: 0, message: "Закрити пульт?", detail: "Гра зупиниться, а з екрана для гостей усе зникне." }) === 0;
+    if (stay) e.preventDefault();
   });
-  win.on("moved", () => tell(live));
-  // У тому самому вікні відкрили іншу гру: гостям показуємо теж її.
-  win.webContents.on("did-finish-load", () => {
-    const next = live.show && showUrl(win.webContents.getURL(), SITE);
-    if (next && next !== live.show.webContents.getURL()) load(live.show, next);
-  });
-  fullscreenButtons(win);
+  pult.on("closed", () => { pult = null; pultReady = false; powerSaveBlocker.stop(awake); show = { live: null }; if (output) output.close(); });
+  pult.on("moved", tellScreens);
 }
 
-// Вивести на другий екран або прибрати звідти. Без другого екрана сторінка пояснює, що зробити.
-// Якщо проєктор від'єднали, V не скасовує вивід: екран для гостей повернеться разом із проєктором.
-function toggleOutput(live) {
-  if (!targetOf(live)) return live.win.webContents.send("screens:none");
-  live.on = !live.on;
-  arrange(live);
-}
+const tellPult = (channel, data) => { if (pult) pult.webContents.send(channel, data); };
 
-// Розставляє вікна так, як просив ведучий, з огляду на те, які екрани зараз під'єднані.
-function arrange(live) {
-  const target = live.on ? targetOf(live) : null;
-  if (live.kind === "dj") {
-    const place = target || (isOn(live.win.getBounds(), hostDisplay(live)) ? null : hostDisplay(live));
-    if (place && !isOn(live.win.getBounds(), place)) placeOn(live.win, place);
-  } else {
-    if (!target) { if (live.show) live.show.close(); }
-    else if (!live.show) openShow(live, target);
-    else if (!isOn(live.show.getBounds(), target)) placeOn(live.show, target);
-    // Вікно ведучого не має лишитися під грою або на екрані, якого вже немає.
-    if (target && isOn(live.win.getBounds(), target)) placeOn(live.win, awayFrom(target));
-    else if (!isOn(live.win.getBounds(), hostDisplay(live))) placeOn(live.win, hostDisplay(live));
-    if (target) focus(live.win);
+/* ---------- Екран для гостей ---------- */
+
+let show = { live: null }; // що пульт просить показувати: { live, want: [{ id, url }], black, ms, mute, splash }
+let wanted = true;         // ведучий не прибирав картинку з проєктора
+let picked = null;         // екран, який ведучий вибрав сам; доки не вибрав, визначаємо автоматично
+const displayOf = (win) => screen.getDisplayMatching(win.getBounds());
+const target = () => (pult ? guestDisplay(screen.getAllDisplays(), displayOf(pult).id, picked) : null);
+
+// Відкриває, переставляє або прибирає вікно на проєкторі з огляду на те, які екрани зараз під'єднані.
+function arrange() {
+  if (!pult) return;
+  const to = target(), on = wanted && show.live && to;
+  if (!on) { if (output) output.close(); }
+  else {
+    // Пульт не має лишитися під картинкою для гостей.
+    if (isOn(pult.getBounds(), to)) placeOn(pult, screen.getAllDisplays().find((d) => d.id !== to.id));
+    if (!output) openOutput(to);
+    else if (!isOn(output.getBounds(), to)) placeOn(output, to);
   }
-  tell(live);
+  if (!screen.getAllDisplays().some((d) => isOn(pult.getBounds(), d))) placeOn(pult, screen.getPrimaryDisplay());
+  tellScreens();
 }
 
-// Екран для гостей: лише гра, без кнопок. Керування лишається у вікні live.win.
-function openShow(live, display) {
-  const url = showUrl(live.win.webContents.getURL(), SITE);
-  if (!url) { live.on = false; return; }
-  const win = createWindow(url, { ...display.workArea, autoHideMenuBar: true, webPreferences: LIVE });
-  live.show = win;
-  win.on("close", () => {
-    // Якщо проєктор від'єднали, бажання ведучого лишається: екран повернеться разом із проєктором.
-    if (!live.win.isDestroyed() && targetOf(live)) live.on = false;
-  });
-  win.on("closed", () => { live.show = null; if (!live.win.isDestroyed()) tell(live); });
-  fullscreenButtons(win);
-  win.webContents.on("did-finish-load", () => {
-    if (!isOurs(win.webContents.getURL())) return;
-    win.webContents.executeJavaScript("document.documentElement.requestFullscreen().catch(() => {})", true).catch(() => {});
-    // Пробіл та інші клавіші мають і далі потрапляти до ведучого.
-    if (!live.win.isDestroyed()) focus(live.win);
-  });
+function openOutput(display) {
+  const win = output = appWindow("output", { ...display.workArea, backgroundColor: "#000000", autoHideMenuBar: true, skipTaskbar: true, focusable: isMac || process.platform === "linux", title: "Екран для гостей" });
+  win.once("show", () => { setFull(win, true); if (pult) focus(pult); });
+  // Клавіші та клікер мають потрапляти до пульта, навіть якщо клацнули по проєктору.
+  win.on("focus", () => { if (pult) setTimeout(() => pult && pult.focus(), 50); });
+  win.on("close", () => { if (target() && show.live && !quitting) wanted = false; });
+  win.on("closed", () => { if (output === win) output = null; tellScreens(); });
 }
 
-// Що показати біля кнопки «Вивести»: список екранів і який із них зараз вибрано.
-function tell(live) {
-  const target = targetOf(live);
-  live.win.webContents.send("screens", { screens: screenNames(screen.getAllDisplays()), target: target && target.id, on: live.on && Boolean(target) });
-}
-
-function pickScreen(id) {
-  picked = id;
-  for (const live of lives.values()) arrange(live);
-}
-
-function listenToPages() {
-  const from = (e) => (e.senderFrame && isOurs(e.senderFrame.url) ? liveOf(BrowserWindow.fromWebContents(e.sender)) : null);
-  ipcMain.on("screens:hello", (e) => { const live = from(e); if (live) tell(live); });
-  ipcMain.on("screens:toggle", (e) => { const live = from(e); if (live) toggleOutput(live); });
-  ipcMain.on("screens:pick", (e, id) => { if (from(e) && screen.getAllDisplays().some((d) => d.id === id)) pickScreen(id); });
-}
-
-// Кнопка «На весь екран» на сторінці, клавіша F та Esc працюють як у браузері.
-function fullscreenButtons(win) {
-  win.webContents.on("enter-html-full-screen", () => setFull(win, true));
-  win.webContents.on("leave-html-full-screen", () => setFull(win, false));
+function tellScreens() {
+  if (!pult) return;
+  const to = target();
+  tellPult("screens", { screens: screenNames(screen.getAllDisplays()), target: to && to.id, on: Boolean(output), size: to ? { width: to.bounds.width, height: to.bounds.height } : { width: 1920, height: 1080 } });
 }
 
 // На Mac «простий» повний екран не гасить другий монітор, коли в системі вимкнено окремі простори для екранів.
@@ -178,45 +152,97 @@ function placeOn(win, display) {
   const full = isFull(win);
   if (full) setFull(win, false);
   if (win.isMaximized()) win.unmaximize();
-  win.setBounds(display.workArea);
+  const { x, y, width, height } = display.workArea, now = win.getBounds();
+  win.setBounds(win === output ? display.workArea : { x, y, width: Math.min(now.width, width), height: Math.min(now.height, height) });
   if (full) setFull(win, true);
 }
 
-// Проєктор під'єднали або від'єднали посеред вечора.
-const followDisplays = () => { for (const live of lives.values()) arrange(live); };
+/* ---------- Зв'язок із пультом ---------- */
+
+let djPage = null; // сторінка екрана діджея в пульті: її картинку показує й вікно на проєкторі
+
+// Сторінка гри в <webview>. role: host (керування), show (екран для гостей) або dj.
+async function openWeb(sender, { id, url, scene, role }) {
+  const wc = webContents.fromId(id);
+  if (!wc || wc.hostWebContents !== sender || !["game", "dj"].includes(kindOf(url, SITE))) return;
+  if (!wc.debugger.isAttached()) {
+    guard(wc, scene);
+    if (role === "show") retryQuietly(wc, url);
+    else keepOnline(wc, url);
+    if (role === "dj") { djPage = wc; wc.once("destroyed", () => { if (djPage === wc) djPage = null; }); }
+    // Пульт має знати, яку саме гру відкрито: після демо чи вибору вікторини адреса змінюється.
+    if (role === "host") wc.on("did-navigate", (e, now) => tellPult("page", { scene, show: showUrl(now, SITE) }));
+    await useOwnFiles(wc, SITE).catch(() => {});
+  }
+  if (!wc.isDestroyed()) load(wc, url);
+}
+
+// На проєкторі не показуємо «Немає інтернету»: лишається попередня сцена, а сторінка пробує ще раз.
+function retryQuietly(wc, url) {
+  wc.on("did-fail-load", (e, code, text, failed, isMainFrame) => {
+    if (isMainFrame && code !== -3) setTimeout(() => { if (!wc.isDestroyed()) load(wc, url); }, RETRY_MS);
+  });
+}
+
+function listenToPages() {
+  const from = (win, run) => (e, data) => { if (win() && e.sender === win().webContents && e.senderFrame === e.sender.mainFrame) run(data, e.sender); };
+  const fromPult = (run) => from(() => pult, run), fromOutput = (run) => from(() => output, run);
+  ipcMain.on("web", (e, data) => { if ([pult, output].some((w) => w && w.webContents === e.sender)) openWeb(e.sender, data).catch(() => {}); });
+  ipcMain.on("hello", (e) => {
+    if (pult && e.sender === pult.webContents) { pultReady = true; tellScreens(); if (pending) { tellPult("open", pending); pending = null; } }
+    else if (output && e.sender === output.webContents) output.webContents.send("show", show);
+  });
+  ipcMain.on("show", fromPult((next) => {
+    show = next;
+    if (next.take) wanted = true;
+    arrange();
+    if (output) output.webContents.send("show", show);
+  }));
+  ipcMain.on("output:off", fromPult(() => { wanted = false; arrange(); }));
+  ipcMain.on("output:on", fromPult(() => { wanted = true; arrange(); }));
+  ipcMain.on("shown", fromOutput((id) => tellPult("shown", id)));
+  ipcMain.on("screens:pick", fromPult((id) => { if (screen.getAllDisplays().some((d) => d.id === id)) { picked = id; arrange(); } }));
+  ipcMain.on("site", fromPult((path) => { if (isOurs(SITE + path)) openSite(SITE + path); }));
+  // Картинка екрана діджея для проєктора: сторінка питає дозвіл лише після «дії користувача», тож запускаємо її звідси.
+  const mirror = (data, wc) => { wc.executeJavaScript("mirrorDj()", true).catch(() => {}); };
+  ipcMain.on("dj:mirror", fromOutput(mirror));
+  ipcMain.on("dj:mirror", fromPult(mirror));
+}
+
+// Гра або екран діджея, які відкрили на сайті: стають сценою в пульті.
+let pending = null, pultReady = false;
+function openScene(url) {
+  const data = { scene: sceneOf(url, SITE), url };
+  if (pult && pultReady) tellPult("open", data); else pending = data;
+  openPult();
+}
 
 /* ---------- Посилання ---------- */
 
-const liveOf = (win) => [...lives.values()].find((l) => l.win === win || l.show === win);
-
-function route(url, from) {
+function route(url) {
   const kind = kindOf(url, SITE);
-  if (kind === "game" || kind === "dj") openLive(url, kind);
+  if (kind === "game" || kind === "dj") openScene(url);
   else if (kind === "external") shell.openExternal(url);
-  else if (kind === "site" && from && liveOf(from)) {
-    openMain(url);
-    from.close();
-  } else if (kind === "site") createWindow(url);
+  else if (kind === "site") openSite(url);
 }
 
-function guard(win) {
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    // Нова вкладка з екрана гри не має його закривати, тому джерело не передаємо.
-    route(url);
-    return { action: "deny" };
-  });
-  win.webContents.on("will-navigate", (e) => {
-    const kind = kindOf(e.url, SITE), live = liveOf(win);
-    if (live ? kind === live.kind : kind === "site") return; // звичайний перехід у тому самому вікні
+// scene: яку сцену показує ця сторінка в пульті; у вікна кабінету її немає.
+function guard(wc, scene) {
+  wc.setWindowOpenHandler(({ url }) => { route(url); return { action: "deny" }; });
+  wc.on("will-navigate", (e) => {
+    const kind = kindOf(e.url, SITE);
+    if (scene ? sceneOf(e.url, SITE) === scene : kind === "site") return; // звичайний перехід у тому самому вікні
     e.preventDefault();
-    route(e.url, win);
+    // «На головну» у грі: повертаємося до пульта, гра лишається відкритою.
+    if (scene && kind === "site") tellPult("leave", scene);
+    if (!scene || kind !== "site" || new URL(e.url).pathname !== "/" || new URL(e.url).hash) route(e.url);
     // Оплату відкрив звичайний браузер, а ця сторінка лишилася: кажемо їй те саме, що після кнопки «Назад»,
     // щоб кнопка оплати знову працювала.
-    if (kind === "external") win.webContents.executeJavaScript("dispatchEvent(new Event('pageshow'))").catch(() => {});
+    if (kind === "external") wc.executeJavaScript("dispatchEvent(new Event('pageshow'))").catch(() => {});
   });
   // Сторінка просить не закривати її через незбережені зміни (таймінг).
-  win.webContents.on("will-prevent-unload", (e) => {
-    const leave = dialog.showMessageBoxSync(win, {
+  wc.on("will-prevent-unload", (e) => {
+    const leave = dialog.showMessageBoxSync(BrowserWindow.fromWebContents(wc) || pult, {
       type: "question", buttons: ["Залишитися", "Вийти без збереження"], defaultId: 0, cancelId: 0,
       message: "Є незбережені зміни", detail: "Якщо вийти зараз, вони зникнуть.",
     });
@@ -226,15 +252,14 @@ function guard(win) {
 
 /* ---------- Немає зв'язку ---------- */
 
-function keepOnline(win, firstUrl) {
+function keepOnline(wc, firstUrl) {
   let wanted = firstUrl, timer = null;
-  const wc = win.webContents;
   const stop = () => { clearInterval(timer); timer = null; };
   const showOffline = (url, why) => {
     wanted = url;
-    win.loadFile(OFFLINE, { query: { url, why } }).catch(() => {});
+    wc.loadFile(OFFLINE, { query: { url, why } }).catch(() => {});
     if (!timer) timer = setInterval(async () => {
-      try { if ((await net.fetch(`${SITE}/api/health`, { cache: "no-store" })).ok) { stop(); load(win, wanted); } } catch { /* ще немає зв'язку */ }
+      try { if ((await net.fetch(`${SITE}/api/health`, { cache: "no-store" })).ok && timer) { stop(); load(wc, wanted); } } catch { /* ще немає зв'язку */ }
     }, RETRY_MS);
   };
   wc.on("did-fail-load", (e, code, text, url, isMainFrame) => {
@@ -244,8 +269,8 @@ function keepOnline(win, firstUrl) {
     if (!isOurs(url)) return;
     if (status >= 500) showOffline(url, "server"); else stop();
   });
-  wc.on("render-process-gone", (e, { reason }) => { if (reason !== "clean-exit") load(win, wc.getURL() || wanted); });
-  win.on("closed", stop);
+  wc.on("render-process-gone", (e, { reason }) => { if (reason !== "clean-exit") load(wc, wc.getURL() || wanted); });
+  wc.once("destroyed", stop);
 }
 
 /* ---------- Дозволи та звук ---------- */
@@ -253,17 +278,21 @@ function keepOnline(win, firstUrl) {
 function setupSession() {
   const ses = session.defaultSession;
   const allowed = ["fullscreen", "screen-wake-lock", "clipboard-sanitized-write", "display-capture"];
-  ses.setPermissionCheckHandler((wc, permission, origin) => isOurs(origin) && (permission === "media" || allowed.includes(permission)));
+  const guest = (wc, permission) => permission === "fullscreen" && wc?.getType() === "webview"; // розміром сцени керує пульт
+  ses.setPermissionCheckHandler((wc, permission, origin) => isOurs(origin) && !guest(wc, permission) && (permission === "media" || allowed.includes(permission)));
   ses.setPermissionRequestHandler(async (wc, permission, done, details) => {
-    if (!isOurs(details.requestingUrl || wc.getURL())) return done(false);
+    if (!isOurs(details.requestingUrl || wc.getURL()) || guest(wc, permission)) return done(false);
     if (permission !== "media") return done(allowed.includes(permission));
     if (details.mediaTypes?.includes("video")) return done(false); // камера потрібна гостям у телефоні, а не ведучому
     done(isMac ? await systemPreferences.askForMediaAccess("microphone") : true);
   });
   // «Звук комп'ютера» на екрані діджея. Сторінці потрібен лише звук, тому замість знімка всього
   // екрана віддаємо картинку її ж власного вікна.
-  ses.setDisplayMediaRequestHandler((request, done) => {
+  ses.setDisplayMediaRequestHandler((request, answer) => {
+    const done = (streams) => { try { answer(streams); } catch { /* так Electron повідомляє сторінці про відмову */ } };
     if (!isOurs(request.securityOrigin) || !request.frame) return done({});
+    // Вікно на проєкторі та сам пульт просять картинку екрана діджея. Дозвіл на запис екрана для цього не потрібен.
+    if ([output, pult].some((w) => w && request.frame === w.webContents.mainFrame)) return done(djPage ? { video: djPage.mainFrame } : {});
     done({ video: request.frame, ...(request.audioRequested && { audio: "loopback" }) });
   });
 }
@@ -272,12 +301,7 @@ function setupSession() {
 
 function setupMenu() {
   const current = () => BrowserWindow.getFocusedWindow();
-  const liveNow = () => liveOf(current()) || [...lives.values()].pop();
-  const moveScreen = () => {
-    const live = liveNow(), target = live && targetOf(live);
-    if (target) pickScreen(nextDisplay(screen.getAllDisplays(), target.id).id);
-  };
-  const toggleShow = () => { const live = liveNow(); if (live) toggleOutput(live); };
+  const moveScreen = () => { const to = target(); if (to) { picked = nextDisplay(screen.getAllDisplays(), to.id).id; arrange(); } };
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(isMac ? [{ label: "Event Space", submenu: [
       { role: "about", label: "Про Event Space" }, { type: "separator" },
@@ -289,10 +313,11 @@ function setupMenu() {
       { role: "cut", label: "Вирізати" }, { role: "copy", label: "Копіювати" }, { role: "paste", label: "Вставити" }, { role: "selectAll", label: "Вибрати все" },
     ] },
     { label: "Перегляд", submenu: [
-      { label: "Головне вікно", accelerator: "CmdOrCtrl+1", click: () => (main ? focus(main) : openMain()) },
+      { label: "Пульт", accelerator: "CmdOrCtrl+1", click: openPult },
+      { label: "Кабінет", accelerator: "CmdOrCtrl+2", click: () => openSite() },
       { label: "Назад", accelerator: "CmdOrCtrl+[", click: () => { const h = current()?.webContents.navigationHistory; if (h?.canGoBack()) h.goBack(); } },
-      { role: "reload", label: "Оновити сторінку" }, { type: "separator" },
-      { label: "Вивести на другий екран або прибрати", accelerator: "CmdOrCtrl+Shift+G", click: toggleShow },
+      { label: "Оновити кабінет", accelerator: "CmdOrCtrl+R", click: () => { if (site && current() === site) site.webContents.reload(); } }, { type: "separator" },
+      { label: "Показати гостям або прибрати з проєктора", accelerator: "CmdOrCtrl+Shift+G", click: () => { wanted = !output; arrange(); } },
       { label: "Вибрати наступний екран", accelerator: "CmdOrCtrl+Shift+M", click: moveScreen }, { type: "separator" },
       { role: "resetZoom", label: "Звичайний розмір" }, { role: "zoomIn", label: "Збільшити" }, { role: "zoomOut", label: "Зменшити" },
       ...(app.isPackaged ? [] : [{ type: "separator" }, { role: "toggleDevTools", label: "Інструменти розробника" }]),
@@ -306,21 +331,27 @@ function setupMenu() {
 
 /* ---------- Запуск ---------- */
 
+let quitting = false;
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on("second-instance", () => (main ? focus(main) : openMain()));
+  app.on("second-instance", () => openPult());
   app.whenReady().then(() => {
     nativeTheme.themeSource = "dark"; // рамка вікна в тон сайту
     setupSession();
     setupMenu();
     listenToPages();
-    openMain();
+    openPult();
     // Системі потрібна мить, щоб розставити екрани.
     let moved;
-    const later = () => { clearTimeout(moved); moved = setTimeout(followDisplays, 1000); };
+    const later = () => { clearTimeout(moved); moved = setTimeout(arrange, 1000); };
     screen.on("display-added", later);
     screen.on("display-removed", later);
-    app.on("activate", () => { if (!main) openMain(); });
+    app.on("activate", () => { if (!pult) openPult(); });
+  });
+  app.on("before-quit", (e) => {
+    if (quitting || !pult || !show.live) { quitting = true; return; }
+    e.preventDefault();
+    if (dialog.showMessageBoxSync(pult, { type: "question", buttons: ["Залишитися", "Вийти"], defaultId: 0, cancelId: 0, message: "Вийти з Event Space?", detail: "Гра зупиниться, а з екрана для гостей усе зникне." }) === 1) { quitting = true; app.quit(); }
   });
   app.on("window-all-closed", () => { if (!isMac) app.quit(); });
 }

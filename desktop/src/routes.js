@@ -1,7 +1,7 @@
 // Куди веде адреса. Від цього залежить, у якому вікні її відкрити:
-//   game     — сторінка ведучого у грі: вікно керування, з якого можна вивести екран для гостей;
-//   dj       — екран діджея: одне вікно, яке саме переходить на вибраний екран;
-//   site     — решта сторінок Event Space, звичайне вікно;
+//   game     — сторінка ведучого у грі: сцена в пульті;
+//   dj       — екран діджея: теж сцена в пульті;
+//   site     — решта сторінок Event Space, вікно кабінету;
 //   external — чужий сайт, пошта, телефон, Telegram: відкриває система;
 //   blocked  — усе інше (file:, javascript: тощо) не відкриваємо взагалі.
 const GAME = [/^\/games\/[^/]+\/host\.html$/, /^\/demo\/[^/]+\/?$/];
@@ -23,12 +23,32 @@ function showUrl(url, origin) {
   return `${u.origin}${u.pathname}?show=1${demo ? `&demo=${encodeURIComponent(demo)}` : ""}`;
 }
 
-// Файл гри, який у беті застосунок бере в себе замість сайту (див. ownGames.js), або null.
+// Файл гри, який у беті застосунок бере в себе замість сайту (див. ownFiles.js), або null.
 function ownGameFile(url, origin) {
   let u;
   try { u = new URL(url); } catch { return null; }
   const m = u.origin === origin && /^\/games\/([a-z0-9-]+\/host\.html|_shared\/funhost-game\.js)$/.exec(u.pathname);
   return m ? m[1] : null;
+}
+
+// Файли самого застосунку: /_app/… (див. ownFiles.js). Лише перелічене, жодних довільних шляхів.
+const FROM_SITE = { "games.js": "tg/games.js", "panel.css": "tg/pult.css", "defaults.js": "games/catch-moment/defaults.js" };
+function appFile(url, origin) {
+  let u;
+  try { u = new URL(url); } catch { return null; }
+  const name = u.origin === origin && u.pathname.startsWith("/_app/") ? u.pathname.slice(6) : "";
+  if (Object.hasOwn(FROM_SITE, name)) return { from: "site", path: FROM_SITE[name] };
+  if (/^cover\/[a-z0-9-]+$/.test(name)) return { from: "site", path: `games/${name.slice(6)}/cover.jpg` };
+  if (/^fonts\/[a-z0-9-]+\.woff2$/.test(name)) return { from: "app", path: name };
+  if (/^[a-z]+\.(html|js|css)$/.test(name)) return { from: "app", path: `pult/${name}` };
+  return null;
+}
+
+// Яка це сцена пульта: назва гри з адреси (/games/<гра>/host.html, /demo/<гра>) або «dj».
+function sceneOf(url, origin) {
+  const kind = kindOf(url, origin);
+  if (kind === "dj") return "dj";
+  return kind === "game" ? new URL(url).pathname.split("/")[2] : null;
 }
 
 // Куди виводити: екран, який вибрав ведучий, поки він під'єднаний, інакше визначаємо самі. Спершу шукаємо зовнішній
@@ -54,4 +74,4 @@ function isOn(win, { bounds: d }) {
 
 const nextDisplay = (displays, currentId) => displays[(displays.findIndex((d) => d.id === currentId) + 1) % displays.length];
 
-module.exports = { kindOf, showUrl, ownGameFile, guestDisplay, screenNames, isOn, nextDisplay };
+module.exports = { kindOf, showUrl, sceneOf, ownGameFile, appFile, guestDisplay, screenNames, isOn, nextDisplay };

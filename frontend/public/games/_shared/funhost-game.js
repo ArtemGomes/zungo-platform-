@@ -13,6 +13,8 @@
 // показує стан, який їй передає вікно ведучого (BroadcastChannel, у межах цього браузера), а кнопок не має.
 //   FunHost.show — це екран для гостей; FunHost.showing() — екран для гостей відкрито (тоді звук грає там, а тут мовчить).
 //   FunHost.share({ … }) — передати на екран для гостей те, чого немає у стані гри (тема, звук, слайд); там це приходить в onShare(усе разом).
+//   Таких екранів може бути кілька (проєктор і перегляд у пульті застосунку), стан отримують усі.
+// Пульт застосунку (desktop/src/pult) слухає той самий канал: бере звідти стан гри та ui, а команди надсилає так само, як пульт у Telegram.
 //   Що сховати на екрані для гостей, кожна гра описує у своєму CSS через клас .fh-show.
 (function () {
   var demoSlug = (new URLSearchParams(location.search).get('demo') || '').replace(/[^a-z0-9-]/g, '');
@@ -32,7 +34,7 @@
 
   // Зв'язок між вікном ведучого і екраном для гостей.
   function showLink(page) {
-    var none = { post: function () {}, share: function () {}, showing: function () { return false; } };
+    var none = { post: function () {}, share: function () {}, ui: function () {}, showing: function () { return false; } };
     if (!page || !window.BroadcastChannel) return none;
     var ch = new BroadcastChannel('fh_show_' + page[1] + (demoSlug ? '_demo' : '')), KEYS = [' ', 'Enter', 'ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'PageDown', 'PageUp'];
     var style = function (css) { var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); };
@@ -41,8 +43,8 @@
       style('.fh-show body{pointer-events:none;cursor:none}.fh-show{cursor:none}.fh-show #fhBarTog,.fh-show #fh-status{display:none!important}' +
         '#fh-soon{position:fixed;inset:0;z-index:70;display:none;place-items:center;text-align:center;padding:5vw;background:#171626;color:#fff;font:800 clamp(30px,6vw,110px)/1.1 var(--display,system-ui,sans-serif)}.fh-wait #fh-soon{display:grid}');
       document.body.appendChild(el('<div id="fh-soon">Зараз почнемо</div>'));
-      var hello = function () { ch.postMessage({ k: 'show' }); };
-      hello(); setInterval(hello, 1000);
+      var hello = function (first) { ch.postMessage({ k: 'show', first: first === true }); };
+      hello(true); setInterval(hello, 1000);
       addEventListener('pagehide', function () { ch.postMessage({ k: 'gone' }); });
       // Клавіші та клікер працюють, навіть якщо активне вікно на проєкторі: передаємо їх ведучому.
       addEventListener('keydown', function (e) {
@@ -50,7 +52,7 @@
         if (/^[fFаА]$/.test(e.key)) { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () { /* не дозволено */ }); }
         else if (KEYS.indexOf(e.key) >= 0) { e.preventDefault(); if (!e.repeat) ch.postMessage({ k: 'key', key: e.key }); }
       }, true);
-      return { post: none.post, share: none.share, showing: none.showing, listen: function (opts) {
+      return { post: none.post, share: none.share, ui: none.ui, showing: none.showing, listen: function (opts) {
         ch.onmessage = function (e) {
           var m = e.data;
           if (m.k === 'wait') document.documentElement.classList.add('fh-wait');
@@ -58,22 +60,26 @@
           if (m.k === 'room') opts.room(m.room);
           if (m.k === 'state') { document.documentElement.classList.remove('fh-wait'); opts.state(m.state); }
         };
-        hello();
+        hello(true);
       } };
     }
-    var seen = 0, room = null, state = null, shared = null, pill = null;
+    var seen = 0, panel = 0, room = null, state = null, shared = null, uiLast = null, pill = null;
     style('#fh-pill{position:fixed;left:8px;top:8px;z-index:40;pointer-events:none;background:#12352a;border:1px solid #2f8f6b;color:#d5ffee;padding:4px 11px;border-radius:99px;font:600 13px/1.3 system-ui,Arial,sans-serif}');
     var paint = function () { var on = api.showing(); if (on && !pill) document.body.appendChild(pill = el('<div id="fh-pill" role="status">Гра на проєкторі</div>')); if (pill) pill.hidden = !on; };
     var api = {
       showing: function () { return Date.now() - seen < 3500; },
-      post: function (k, data) { var m = { k: k }; m[k] = data; if (k === 'room') room = m; else state = k === 'state' ? m : null; if (api.showing()) ch.postMessage(m); },
-      share: function (data) { shared = Object.assign(shared || {}, data); if (api.showing()) ch.postMessage({ k: 'share', data: shared }); },
+      heard: function () { return api.showing() || Date.now() - panel < 3500; },
+      onDo: null, // команда з пульта застосунку
+      post: function (k, data) { var m = { k: k }; m[k] = data; if (k === 'room') room = m; else state = k === 'state' ? m : null; if (api.heard()) ch.postMessage(m); },
+      ui: function (data) { uiLast = { k: 'ui', ui: data }; if (api.heard()) ch.postMessage(uiLast); },
+      share: function (data) { shared = Object.assign(shared || {}, data); if (api.heard()) ch.postMessage({ k: 'share', data: shared }); },
     };
     ch.onmessage = function (e) {
       var m = e.data;
-      if (m.k === 'gone') seen = 0;
+      if (m.k === 'gone') seen = Math.min(seen, Date.now() - 2300); // якщо відкрито ще один екран, він озветься за секунду
+      if (m.k === 'do' && api.onDo) api.onDo(m.m);
       if (m.k === 'key') document.body.dispatchEvent(new KeyboardEvent('keydown', { key: m.key, bubbles: true, cancelable: true }));
-      if (m.k === 'show') { var first = !api.showing(); seen = Date.now(); if (first) { if (shared) ch.postMessage({ k: 'share', data: shared }); if (room) ch.postMessage(room); if (state) ch.postMessage(state); } }
+      if (m.k === 'show' || m.k === 'panel') { var first = m.first || !api.heard(); if (m.k === 'show') seen = Date.now(); else panel = Date.now(); if (first) { if (shared) ch.postMessage({ k: 'share', data: shared }); if (room) ch.postMessage(room); if (uiLast) ch.postMessage(uiLast); if (state) ch.postMessage(state); } }
       paint();
     };
     ch.postMessage({ k: 'wait' }); // сторінку ведучого щойно відкрили: на проєкторі ще нічого показувати
@@ -90,7 +96,7 @@
 
   function host(opts) {
     keepAwake();
-    var game = opts.game, ws, noReconnect = false, takeover = false, uiNow = null, saveKey = 'funhost_host_' + game + (demoSlug ? '_demo' : '');
+    var game = opts.game, ws, noReconnect = false, takeover = false, uiNow = null, changed = 0, saveKey = 'funhost_host_' + game + (demoSlug ? '_demo' : '');
     var helloNow = function () { return Object.assign({}, typeof opts.hello === 'function' ? opts.hello() : opts.hello); };
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     var gate = el('<div id="fh-gate" hidden role="alert"><h1 id="fh-gate-title"></h1><p id="fh-gate-msg"></p><div class="row">' +
@@ -160,6 +166,7 @@
         }
         if (m.t === 'cmd' && opts.onCmd) opts.onCmd(m);
         if (m.t === 'state') {
+          m.rset = (m.rset || 0) + changed;
           link.post('state', m);
           paintState(m);
         }
@@ -168,7 +175,13 @@
       ws.onclose = function () { if (noReconnect || me !== ws) return; status.textContent = 'зв’язок втрачено, підключаюсь…'; setTimeout(connect, 1500); };
     }
     var send = function (o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
-    var ui = function (o) { uiNow = Object.assign({}, uiNow, o); send({ t: 'ui', ui: uiNow }); };
+    var ui = function (o) { uiNow = Object.assign({}, uiNow, o); link.ui(uiNow); send({ t: 'ui', ui: uiNow }); };
+    link.onDo = function (m) {
+      if (m.t === 'cmd') { if (opts.onCmd) opts.onCmd(m); return; }
+      send(m);
+      // Сторінка має взяти нові налаштування зі стану, коли сервер їх уже прийняв. Другий раз на випадок повільного інтернету.
+      if (['settings', 'theme', 'trig'].indexOf(m.t) >= 0) [400, 1800].forEach(function (ms) { setTimeout(function () { changed++; }, ms); });
+    };
     if (!opts.manual) connect();
     setInterval(function () { send({ t: 'ping' }); }, 30000); // щоб хостинг не «засинав»
     return { send: send, connect: connect, ui: ui };

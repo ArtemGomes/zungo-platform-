@@ -1,11 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { kindOf, showUrl, ownGameFile, guestDisplay, screenNames, isOn, nextDisplay } = require("../src/routes");
+const { kindOf, showUrl, sceneOf, ownGameFile, appFile, guestDisplay, screenNames, isOn, nextDisplay } = require("../src/routes");
 
 const SITE = "https://funhost.app";
 const kind = (url) => kindOf(url, SITE);
 
-test("ігри й екран діджея відкриваються окремими вікнами", () => {
+test("ігри й екран діджея стають сценами пульта", () => {
   assert.equal(kind(`${SITE}/games/loud-races/host.html`), "game");
   assert.equal(kind(`${SITE}/games/evening-quiz/host.html?quiz=5`), "game");
   assert.equal(kind(`${SITE}/demo/photo-tree`), "game");
@@ -61,4 +61,31 @@ test("назви екранів зрозумілі, навіть коли сис
   assert.deepEqual(names({ internal: true, label: "Built-in" }, { label: "EPSON PJ" }), ["Екран ноутбука", "EPSON PJ"]);
   assert.deepEqual(names({ label: "" }, { label: "" }), ["Екран 1", "Екран 2"]);
   assert.deepEqual(names({ label: "Dell" }, { label: "Dell" }), ["Dell (1)", "Dell (2)"]);
+});
+
+test("файли пульта: лише перелічені, вийти за межі папки не можна", () => {
+  const file = (path) => appFile(SITE + "/_app/" + path, SITE);
+  assert.deepEqual(file("pult.html"), { from: "app", path: "pult/pult.html" });
+  assert.deepEqual(file("games.js"), { from: "site", path: "tg/games.js" });
+  assert.deepEqual(file("cover/loud-races"), { from: "site", path: "games/loud-races/cover.jpg" });
+  assert.deepEqual(file("fonts/fira-sans-400-2.woff2"), { from: "app", path: "fonts/fira-sans-400-2.woff2" });
+  for (const p of ["../main.js", "%2e%2e/main.js", "cover/../../x", "main.txt", "constructor", ""]) assert.equal(file(p), null, p);
+  assert.equal(appFile("https://evil.com/_app/pult.html", SITE), null);
+});
+
+test("усі файли, які просить пульт, є на місці", () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const roots = { app: path.join(__dirname, "../src"), site: path.join(__dirname, "../../frontend/public") };
+  for (const page of ["pult.html", "output.html", "fonts.css"]) {
+    const text = fs.readFileSync(path.join(roots.app, "pult", page), "utf8");
+    for (const [, name] of text.matchAll(/(?:src|href)="([^"]+)"|url\(([^)]+)\)/g)) if (name) assert.ok(fs.existsSync(path.join(roots[appFile(`${SITE}/_app/${name}`, SITE).from], appFile(`${SITE}/_app/${name}`, SITE).path)), name);
+  }
+});
+
+test("сцена пульта за адресою", () => {
+  const scene = (path) => sceneOf(SITE + path, SITE);
+  assert.equal(scene("/games/evening-quiz/host.html?quiz=5"), "evening-quiz");
+  assert.equal(scene("/demo/photo-tree"), "photo-tree");
+  assert.equal(scene("/dj/screen.html"), "dj");
+  assert.equal(scene("/#account"), null);
 });

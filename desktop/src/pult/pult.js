@@ -1,0 +1,316 @@
+// Пульт ведучого: сцени, «Готую», «На екрані», перехід і керування грою.
+// Кожна запущена гра має дві сторінки: host (її веде сервер, тут вона захована й відкривається кнопкою «Налаштувати»)
+// і show (те, що бачать гості). Стан гри та команди йдуть через той самий канал, що й екран для гостей (funhost-game.js).
+const $ = (id) => document.getElementById(id);
+const { h, key } = PULT;
+const SCENES = [['splash', 'Заставка'], ...['evening-quiz', 'catch-moment', 'loud-races', 'photo-tree', 'ceremony', 'greetings-wall', 'who-among-us'].map((g) => [g, PULT.games[g].name]), ['dj', 'Екран діджея']];
+const SHORT = { 'evening-quiz': 'Вікторина', ceremony: 'Нагородження' }; // щоб уміщалось під картинкою
+const NAME = Object.fromEntries(SCENES), isGame = (id) => Boolean(PULT.games[id]);
+
+const keep = (k, v) => { try { localStorage.setItem('es_pult_' + k, JSON.stringify(v)); return true; } catch { return false; } };
+const kept = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem('es_pult_' + k)) }; } catch { return d; } };
+const splash = kept('splash', { title: '', text: '', theme: 'night', photo: '' });
+const opts = kept('opts', { fade: true });
+
+const runs = new Map(); // запущена сцена → { host, show, showUrl, ch, state, ui, heard, tab }
+let prev = 'splash', live = null, before = null, black = false, mute = false, over = null, focusOn = 'live';
+let screens = { screens: [], target: null, on: false, size: { width: 1920, height: 1080 } };
+
+/* ---------- Сторінки ігор ---------- */
+
+function webview(scene, role, url) {
+  const v = document.createElement('webview');
+  v.setAttribute('src', 'about:blank'); v.dataset.role = role;
+  let placed = false;
+  v.addEventListener('dom-ready', () => {
+    v.ready = true; sounds();
+    if (!placed) { placed = true; app.send('web', { id: v.getWebContentsId(), url, scene, role }); }
+  });
+  $('views').append(v);
+  return v;
+}
+
+function start(scene, url) {
+  if (scene === 'splash') return;
+  const old = runs.get(scene);
+  if (old) { if (url && url !== old.url) { stop(scene); return start(scene, url); } return; }
+  if (scene === 'dj') runs.set(scene, { url, host: webview(scene, 'dj', url || location.origin + '/dj/screen.html') });
+  else {
+    const demo = url && new URL(url).pathname.startsWith('/demo/') || url && new URL(url).searchParams.has('demo');
+    const r = { url, state: null, ui: {}, heard: 0, tab: '', auto: true, demo };
+    r.ch = new BroadcastChannel('fh_show_' + scene + (demo ? '_demo' : ''));
+    r.ch.onmessage = (e) => hear(scene, r, e.data);
+    r.host = webview(scene, 'host', url || location.origin + '/games/' + scene + '/host.html');
+    r.host.addEventListener('did-finish-load', () => {
+      if (r.host.getURL() === 'about:blank') return;
+      r.ch.postMessage({ k: 'panel', first: true });
+      // Гра чекає на вибір (яка вікторина, які налаштування) або на вхід: показуємо її сторінку.
+      clearTimeout(r.wait); r.wait = setTimeout(() => { if (!r.state && runs.get(scene) === r && !over && (prev === scene || live === scene)) open(scene, true); }, 1800);
+    });
+    runs.set(scene, r);
+  }
+  paint();
+}
+
+function stop(scene) {
+  const r = runs.get(scene); if (!r) return;
+  runs.delete(scene); clearTimeout(r.wait); if (r.ch) r.ch.close();
+  if (r.show) r.show.remove(); r.host.remove();
+  if (over === scene) close();
+  paint();
+}
+
+function hear(scene, r, m) {
+  if (m.k === 'state') { const first = !r.state; r.state = m.state; r.heard = Date.now(); if (first) { if (over === scene && r.auto) close(); paint(); } else paintGame(scene); }
+  else if (m.k === 'ui') { r.ui = m.ui || {}; paintGame(scene); }
+  else if (m.k === 'wait') { r.state = null; paint(); }
+}
+setInterval(() => { for (const r of runs.values()) if (r.ch) r.ch.postMessage({ k: 'panel' }); }, 1000);
+
+app.on('page', ({ scene, show }) => { const r = runs.get(scene); if (r && show !== r.showUrl) { r.showUrl = show; if (r.show) { r.show.remove(); r.show = null; } paint(); } });
+app.on('leave', () => close());
+app.on('open', ({ scene, url }) => { if (!NAME[scene]) return; select(scene); start(scene, url); });
+
+/* ---------- Дії ---------- */
+
+const ready = (id) => id === 'splash' || (runs.has(id) && (id === 'dj' || Boolean(runs.get(id).state)));
+
+function select(id) {
+  if (id !== live) { prev = id; focusOn = live && isGame(live) && !isGame(id) ? 'live' : 'prev'; } else focusOn = 'live';
+  paint();
+}
+
+function take(id = prev) {
+  if (id !== live && !ready(id)) return runs.has(id) ? open(id, true) : start(id);
+  if (id === live && !black && screens.on) return;
+  if (id !== live) { before = live; const old = live; live = id; if (prev === id) prev = old || (id === 'splash' ? SCENES[1][0] : 'splash'); }
+  black = false; focusOn = 'live';
+  paint(true);
+}
+// Заставка вмикається одразу, повторне натискання повертає попередню сцену.
+const toggleSplash = () => (live === 'splash' ? before && ready(before) && take(before) : take('splash'));
+const toggleBlack = () => { if (!live) return; black = !black; paint(); };
+const toggleMute = () => { mute = !mute; paint(); };
+
+function open(id, auto) { const r = runs.get(id); if (!r) return; over = id; r.auto = Boolean(auto); paint(); r.host.focus(); }
+function close() { if (!over) return; over = null; document.activeElement?.blur(); window.focus(); paint(); }
+
+function ask(text) {
+  const d = $('ask'); d.querySelector('p').textContent = text; d.showModal();
+  return new Promise((done) => { d.onclose = () => done(d.returnValue === 'yes'); d.returnValue = 'no'; });
+}
+$('ask').onclick = (e) => { if (e.target.value) $('ask').close(e.target.value); };
+
+const KEYS = { KeyV: () => take(), KeyB: toggleBlack, KeyL: toggleSplash, KeyM: toggleMute };
+const STEP = { ' ': ' ', Enter: 'Enter', ArrowRight: 'ArrowRight', ArrowLeft: 'ArrowLeft', PageDown: 'PageDown', PageUp: 'PageUp' };
+addEventListener('keydown', (e) => {
+  const at = e.target;
+  if (over || $('ask').open || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName)) return;
+  if (/^Digit[1-9]$/.test(e.code) || /^Numpad[1-9]$/.test(e.code)) { if (!e.repeat) select(SCENES[e.code.slice(-1) - 1][0]); return; }
+  if (KEYS[e.code]) { e.preventDefault(); if (!e.repeat) KEYS[e.code](); return; }
+  // Пробіл, стрілки й клікер ведуть гру, яка на екрані. Кнопку, вибрану з клавіатури, пробіл натискає як звичайно.
+  if (STEP[e.key] && !(at.matches('button:focus-visible') && /^( |Enter)$/.test(e.key))) { e.preventDefault(); const r = runs.get(live); if (!e.repeat && r && r.ch && !black) r.ch.postMessage({ k: 'key', key: e.key }); }
+});
+// Після клацання мишкою фокус на кнопці не лишаємо: інакше пробіл натискав би її, а не вів гру.
+addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b && e.detail) b.blur(); });
+
+/* ---------- Малювання ---------- */
+
+const drawn = new WeakMap();
+// Блок перебудовується лише тоді, коли змінились його дані, тож натискання й текст не губляться.
+function patch(root, blocks, scope = '') {
+  const old = new Map([...root.children].map((n) => [n.dataset.b, n])); let last = null;
+  for (const b of blocks.filter(Boolean)) {
+    const id = scope + b.id, sig = JSON.stringify(b.data === undefined ? null : b.data);
+    let n = old.get(id); old.delete(id);
+    const typing = n && n.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if (!n || (drawn.get(n) !== sig && !typing)) { const m = b.build(); m.dataset.b = id; drawn.set(m, sig); if (n) n.replaceWith(m); n = m; }
+    const at = last ? last.nextSibling : root.firstChild;
+    if (at !== n) root.insertBefore(n, at);
+    last = n;
+  }
+  old.forEach((n) => n.remove());
+}
+
+function paint(taken) {
+  // Сторінки для гостей тримаємо лише для двох сцен: тієї, що на екрані, і тієї, що готується.
+  for (const [id, r] of runs) if (r.ch) {
+    const need = (id === live || id === prev) && r.showUrl && (r.state || id === live);
+    if (need && !r.show) r.show = webview(id, 'show', r.showUrl);
+    if (!need && r.show) { r.show.remove(); r.show = null; }
+  }
+  document.body.classList.toggle('is-black', black);
+  document.body.classList.toggle('over', Boolean(over));
+  $('title').textContent = splash.title || 'Event Space';
+  $('pName').textContent = NAME[prev]; $('lName').textContent = live ? NAME[live] : '';
+  const r = runs.get(prev), setup = $('setup');
+  setup.hidden = !r; setup.textContent = prev === 'dj' ? 'Налаштувати екран' : 'Налаштувати гру';
+  $('take').disabled = false;
+  $('take').firstElementChild.textContent = prev === 'splash' || r ? 'Вивести' : prev === 'dj' ? 'Відкрити' : 'Запустити';
+  $('fade').textContent = opts.fade ? 'Плавно, 0,5 с' : 'Перехід одразу';
+  $('black').setAttribute('aria-pressed', black); $('black').disabled = !live;
+  $('splash').setAttribute('aria-pressed', live === 'splash'); $('mute').setAttribute('aria-pressed', mute);
+  patch($('scenes'), SCENES.map(([id, name], i) => ({ id, data: [id === live, id === prev, runs.has(id), id === 'splash' && [splash, 1]], build: () => {
+    const b = h('button', id === live ? 'is-live' : id === prev ? 'is-prev' : ''); b.type = 'button'; b.title = name;
+    let pic; if (id === 'splash') { pic = h('div', 'pic'); const s = h('div'); Splash.draw(s, splash); pic.append(s); } else if (id === 'dj') pic = h('div', 'pic dj', 'DJ'); else { pic = h('img', 'pic'); pic.alt = ''; pic.src = 'cover/' + id; }
+    b.append(h('kbd', '', i + 1), pic, h('p', '', SHORT[id] || name)); if (runs.has(id)) b.append(h('span', 'run', 'відкрито'));
+    b.setAttribute('aria-label', name + (id === live ? ', на екрані' : id === prev ? ', готую' : '')); b.onclick = () => select(id); return b;
+  } })));
+  empty($('pEmpty'), prev, false); empty($('lEmpty'), live, true);
+  $('over').hidden = !over;
+  if (over) { $('oName').textContent = NAME[over]; $('oText').textContent = over === 'dj' && live === 'dj' ? 'Поки налаштовуєте, гості бачать стоп-кадр' : over === live ? 'Гості далі бачать гру без кнопок' : 'Гості цього не бачать'; }
+  paintScreens(); place(); sounds(); paintGame();
+  app.send('show', {
+    live, black, mute, ms: opts.fade ? 500 : 0, splash, take: taken === true, djFrozen: over === 'dj',
+    want: [...runs].filter(([id, x]) => x.ch && x.showUrl && x.show && (id === live || id === prev)).map(([id, x]) => ({ id, url: x.showUrl })),
+  });
+}
+
+// Що видно у віконці, поки там немає сторінки гри.
+function empty(el, id, isLive) {
+  const r = runs.get(id), sig = JSON.stringify([id, isLive, Boolean(r), r && Boolean(r.state), id === 'splash' && splash]);
+  if (el.dataset.sig === sig) return; el.dataset.sig = sig;
+  el.className = 'empty'; el.style.cssText = ''; el.replaceChildren();
+  if (!id) { el.append(h('p', '', 'Гості ще нічого не бачать. Підготуйте сцену ліворуч і натисніть «Вивести».')); return; }
+  if (id === 'splash') { Splash.draw(el, splash); if (!splash.title && !splash.text && !splash.photo) { el.className = 'empty'; el.append(h('p', '', 'Впишіть напис для заставки праворуч унизу.')); } return; }
+  if (isGame(id)) { el.classList.add('cover'); el.style.backgroundImage = `url("cover/${id}")`; }
+  if (!r) { if (id === 'dj') el.append(h('p', '', 'Фон, що рухається під музику, і QR-код для замовлення пісень.')); } else if (isGame(id) && !r.state) {
+    const b = h('button', 'k go', 'Налаштувати гру'); b.type = 'button'; b.onclick = () => open(id, true);
+    el.append(h('p', '', 'Гра чекає на ваші налаштування.'), b);
+  }
+}
+
+// Ставить кожну сторінку у своє віконце. Самі сторінки не переносимо в інше місце документа: вони б перезавантажились.
+function place() {
+  const { width, height } = screens.size; document.documentElement.style.setProperty('--ar', width / height);
+  const put = (v, slot, full) => {
+    v.classList.toggle('seen', Boolean(slot)); v.classList.toggle('full', Boolean(full)); v.classList.toggle('in-live', slot === $('lSlot'));
+    let w = width, hh = height, t = '';
+    if (full && v.dataset.role === 'dj') { const s = Math.min(innerWidth / w, (innerHeight - 46) / hh); t = `translate(${(innerWidth - w * s) / 2}px,46px) scale(${s})`; }
+    else if (full || (!slot && v.dataset.role === 'host')) { w = Math.max(innerWidth, 1100); hh = Math.max(innerHeight - 46, 600); t = 'translate(0,46px)'; }
+    else if (slot) { const r = slot.getBoundingClientRect(), s = r.width / w; t = `translate(${r.left}px,${r.top}px) scale(${s})`; }
+    const css = { width: w + 'px', height: hh + 'px', transform: t }; for (const k in css) if (v.style[k] !== css[k]) v.style[k] = css[k];
+  };
+  const slotOf = (id) => (over ? null : id === live ? $('lSlot') : id === prev ? $('pSlot') : null);
+  for (const [id, r] of runs) {
+    if (r.ch) { put(r.host, null, over === id); if (r.show) put(r.show, r.state ? slotOf(id) : null); }
+    else { put(r.host, null, over === id); r.host.classList.toggle('under', over !== id); }
+  }
+  const dj = runs.has('dj') ? slotOf('dj') : null, v = $('djView');
+  v.classList.toggle('seen', Boolean(dj)); v.classList.toggle('in-live', dj === $('lSlot'));
+  if (dj) { const r = dj.getBoundingClientRect(); Object.assign(v.style, { width: r.width + 'px', height: r.height + 'px', transform: `translate(${r.left}px,${r.top}px)` }); }
+  if (Boolean(dj) !== Boolean(v.srcObject)) { if (dj) app.send('dj:mirror'); else { v.srcObject.getTracks().forEach((t) => t.stop()); v.srcObject = null; } }
+}
+// Картинка екрана діджея у віконці пульта. main.js викликає цю функцію як «дію користувача».
+async function mirrorDj() {
+  const v = $('djView'); if (v.srcObject || mirrorDj.busy) return;
+  mirrorDj.busy = true;
+  try { // розмір той самий, що просить проєктор: джерело спільне, і менший запит погіршив би картинку там
+    const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 60, width: 1920, height: 1080 }, audio: false });
+    s.getVideoTracks()[0].onended = () => { v.srcObject = null; setTimeout(place, 500); };
+    v.srcObject = s; await v.play();
+  } catch { setTimeout(place, 1500); }
+  mirrorDj.busy = false;
+}
+addEventListener('resize', place);
+new ResizeObserver(place).observe($('pSlot'));
+
+// Звук іде з одного місця: з вікна на проєкторі, а поки його немає, з «На екрані».
+function sounds() {
+  const set = (v, off) => { if (v && v.ready) try { v.setAudioMuted(off); } catch { /* сторінка ще відкривається */ } };
+  for (const [id, r] of runs) {
+    set(r.host, mute || !(id === live || over === id)); set(r.show, mute || screens.on || id !== live);
+  }
+}
+
+/* ---------- Керування грою ---------- */
+
+// Екрани керування спільні з пультом у Telegram, де ведучий тримає телефон. Тут замінюємо фрази, які для комп'ютера неправильні.
+const WORDS = { 'Грає на ноутбуці. Якщо тихо, один раз клацніть мишкою на сторінці гри.': 'Чути там, де гру бачать гості.', 'Перемішування запитань і відповідей обирають на ноутбуці перед запуском вікторини.': 'Перемішування запитань і відповідей обирають перед запуском вікторини.', 'Картинка збережеться на ноутбуці.': 'Картинка збережеться на цьому комп’ютері.', 'Чекаємо на ноутбук': 'Церемонія відкривається', 'Відкрийте церемонію на ноутбуці.': '', 'Наступний слайд бачите лише ви, не показуйте телефон гостям.': 'Наступний слайд бачите лише ви.', 'Свої набори створюють на ноутбуці, у лобі гри.': 'Свої набори створюють у лобі гри: «Усі кнопки гри».' };
+const here = (node) => { const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT); for (let t; (t = w.nextNode());) if (t.data in WORDS) t.data = WORDS[t.data]; else if (t.data.startsWith('Торкніться')) t.data = t.data.replace('Торкніться', 'Клацніть'); return node; };
+
+const send = (r, m) => r.ch.postMessage({ k: 'do', m });
+let busyUntil = 0, lastStep = '';
+function paintGame(only) {
+  const choice = [live, prev].filter((id) => id && isGame(id));
+  const id = focusOn === 'prev' && choice.includes(prev) ? prev : choice.includes(live) ? live : choice[0];
+  if (only && only !== id) return;
+  patch($('which'), choice.map((g) => ({ id: g, data: [g === id, g === live], build: () => { const b = h('button', g === live ? 'l' : ''); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', g === id); b.append(h('i'), NAME[g]); b.onclick = () => { focusOn = g === live ? 'live' : 'prev'; paintGame(); }; return b; } })));
+  const r = runs.get(id), blank = (sig, text, ...buttons) => { patch($('ptabs'), []); patch($('pfoot'), []); patch($('pmain'), [{ id: 'blank' + sig, build: () => { const d = h('div', 'blank'); d.append(h('p', '', text), ...buttons); return d; } }]); };
+  $('note').textContent = r && r.state && Date.now() - r.heard > 5000 ? 'Немає зв’язку з грою. Підключаюсь знову.' : r && r.state && typeof r.state.demoLeft === 'number' ? 'Демо: залишилось ' + Math.floor(r.state.demoLeft / 60) + ':' + String(r.state.demoLeft % 60).padStart(2, '0') : '';
+  if (!id) return blank('none', 'Тут з’являться кнопки гри: старт, відповідь, рейтинг, гравці. Виберіть гру серед сцен.');
+  if (!r) return blank('off' + id, 'Гру ще не запущено. Натисніть «Запустити»: гості її не побачать, доки не натиснете «Вивести».');
+  if (!r.state) return blank('set' + id, 'Гра чекає на ваші налаштування.', key('Налаштувати гру', 'main', () => open(id, true)));
+  const x = { laptop: true, send: (m) => send(r, m), cmd: (what, more) => send(r, { t: 'cmd', do: what, ...more }), ask: async (text, fn) => { if (await ask(text)) fn(); }, paint: () => paintGame() };
+  const look = () => PULT.games[id].view(r.state, r.ui || {}, x);
+  let v; try { v = look(); } catch { return blank('own' + id, 'Керуйте цією грою на її сторінці.', key('Відкрити гру', 'main', () => open(id))); }
+  if (!v.tabs.some((t) => t.id === r.tab)) r.tab = v.tabs[0].id;
+  patch($('ptabs'), v.tabs.map((t) => ({ id: id + t.id, data: [t.name, t.n || 0, t.id === r.tab], build: () => { const b = h('button', '', t.name); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', t.id === r.tab); if (t.n) b.append(h('b', '', t.n)); b.onclick = () => { r.tab = t.id; paintGame(); }; return b; } })));
+  patch($('pmain'), v.tabs.find((t) => t.id === r.tab).blocks.filter(Boolean).map((b) => ({ ...b, build: () => here(b.build()) })), id + r.tab + ':');
+  const side = (v.side || []).filter(Boolean);
+  side.push({ text: 'Усі кнопки гри', go: () => open(id) }, { text: 'Закрити гру', off: id === live, go: async () => { if (await ask('Закрити гру «' + NAME[id] + '»? Гостей у ній буде від’єднано.')) stop(id); } });
+  patch($('pfoot'), [{ id: 'foot', data: [id, id === live, v.main && [v.main.text, v.main.off], side.map((b) => [b.text, b.off])], build: () => {
+    const d = h('div');
+    if (v.main) {
+      const text = v.main.text, step = id + text.replace(/\d+/g, '');
+      // Коли крок гри змінився, кнопка третину секунди мовчить: подвійне натискання не перескочить наступний крок.
+      if (lastStep !== step) { if (lastStep) busyUntil = Date.now() + 350; lastStep = step; }
+      const b = key(text, 'main', () => { if (Date.now() < busyUntil) return; busyUntil = Date.now() + 500; const cur = look().main; if (cur && !cur.off && cur.text === text) cur.go(); }, v.main.off);
+      if (id === live) b.append(h('kbd', '', 'Пробіл')); d.append(b);
+    }
+    side.forEach((b) => d.append(key(b.text, '', b.go, b.off))); return d;
+  } }]);
+}
+
+/* ---------- Верхня смуга ---------- */
+
+function paintScreens() {
+  const many = screens.screens.length > 1, sel = $('screens'), off = $('off');
+  $('scr').className = 'lamp ' + (screens.on ? '' : many ? 'idle' : 'bad'); $('scr').firstElementChild.textContent = many ? '' : 'Другого екрана немає'; $('scr').title = many ? 'Екран для гостей' : 'Під’єднайте проєктор чи монітор. Якщо він уже під’єднаний, виберіть у налаштуваннях системи «розширити», а не «дублювати».';
+  sel.hidden = !many;
+  const sig = JSON.stringify([screens.screens, screens.target]); if (sel.dataset.sig !== sig) { sel.dataset.sig = sig; sel.replaceChildren(...screens.screens.map((s) => new Option(s.name, s.id, false, s.id === screens.target))); }
+  off.hidden = !live || !many; off.textContent = screens.on ? 'Прибрати з проєктора' : 'Показати на проєкторі';
+}
+let sizeWas = '';
+app.on('screens', (s) => { screens = s; paintScreens(); sounds(); const now = JSON.stringify(s.size); if (now !== sizeWas) { sizeWas = now; place(); } });
+
+async function signin() {
+  let r; try { r = await fetch('/api/auth/me', { credentials: 'include', cache: 'no-store' }); } catch { return; }
+  const b = $('site'); b.textContent = r.status === 401 ? 'Увійти' : 'Кабінет'; b.classList.toggle('go', r.status === 401);
+}
+app.on('signin', signin);
+async function net() {
+  let ok = false; try { ok = (await fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(6000) })).ok; } catch { /* немає зв'язку */ }
+  const was = $('net').dataset.ok; $('net').dataset.ok = ok; $('net').className = 'lamp' + (ok ? '' : ' bad'); $('net').textContent = ok ? 'Інтернет' : 'Немає інтернету';
+  if (ok && was !== 'true') signin();
+}
+const clock = () => { $('clock').textContent = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }); };
+
+/* ---------- Заставка ---------- */
+
+function saveSplash() { const ok = keep('splash', splash); $('sMsg').textContent = ok ? '' : 'Фото завелике, тому після перезапуску його доведеться додати знову.'; paintEdit(); paint(); }
+function paintEdit() {
+  $('sNoPhoto').hidden = !splash.photo; $('sPhoto').textContent = splash.photo ? 'Замінити фото' : 'Поставити фото';
+  $('sTheme').replaceChildren(...Object.entries(Splash.THEMES).map(([id, [name, bg, ink]]) => { const b = h('button', '', name); b.type = 'button'; b.style.background = bg; b.style.color = ink; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', splash.theme === id); b.onclick = () => { splash.theme = id; saveSplash(); }; return b; }));
+}
+for (const [id, k] of [['sTitle', 'title'], ['sText', 'text']]) { $(id).value = splash[k]; $(id).oninput = () => { splash[k] = $(id).value.trim(); saveSplash(); }; $(id).onkeydown = (e) => { if (e.key === 'Enter' || e.key === 'Escape') $(id).blur(); }; }
+$('sPhoto').onclick = () => $('sFile').click();
+$('sNoPhoto').onclick = () => { splash.photo = ''; saveSplash(); };
+$('sFile').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let b; try { b = await createImageBitmap(f, { imageOrientation: 'from-image' }); } catch { $('sMsg').textContent = 'Цей файл не відкривається. Візьміть фото JPG або PNG.'; return; }
+  const s = Math.min(1, 1920 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.round(b.width * s); c.height = Math.round(b.height * s);
+  c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); splash.photo = c.toDataURL('image/jpeg', 0.82); saveSplash();
+};
+
+/* ---------- Запуск ---------- */
+
+document.body.classList.add(app.platform === 'darwin' ? 'mac' : app.platform);
+$('take').onclick = () => take(); $('black').onclick = toggleBlack; $('splash').onclick = toggleSplash; $('mute').onclick = toggleMute;
+$('fade').onclick = () => { opts.fade = !opts.fade; keep('opts', opts); paint(); };
+$('setup').onclick = () => open(prev); $('oDone').onclick = close;
+$('off').onclick = () => app.send(screens.on ? 'output:off' : 'output:on');
+$('screens').onchange = (e) => { app.send('screens:pick', Number(e.target.value)); e.target.blur(); };
+$('site').onclick = () => app.send('site', $('site').textContent === 'Увійти' ? '/#account' : '/');
+paintEdit(); clock(); setInterval(clock, 1000); net(); setInterval(net, 10000); setInterval(() => paintGame(), 2000);
+paint(); app.send('hello');

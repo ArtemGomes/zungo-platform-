@@ -1,9 +1,9 @@
 {
   "name": "event-space-desktop",
   "productName": "Event Space",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "private": true,
-  "description": "Event Space для комп'ютера: сайт в окремому вікні, ігри одразу на проєкторі",
+  "description": "Event Space для комп'ютера: пульт ведучого для ігор, проєктора й екрана діджея",
   "author": "Event Space",
   "main": "src/main.js",
   "scripts": {
@@ -23,9 +23,9 @@
     "files": [
       "src/**/*",
       {
-        "from": "../frontend/public/games",
-        "to": "games",
-        "filter": ["*/host.html", "_shared/funhost-game.js"]
+        "from": "../frontend/public",
+        "to": "site",
+        "filter": ["games/*/host.html", "games/*/cover.jpg", "games/_shared/funhost-game.js", "games/catch-moment/defaults.js", "tg/games.js", "tg/pult.css"]
       }
     ],
     "electronLanguages": [
