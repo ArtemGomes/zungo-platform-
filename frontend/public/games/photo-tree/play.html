@@ -47,7 +47,7 @@ button:disabled{opacity:.5}
 <script>
 const $ = (id) => document.getElementById(id);
 const roomId = (new URLSearchParams(location.search).get('r') || '').toUpperCase();
-let me = null, joined = false, stream = null, sending = false, retake = false, lastSent = 0, sendTimer = 0;
+let me = null, joined = false, stream = null, sending = false, retake = false, lastSent = 0, sendTimer = 0, slowNet = false;   // slowNet: велике фото не пройшло вчасно, наступна спроба надсилає лише мале
 let sentOver = null;   // надіслали фото й чекаємо: { photo } — яке фото було в гостя до цього
 let rawImg = null, rawW = 0, rawH = 0, zoom = 1, panX = 0, panY = 0;
 const v = $('v');
@@ -156,7 +156,7 @@ function render() {
   const total = m.status === 'hung' && !rawImg && !retake ? m.total : 0;
   const k = [m.status, m.photo, m.hungPhoto, m.full, m.note, m.wait > 0, rawImg ? 1 : 0, retake ? 1 : 0, sending ? 1 : 0, total].join('|');
   if (k === sig) return; sig = k;
-  if (sentOver && m.photo && m.photo !== sentOver.photo) { sentOver = null; sending = false; clearTimeout(sendTimer); rawImg = null; retake = false; }   // сервер прийняв нове фото
+  if (sentOver && m.photo && m.photo !== sentOver.photo) { sentOver = null; sending = false; slowNet = false; clearTimeout(sendTimer); rawImg = null; retake = false; }   // сервер прийняв нове фото
   const err = m.note ? '<p class="err">' + esc(m.note) + '</p>' : '';
   const own = m.status !== 'none';
   // 1) знімаємо: немає прикраси або гість захотів змінити фото
@@ -181,8 +181,9 @@ function render() {
     $('send').onclick = () => {
       if (sending || Date.now() - lastSent < 800) return; sending = true; lastSent = Date.now();
       sentOver = { photo: m.photo };
-      client.send(Object.assign({ t: 'photo' }, finalPhotos())); sig = ''; render();
-      clearTimeout(sendTimer); sendTimer = setTimeout(() => { if (sending) { sending = false; sig = ''; render(); } }, 12000);   // якщо відповіді немає (помилка), даємо спробувати ще раз
+      const shots = finalPhotos(); if (slowNet) delete shots.big;
+      client.send(Object.assign({ t: 'photo' }, shots)); sig = ''; render();
+      clearTimeout(sendTimer); sendTimer = setTimeout(() => { if (sending) { sending = false; slowNet = true; sig = ''; render(); } }, 12000);   // якщо відповіді немає (помилка), даємо спробувати ще раз
     };
     $('again').onclick = () => { rawImg = null; sending = false; sentOver = null; clearTimeout(sendTimer); retake = true; sig = ''; render(); };
     return;
