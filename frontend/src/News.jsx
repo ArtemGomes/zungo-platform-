@@ -10,8 +10,11 @@ function NewsLink({ item, className, onClick }) {
   return <a className={className} href={item.linkUrl} onClick={onClick} {...(outside && { target: '_blank', rel: 'noopener' })}>{item.linkText}</a>
 }
 
+const updates = (n) => `${n} ${{ one: 'оновлення', few: 'оновлення' }[new Intl.PluralRules('uk').select(n)] || 'оновлень'}`
+
 // Вікно посередині: решта сайту затемнена й не натискається (рідний <dialog>).
-function NewsDialog({ item, onClose }) {
+// Одна новина займає все вікно; кілька: головна (найсвіжіша з картинкою) зверху, решта списком, який гортається.
+function NewsDialog({ items, total = items.length, onClose }) {
   const ref = useRef(null)
   useEffect(() => {
     const dialog = ref.current
@@ -20,35 +23,48 @@ function NewsDialog({ item, onClose }) {
     document.documentElement.style.overflow = 'hidden'
     return () => { document.documentElement.style.overflow = overflow; dialog.close() }
   }, [])
+  const main = items.find((n) => n.image) || items[0]
+  const rest = items.filter((n) => n !== main)
+  const many = rest.length > 0
+  const Title = many ? 'h3' : 'h2'
   return (
     <dialog ref={ref} className="news-dialog" aria-labelledby="news-title" onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => { if (e.target === ref.current) onClose() }}>
       <div className="news-window">
-        {item.image && <img src={item.image} alt="" width="960" height="540" />}
-        <div className="news-copy">
-          <h2 id="news-title" tabIndex={-1} autoFocus>{item.title}</h2>
-          <p>{item.text}</p>
-          <div className="news-actions">
-            <NewsLink item={item} className="primary-button" onClick={onClose} />
-            <button className={item.linkText ? 'news-close' : 'primary-button'} type="button" onClick={onClose}>{item.linkText ? 'Закрити' : 'Зрозуміло'}</button>
+        {many && <header><h2 id="news-title" tabIndex={-1} autoFocus>Що нового</h2><span>{updates(total)}</span></header>}
+        <div className="news-scroll" tabIndex={many ? 0 : undefined} role={many ? 'region' : undefined} aria-label={many ? 'Список оновлень' : undefined}>
+          {main.image && <img src={main.image} alt="" width="960" height="540" />}
+          <div className="news-copy">
+            <Title className="news-main" {...(!many && { id: 'news-title', tabIndex: -1, autoFocus: true })}>{main.title}</Title>
+            <p>{main.text}</p>
+            {many && <NewsLink item={main} className="primary-button" onClick={onClose} />}
           </div>
+          {many && <ul className="news-rest">
+            {rest.map((n) => <li key={n.id}><h3>{n.title}</h3><p>{n.text}</p><NewsLink item={n} className="news-inline" onClick={onClose} /></li>)}
+            {total > items.length && <li><a className="news-inline" href="#news" onClick={onClose}>Ще {updates(total - items.length)}</a></li>}
+          </ul>}
+        </div>
+        <div className="news-actions">
+          {!many && <NewsLink item={main} className="primary-button" onClick={onClose} />}
+          <button className={!many && main.linkText ? 'news-close' : many ? 'news-close wide' : 'primary-button'} type="button" onClick={onClose}>{!many && main.linkText ? 'Закрити' : 'Зрозуміло'}</button>
         </div>
       </div>
     </dialog>
   )
 }
 
-// Показує ведучому найсвіжішу новину один раз на акаунт. quiet: зараз не час (оплата, адмінка, робочі сторінки).
+// Показує ведучому все, що вийшло після його останнього перегляду; пам'ятає сервер, тож на іншому пристрої не повториться.
+// quiet: зараз не час (оплата, адмінка, робочі сторінки).
 export function NewsPopup({ user, quiet }) {
-  const [item, setItem] = useState(null)
+  const [news, setNews] = useState(null)
   const id = user?.id
   useEffect(() => {
     if (!id) return undefined
     let alive = true
-    api('/api/news/unseen').then((r) => { if (alive) setItem(r.ok ? r.data.item : null) })
-    return () => { alive = false; setItem(null) }
+    api('/api/news/unseen').then((r) => { if (alive && r.ok && r.data.items.length) setNews(r.data) })
+    return () => { alive = false; setNews(null) }
   }, [id])
-  if (!item || quiet) return null
-  return <NewsDialog item={item} onClose={() => { setItem(null); api('/api/news/seen', { method: 'POST', body: { id: item.id } }) }} />
+  if (!news || quiet) return null
+  return <NewsDialog items={news.items} total={news.total} onClose={() => { setNews(null); api('/api/news/seen', { method: 'POST', body: { id: news.items[0].id } }) }} />
 }
 
 // Сторінка «Що нового».
@@ -100,7 +116,7 @@ function NewsForm({ value, onChange, onSubmit, busy, submit }) {
 function NewsCard({ item, busy, onSend, onPreview }) {
   const [draft, setDraft] = useState(null)
   const path = `/api/admin/news/${item.id}`
-  const publish = () => window.confirm('Опублікувати? Вікно з новиною один раз побачить кожен ведучий, який зайде на сайт.') && onSend(`${path}/publish`, 'POST', undefined, 'Новину опубліковано.')
+  const publish = () => window.confirm('Опублікувати? Новину один раз побачить кожен ведучий, який зайде на сайт.') && onSend(`${path}/publish`, 'POST', undefined, 'Новину опубліковано.')
   const remove = () => window.confirm(`Видалити новину «${item.title}» назавжди?`) && onSend(path, 'DELETE', undefined, 'Новину видалено.')
   return (
     <li className={`ref-card${item.publishedAt ? '' : ' off'}`}>
@@ -148,13 +164,13 @@ export function NewsPanel() {
   return (
     <>
       <h1>Новини</h1>
-      <p className="page-intro">Кожен ведучий побачить найсвіжішу опубліковану новину один раз, коли зайде на сайт. Усі новини лишаються на сторінці <a className="news-inline" href="#news">«Що нового»</a>.</p>
+      <p className="page-intro">Коли ведучий заходить на сайт, вікно показує йому всі новини, яких він ще не бачив, по одному разу. Усі вони лишаються на сторінці <a className="news-inline" href="#news">«Що нового»</a>.</p>
       <NewsForm value={draft} onChange={setDraft} busy={busy} submit="Зберегти чернетку" onSubmit={async () => { if (await send('/api/admin/news', 'POST', draft, 'Чернетку збережено. Перегляньте вікно й опублікуйте, коли будете готові.')) setDraft(EMPTY) }} />
       {message && <p className={`form-message ${message.type}`} role={message.type === 'error' ? 'alert' : 'status'} style={{ marginTop: 16 }}>{message.text}</p>}
       {news === null ? !message && <p className="empty">Завантаження…</p> : news.length === 0
         ? <p className="empty">Новин ще немає.</p>
         : <ul className="admin-list">{news.map((n) => <NewsCard key={n.id} item={n} busy={busy} onSend={send} onPreview={setPreview} />)}</ul>}
-      {preview && <NewsDialog item={preview} onClose={() => setPreview(null)} />}
+      {preview && <NewsDialog items={[preview]} onClose={() => setPreview(null)} />}
     </>
   )
 }

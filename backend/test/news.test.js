@@ -15,11 +15,13 @@ function fakePrisma() {
     { id: "boss", email: "b@x.com", status: "ACTIVE", emailVerifiedAt: old, createdAt: old, newsSeenAt: null },
   ];
   const news = []; let seq = 0;
+  const match = (where) => (n) => !where || (n.publishedAt && !(n.publishedAt <= where.publishedAt.gt));
   return { users, news,
     user: { findUnique: async ({ where }) => users.find((u) => u.id === where.id) || null, update: async ({ where, data }) => Object.assign(users.find((u) => u.id === where.id), data) },
     device: { findUnique: async () => ({ id: "d", userId: "host", status: "ACTIVE", lastSeenAt: new Date() }), update: async () => ({}), updateMany: async () => ({ count: 0 }) },
     siteNews: {
-      findMany: async ({ where, orderBy, take }) => { const k = Object.keys(orderBy)[0]; return news.filter((n) => !where || n.publishedAt).sort((a, b) => b[k] - a[k]).slice(0, take); },
+      findMany: async ({ where, orderBy, take }) => { const k = Object.keys(orderBy)[0]; return news.filter(match(where)).sort((a, b) => b[k] - a[k]).slice(0, take); },
+      count: async ({ where }) => news.filter(match(where)).length,
       findUnique: async ({ where }) => news.find((n) => n.id === where.id) || null,
       create: async ({ data }) => { const n = { id: `n${++seq}`, image: null, publishedAt: null, createdAt: new Date(Date.now() + seq), ...data }; news.push(n); return n; },
       update: async ({ where, data }) => Object.assign(news.find((n) => n.id === where.id), data),
@@ -45,14 +47,14 @@ test("новини: чернетку ніхто не бачить, опублі�
   assert.equal((await call(null, "GET", "/api/news/unseen")).status, 401);
   const { status, news: [n] } = await call("boss", "POST", "/api/admin/news", item);
   assert.equal(status, 201);
-  assert.equal((await call("host", "GET", "/api/news/unseen")).item, null);
+  assert.equal((await call("host", "GET", "/api/news/unseen")).total, 0);
   assert.deepEqual((await call(null, "GET", "/api/news")).news, []);
 
   await call("boss", "POST", `/api/admin/news/${n.id}/publish`);
   assert.equal((await call(null, "GET", "/api/news")).news[0].title, "Нова гра");
-  assert.equal((await call("host", "GET", "/api/news/unseen")).item.id, n.id);
+  assert.equal((await call("host", "GET", "/api/news/unseen")).items[0].id, n.id);
   await call("host", "POST", "/api/news/seen", { id: n.id });
-  assert.equal((await call("host", "GET", "/api/news/unseen")).item, null);
+  assert.equal((await call("host", "GET", "/api/news/unseen")).total, 0);
 
   const at = prisma.news[0].publishedAt;
   await call("boss", "PUT", `/api/admin/news/${n.id}`, { ...item, title: "Нова гра вже тут" });
@@ -60,7 +62,24 @@ test("новини: чернетку ніхто не бачить, опублі�
 
   // Хто зареєструвався після новини, вікна не бачить.
   Object.assign(prisma.users[0], { newsSeenAt: null, createdAt: new Date(at.getTime() + 1000) });
-  assert.equal((await call("host", "GET", "/api/news/unseen")).item, null);
+  assert.equal((await call("host", "GET", "/api/news/unseen")).total, 0);
+}));
+
+test("новини: показуємо все, що вийшло після останнього перегляду, і рахуємо решту", () => run(async (call, prisma) => {
+  const day = (d) => new Date(Date.UTC(2026, 11, d));
+  const add = (d) => prisma.news.push({ id: `d${d}`, title: `${d}`, text: "t", publishedAt: day(d), createdAt: day(d) });
+  const unseen = async () => { const r = await call("host", "GET", "/api/news/unseen"); return [r.items.map((n) => n.id).join(), r.total]; };
+  add(5); add(6); add(7);
+  assert.deepEqual(await unseen(), ["d7,d6,d5", 3]);
+  await call("host", "POST", "/api/news/seen", { id: "d7" });
+  assert.deepEqual(await unseen(), ["", 0]);
+  add(8);
+  assert.deepEqual(await unseen(), ["d8", 1], "лише нове");
+  await call("host", "POST", "/api/news/seen", { id: "d5" });
+  assert.deepEqual(await unseen(), ["d8", 1], "старіша новина не повертає і не ховає інших");
+  for (let d = 9; d < 34; d++) add(d);
+  const r = await call("host", "GET", "/api/news/unseen");
+  assert.deepEqual([r.items.length, r.total], [20, 26]);
 }));
 
 test("новини: керує лише адміністратор, а посилання веде тільки на сайт або https", () => run(async (call) => {
@@ -75,8 +94,9 @@ test("новини: керує лише адміністратор, а поси�
   assert.equal((await call("boss", "DELETE", "/api/admin/news/none")).status, 404);
 }));
 
-test("перша новина: картинка є на сайті", () => {
+test("перші новини: картинка є на сайті", () => {
   const sql = fs.readFileSync(path.join(__dirname, "../prisma/migrations/20261225000500_site_news/migration.sql"), "utf8");
-  const [, image] = /'(\/news\/[^']+)'/.exec(sql);
-  assert.ok(fs.existsSync(path.join(__dirname, "../../frontend/public", image)));
+  const images = [...sql.matchAll(/'(\/news\/[^']+)'/g)];
+  assert.ok(images.length);
+  for (const [, image] of images) assert.ok(fs.existsSync(path.join(__dirname, "../../frontend/public", image)), image);
 });

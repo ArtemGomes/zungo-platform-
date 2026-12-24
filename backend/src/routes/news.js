@@ -16,6 +16,7 @@ const newsSchema = z.object({
 }).refine((n) => Boolean(n.linkText) === Boolean(n.linkUrl), "Для кнопки потрібні і напис, і посилання");
 
 const view = (n) => ({ id: n.id, title: n.title, text: n.text, linkText: n.linkText, linkUrl: n.linkUrl, image: n.image, publishedAt: n.publishedAt });
+const MAX_UNSEEN = 20; // решта є на сторінці «Що нового»
 const published = (prisma, take) => prisma.siteNews.findMany({ where: { publishedAt: { not: null } }, orderBy: { publishedAt: "desc" }, take });
 
 function createNewsRouter({ prisma, jwtSecret }) {
@@ -27,14 +28,16 @@ function createNewsRouter({ prisma, jwtSecret }) {
     res.json({ news: (await published(prisma, 50)).map(view) });
   });
 
-  // Найсвіжіша новина, якої людина ще не бачила. Те, що вийшло до її реєстрації, для неї не нове.
+  // Усе, що вийшло після останнього перегляду. Те, що вийшло до реєстрації, для людини не нове.
   router.get("/unseen", requireAuth, async (req, res) => {
     res.set("Cache-Control", "no-store");
-    const [last] = await published(prisma, 1);
-    const seen = Math.max(new Date(req.user.newsSeenAt || 0), new Date(req.user.createdAt));
-    res.json({ item: last && last.publishedAt > seen ? view(last) : null });
+    const since = new Date(Math.max(new Date(req.user.newsSeenAt || 0), new Date(req.user.createdAt)));
+    const where = { publishedAt: { gt: since } };
+    const [items, total] = await Promise.all([prisma.siteNews.findMany({ where, orderBy: { publishedAt: "desc" }, take: MAX_UNSEEN }), prisma.siteNews.count({ where })]);
+    res.json({ items: items.map(view), total });
   });
 
+  // id: найсвіжіша з показаних новин. Разом із нею прочитаними стають усі попередні.
   router.post("/seen", requireAuth, async (req, res) => {
     const item = await prisma.siteNews.findUnique({ where: { id: String(req.body?.id || "") } });
     const at = item?.publishedAt;
