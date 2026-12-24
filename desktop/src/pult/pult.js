@@ -101,7 +101,9 @@ function ask(text) {
 }
 $('ask').onclick = (e) => { if (e.target.value) $('ask').close(e.target.value); };
 
-const KEYS = { KeyV: () => take(), KeyB: toggleBlack, KeyL: toggleSplash, KeyM: toggleMute };
+// V лише виводить. Гру запускає тільки кнопка: зайве натискання V не має почати оплачений день.
+const takeByKey = () => { if (!isGame(prev) || runs.has(prev)) return take(); $('take').classList.remove('nudge'); void $('take').offsetWidth; $('take').classList.add('nudge'); };
+const KEYS = { KeyV: takeByKey, KeyB: toggleBlack, KeyL: toggleSplash, KeyM: toggleMute };
 const STEP = { ' ': ' ', Enter: 'Enter', ArrowRight: 'ArrowRight', ArrowLeft: 'ArrowLeft', PageDown: 'PageDown', PageUp: 'PageUp' };
 addEventListener('keydown', (e) => {
   const at = e.target;
@@ -147,6 +149,7 @@ function paint(taken) {
   setup.hidden = !r; setup.textContent = prev === 'dj' ? 'Налаштувати екран' : 'Налаштувати гру';
   $('take').disabled = false;
   $('take').firstElementChild.textContent = prev === 'splash' || r ? 'Вивести' : prev === 'dj' ? 'Відкрити' : 'Запустити';
+  $('take').lastElementChild.hidden = isGame(prev) && !r;
   $('fade').textContent = opts.fade ? 'Плавно, 0,5 с' : 'Перехід одразу';
   $('black').setAttribute('aria-pressed', black); $('black').disabled = !live;
   $('splash').setAttribute('aria-pressed', live === 'splash'); $('mute').setAttribute('aria-pressed', mute);
@@ -239,7 +242,7 @@ function paintGame(only) {
   const r = runs.get(id), blank = (sig, text, ...buttons) => { patch($('ptabs'), []); patch($('pfoot'), []); patch($('pmain'), [{ id: 'blank' + sig, build: () => { const d = h('div', 'blank'); d.append(h('p', '', text), ...buttons); return d; } }]); };
   $('note').textContent = r && r.state && Date.now() - r.heard > 5000 ? 'Немає зв’язку з грою. Підключаюсь знову.' : r && r.state && typeof r.state.demoLeft === 'number' ? 'Демо: залишилось ' + Math.floor(r.state.demoLeft / 60) + ':' + String(r.state.demoLeft % 60).padStart(2, '0') : '';
   if (!id) return blank('none', 'Тут з’являться кнопки гри: старт, відповідь, рейтинг, гравці. Виберіть гру серед сцен.');
-  if (!r) return blank('off' + id, 'Гру ще не запущено. Натисніть «Запустити»: гості її не побачать, доки не натиснете «Вивести».');
+  if (!r) return blank('off' + id, 'Гру ще не запущено. Клацніть «Запустити»: гості її не побачать, доки не натиснете «Вивести».');
   if (!r.state) return blank('set' + id, 'Гра чекає на ваші налаштування.', key('Налаштувати гру', 'main', () => open(id, true)));
   const x = { laptop: true, send: (m) => send(r, m), cmd: (what, more) => send(r, { t: 'cmd', do: what, ...more }), ask: async (text, fn) => { if (await ask(text)) fn(); }, paint: () => paintGame() };
   const look = () => PULT.games[id].view(r.state, r.ui || {}, x);

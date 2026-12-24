@@ -59,5 +59,6 @@ button{touch-action:auto}:focus-visible{outline:2px solid #c4a7ff;outline-offset
 #edit{display:grid;gap:12px}#edit .photo{display:flex;gap:8px;flex-wrap:wrap}#sMsg:empty{display:none}
 .sw4{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.sw4 button{height:44px;border-radius:7px;border:2px solid #3d3953;font-size:12px;font-weight:600}.sw4 button[aria-checked=true]{border-color:#c4a7ff}
 dialog{margin:auto;background:#2a2738;color:#ece9f6;border:1px solid #4a4563;border-radius:12px;padding:20px;max-width:420px;font-size:16px}dialog::backdrop{background:rgb(0 0 0/.55)}dialog div{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+@keyframes nudge{50%{background:#ece9f6;color:#1d1b28}}.nudge{animation:nudge .35s 2}
 @media (max-height:780px){.docks{grid-template-columns:340px minmax(0,1fr) 280px}.sc p{font-size:12px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
