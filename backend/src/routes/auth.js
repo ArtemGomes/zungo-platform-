@@ -222,12 +222,21 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
     }) });
   });
 
-  // Історія сесій: кожен запуск гри ведучим.
+  // Історія сесій: кожен запуск гри ведучим. Для «Гучних перегонів» ще й заїзди: скільки тривали і скільки було гравців.
   router.get("/sessions", requireAuth, async (req, res) => {
     const rows = await prisma.auditLog.findMany({ where: { userId: req.user.id, action: "game.room_created" }, orderBy: { createdAt: "desc" }, take: 100 });
+    const finished = await prisma.auditLog.findMany({ where: { userId: req.user.id, action: "game.race_finished" }, orderBy: { createdAt: "desc" }, take: 300 });
+    const races = new Map(); // id запуску -> заїзди від першого до останнього
+    for (const f of finished) {
+      const m = f.metadata || {};
+      if (!m.room || !m.sec) continue; // записи до появи цієї статистики
+      // Код кімнати з часом може повторитись, тому беремо найближчий запуск перед фінішем.
+      const s = rows.find((r) => r.metadata?.room === m.room && r.metadata?.game === m.game && r.createdAt <= f.createdAt);
+      if (s) races.set(s.id, [{ sec: m.sec, players: m.players || 0 }, ...(races.get(s.id) || [])]);
+    }
     res.json({ sessions: rows.map((r) => {
       const m = r.metadata || {};
-      return { id: r.id, game: GAME_NAMES[m.game] || m.game || "Гра", demo: Boolean(m.demo), at: r.createdAt };
+      return { id: r.id, game: GAME_NAMES[m.game] || m.game || "Гра", demo: Boolean(m.demo), at: r.createdAt, races: races.get(r.id) || [] };
     }) });
   });
 

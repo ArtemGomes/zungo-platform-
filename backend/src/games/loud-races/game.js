@@ -2,7 +2,7 @@
 // Гравці надсилають лише число 0..1 (рівень гучності), звук ніде не записується.
 const crypto = require("crypto");
 
-const SPEED = 0.045;       // частка траси за секунду на повній гучності: безперервний крик — фініш за ~23 с
+const SPEED = 0.03;        // частка траси за секунду на повній гучності: безперервний крик — фініш за ~34 с
 const COUNTDOWN_MS = 4000; // відлік перед стартом
 
 function dropOffline(r, afterMs) {
@@ -11,7 +11,7 @@ function dropOffline(r, afterMs) {
 }
 function resetRoom(r) {
   dropOffline(r, 0);
-  r.phase = "lobby"; r.winner = null; r.ranking = [];
+  r.phase = "lobby"; r.winner = null; r.ranking = []; r.sec = 0;
   for (const p of r.players.values()) { p.pos = 0; p.sm = 0; p.level = 0; }
 }
 function rank(r) {
@@ -22,7 +22,7 @@ module.exports = {
   id: "loud-races",
   maxPlayers: 200,
 
-  createState: () => ({ phase: "lobby", cdEnd: 0, raceStart: 0, winner: null, ranking: [] }),
+  createState: () => ({ phase: "lobby", cdEnd: 0, raceStart: 0, sec: 0, winner: null, ranking: [] }),
   createPlayer: () => ({ level: 0, sm: 0, pos: 0 }),
   joinedInfo: (r) => ({ phase: r.phase }),
 
@@ -65,7 +65,8 @@ module.exports = {
       if (finished.length) {
         r.phase = "done"; r.ranking = rank(r);
         r.winner = r.ranking[0];
-        api.emit({ type: "race_finished", userId: r.hostUserId, players: [...r.players.values()].filter((p) => !p.bot).length });
+        r.sec = Math.round((now - r.raceStart) / 1000);
+        api.emit({ type: "race_finished", userId: r.hostUserId, room: r.id, sec: r.sec, players: [...r.players.values()].filter((p) => !p.bot).length });
       }
     }
     return false;
@@ -74,7 +75,7 @@ module.exports = {
   hostState(r, now) {
     return {
       phase: r.phase, cd: Math.max(0, Math.ceil((r.cdEnd - now) / 1000)),
-      winner: r.winner, ranking: r.phase === "done" ? r.ranking : [],
+      winner: r.winner, sec: r.sec, ranking: r.phase === "done" ? r.ranking : [],
       players: [...r.players.values()].map((p) => ({ id: p.id, name: p.name, hue: p.hue, pos: +p.pos.toFixed(4),
         lvl: +p.sm.toFixed(2), bot: p.bot, on: p.bot || !!p.ws })),
     };
