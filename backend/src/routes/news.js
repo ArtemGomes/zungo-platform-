@@ -9,13 +9,14 @@ const optional = (max, long) => z.string().trim().max(max, long).nullish().trans
 // Лише сторінки цього сайту (#cabinet, /games/…) або https.
 const LINK = /^(#[\w-]|\/(?![/\\])|https:\/\/[^\s/])\S*$/;
 const newsSchema = z.object({
+  kind: z.enum(["GAME", "FEATURE", "FIX", "IMPORTANT"], { error: "Оберіть мітку новини" }),
   title: text(80, "Напишіть заголовок", "Заголовок занадто довгий: до 80 символів"),
   text: text(600, "Напишіть текст новини", "Текст занадто довгий: до 600 символів"),
   linkText: optional(40, "Напис на кнопці занадто довгий: до 40 символів"),
   linkUrl: optional(500, "Посилання занадто довге").refine((v) => !v || LINK.test(v), "Посилання має починатися з https:// або з # чи / для сторінки сайту"),
 }).refine((n) => Boolean(n.linkText) === Boolean(n.linkUrl), "Для кнопки потрібні і напис, і посилання");
 
-const view = (n) => ({ id: n.id, title: n.title, text: n.text, linkText: n.linkText, linkUrl: n.linkUrl, image: n.image, publishedAt: n.publishedAt });
+const view = (n) => ({ id: n.id, kind: n.kind, title: n.title, text: n.text, linkText: n.linkText, linkUrl: n.linkUrl, image: n.image, publishedAt: n.publishedAt });
 const MAX_UNSEEN = 20; // решта є на сторінці «Що нового»
 const published = (prisma, take) => prisma.siteNews.findMany({ where: { publishedAt: { not: null } }, orderBy: { publishedAt: "desc" }, take });
 

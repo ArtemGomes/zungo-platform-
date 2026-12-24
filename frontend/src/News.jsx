@@ -4,6 +4,9 @@ import './News.css'
 
 const fmtDay = (value) => new Date(value).toLocaleDateString('uk-UA', { dateStyle: 'long' })
 
+const KINDS = { GAME: 'Нова гра', FEATURE: 'Нова можливість', FIX: 'Виправлення', IMPORTANT: 'Важливо' }
+const NewsTag = ({ kind }) => <span className={`news-tag ${kind.toLowerCase()}`}>{KINDS[kind]}</span>
+
 function NewsLink({ item, className, onClick }) {
   if (!item.linkText || !item.linkUrl) return null
   const outside = item.linkUrl.startsWith('https://')
@@ -34,12 +37,13 @@ function NewsDialog({ items, total = items.length, onClose }) {
         <div className="news-scroll" tabIndex={many ? 0 : undefined} role={many ? 'region' : undefined} aria-label={many ? 'Список оновлень' : undefined}>
           {main.image && <img src={main.image} alt="" width="960" height="540" />}
           <div className="news-copy">
+            <NewsTag kind={main.kind} />
             <Title className="news-main" {...(!many && { id: 'news-title', tabIndex: -1, autoFocus: true })}>{main.title}</Title>
             <p>{main.text}</p>
             {many && <NewsLink item={main} className="primary-button" onClick={onClose} />}
           </div>
           {many && <ul className="news-rest">
-            {rest.map((n) => <li key={n.id}><h3>{n.title}</h3><p>{n.text}</p><NewsLink item={n} className="news-inline" onClick={onClose} /></li>)}
+            {rest.map((n) => <li key={n.id}><NewsTag kind={n.kind} /><h3>{n.title}</h3><p>{n.text}</p><NewsLink item={n} className="news-inline" onClick={onClose} /></li>)}
             {total > items.length && <li><a className="news-inline" href="#news" onClick={onClose}>Ще {updates(total - items.length)}</a></li>}
           </ul>}
         </div>
@@ -85,6 +89,7 @@ export function NewsPage() {
             <li key={n.id}>
               <time dateTime={n.publishedAt}>{fmtDay(n.publishedAt)}</time>
               <div>
+                <NewsTag kind={n.kind} />
                 <h2>{n.title}</h2>
                 <p>{n.text}</p>
                 <NewsLink item={n} className="small-button" />
@@ -98,12 +103,13 @@ export function NewsPage() {
   )
 }
 
-const EMPTY = { title: '', text: '', linkText: '', linkUrl: '' }
+const EMPTY = { kind: 'FEATURE', title: '', text: '', linkText: '', linkUrl: '' }
 
 function NewsForm({ value, onChange, onSubmit, busy, submit }) {
   const set = (key) => (e) => onChange({ ...value, [key]: e.target.value })
   return (
     <form className="preview-fields promo-fields" onSubmit={(e) => { e.preventDefault(); onSubmit() }}>
+      <label>Мітка<select value={value.kind} onChange={set('kind')}>{Object.entries(KINDS).map(([kind, name]) => <option key={kind} value={kind}>{name}</option>)}</select></label>
       <label className="wide">Заголовок<input value={value.title} onChange={set('title')} maxLength={80} placeholder="Наприклад: Нова гра вже на сайті" required /></label>
       <label className="wide">Текст<textarea value={value.text} onChange={set('text')} maxLength={600} rows={4} placeholder="Два-три речення: що зʼявилося і навіщо це ведучому" required /></label>
       <label>Напис на кнопці<input value={value.linkText} onChange={set('linkText')} maxLength={40} placeholder="Необовʼязково" /></label>
@@ -120,12 +126,13 @@ function NewsCard({ item, busy, onSend, onPreview }) {
   const remove = () => window.confirm(`Видалити новину «${item.title}» назавжди?`) && onSend(path, 'DELETE', undefined, 'Новину видалено.')
   return (
     <li className={`ref-card${item.publishedAt ? '' : ' off'}`}>
+      <NewsTag kind={item.kind} />
       <h2>{item.title}<small>{item.publishedAt ? `опубліковано ${fmtDay(item.publishedAt)}` : 'чернетка'}</small></h2>
       <p>{item.text}</p>
       <div className="ref-actions">
         {!item.publishedAt && <button className="text-button" type="button" disabled={busy} onClick={publish}>Опублікувати</button>}
         <button className="text-button" type="button" onClick={() => onPreview(item)}>Переглянути вікно</button>
-        <button className="text-button" type="button" aria-expanded={Boolean(draft)} onClick={() => setDraft(draft ? null : { title: item.title, text: item.text, linkText: item.linkText || '', linkUrl: item.linkUrl || '' })}>Змінити</button>
+        <button className="text-button" type="button" aria-expanded={Boolean(draft)} onClick={() => setDraft(draft ? null : { kind: item.kind, title: item.title, text: item.text, linkText: item.linkText || '', linkUrl: item.linkUrl || '' })}>Змінити</button>
         {item.publishedAt && <button className="text-button" type="button" disabled={busy} onClick={() => onSend(`${path}/hide`, 'POST', undefined, 'Новину сховано.')}>Сховати</button>}
         <button className="text-button" type="button" disabled={busy} onClick={remove}>Видалити</button>
       </div>

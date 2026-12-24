@@ -41,7 +41,7 @@ async function run(fn) {
   };
   try { await fn(call, prisma); } finally { server.close(); }
 }
-const item = { title: "Нова гра", text: "Спробуйте її на святі.", linkText: "До ігор", linkUrl: "#games" };
+const item = { kind: "GAME", title: "Нова гра", text: "Спробуйте її на святі.", linkText: "До ігор", linkUrl: "#games" };
 
 test("новини: чернетку ніхто не бачить, опубліковану ведучий бачить один раз", () => run(async (call, prisma) => {
   assert.equal((await call(null, "GET", "/api/news/unseen")).status, 401);
@@ -51,7 +51,7 @@ test("новини: чернетку ніхто не бачить, опублі�
   assert.deepEqual((await call(null, "GET", "/api/news")).news, []);
 
   await call("boss", "POST", `/api/admin/news/${n.id}/publish`);
-  assert.equal((await call(null, "GET", "/api/news")).news[0].title, "Нова гра");
+  assert.equal((await call(null, "GET", "/api/news")).news[0].kind, "GAME");
   assert.equal((await call("host", "GET", "/api/news/unseen")).items[0].id, n.id);
   await call("host", "POST", "/api/news/seen", { id: n.id });
   assert.equal((await call("host", "GET", "/api/news/unseen")).total, 0);
@@ -89,6 +89,7 @@ test("новини: керує лише адміністратор, а поси�
   for (const linkUrl of ["javascript:alert(1)", "http://x.com", "//x.com", "/\\x.com", "https://", "x"]) assert.equal(await send({ linkUrl }), 400, linkUrl);
   for (const linkUrl of ["https://t.me/x", "/games/loud-races/host.html", "#cabinet?tab=telegram"]) assert.equal(await send({ linkUrl }), 201, linkUrl);
   assert.equal(await send({ title: " " }), 400);
+  for (const kind of [undefined, "OTHER"]) assert.equal(await send({ kind }), 400, "мітка обовʼязкова");
   assert.equal(await send({ linkText: "" }), 400, "посилання без напису");
   assert.equal(await send({ linkText: "", linkUrl: "" }), 201);
   assert.equal((await call("boss", "DELETE", "/api/admin/news/none")).status, 404);
