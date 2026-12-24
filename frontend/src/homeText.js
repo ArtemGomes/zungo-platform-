@@ -66,7 +66,7 @@ export const T = {
       ['Як оплатити доступ?', 'Напишіть нам на пошту або в Telegram — надішлемо реквізити. Після оплати відкриємо доступ вручну, зазвичай це швидко.'],
       ['Чи можна повернути кошти?', 'Так, у випадках, описаних в Умовах (розділ про відмову й повернення). Якщо день доступу ще не запускали — повернемо повну суму.'],
     ] },
-    foot: { support: 'Підтримка', terms: 'Умови', privacy: 'Конфіденційність' },
+    foot: { news: 'Що нового', support: 'Підтримка', terms: 'Умови', privacy: 'Конфіденційність' },
     join: {
       title: 'Гостям потрібен тільки телефон', intro: 'Нічого встановлювати й реєструватися не треба: гості сканують QR-код і вводять ім’я. Ми перевіряли кімнати до 200 гравців.',
       codeLabel: 'Маєш код гри? Приєднуйся',
@@ -111,7 +111,7 @@ export const T = {
       ['How do I pay for access?', 'Write to us by e-mail or Telegram and we will send payment details. Access is opened manually after payment, usually quickly.'],
       ['Can I get a refund?', 'Yes, in the cases described in the Terms (the withdrawal and refund section). If a day pass has not been launched yet, we refund in full.'],
     ] },
-    foot: { support: 'Support', terms: 'Terms', privacy: 'Privacy' },
+    foot: { news: 'What’s new', support: 'Support', terms: 'Terms', privacy: 'Privacy' },
     join: {
       title: 'Guests only need a phone', intro: 'Nothing to install and no sign-up: guests scan a QR code and enter a name. We have tested rooms of up to 200 players.',
       codeLabel: 'Have a game code? Join in',
