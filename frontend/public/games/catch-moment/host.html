@@ -76,7 +76,8 @@ h1{font-family:var(--display);font-size:clamp(26px,4vw,72px);line-height:1.05;te
 .confetti{position:fixed;top:-5vh;width:.9vw;height:1.4vw;z-index:5;animation:fall linear forwards;pointer-events:none}
 @keyframes fall{to{transform:translateY(115vh) rotate(720deg)}}
 /* ---- екран для гостей: лише гра ---- */
-.fh-show #bar,.fh-show #drawer,.fh-show .hostonly{display:none}
+.fh-show #bar,.fh-show #drawer,.fh-show .hostonly,.fh-show .rpkeys{display:none}
+.fh-show .rpair{bottom:0}
 .fh-show #view{bottom:0;padding-bottom:2vh}
 .fh-show #final{overflow:hidden}
 /* ---- панель управління ---- */
@@ -103,6 +104,7 @@ h1{font-family:var(--display);font-size:clamp(26px,4vw,72px);line-height:1.05;te
 #toast{position:fixed;left:50%;top:3vh;transform:translateX(-50%);background:#1b2150;border:1px solid var(--flash);padding:.5em 1.2em;border-radius:99px;z-index:30;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.on{opacity:1}
 </style>
+<link rel="stylesheet" href="repeat.css">
 </head>
 <body>
 <div id="view"></div>
@@ -110,29 +112,34 @@ h1{font-family:var(--display);font-size:clamp(26px,4vw,72px);line-height:1.05;te
 <div id="bar"><div class="info" id="info"></div><div id="acts"></div><div class="right"><button id="bSound" title="Звук (S)">🔊</button><button id="bFs" title="На весь екран (F)">⛶</button><button id="bHome" title="Вийти на головну сторінку">← На головну</button><button id="bSet" title="Налаштування та слова (H)">⚙ Слова</button></div></div>
 <div id="drawer">
   <h3>Налаштування</h3>
-  <label for="secs">Скільки секунд на селфі</label>
-  <select id="secs"></select>
-  <label for="maxp">Скільки гравців може зайти (2–200)</label>
-  <input id="maxp" type="number" min="2" max="200" step="1">
-  <label for="elim">Хто вибуває після раунду</label>
-  <select id="elim"><option value="last">Останній, хто надіслав фото (я можу змінити)</option><option value="manual">Лише ті, кого я відмічу сам (і хто не встиг)</option></select>
   <label for="mode">Як гості дізнаються завдання</label>
   <select id="mode">
     <option value="song">Пісня — слово ховаю, гості вгадують самі</option>
     <option value="emoji">Смайлик — показую емодзі предмета на екрані й у телефоні</option>
     <option value="text">Текст — пишу завдання, воно показується на екрані й у телефоні</option>
+    <option value="photo">Повтори фото — показую свій приклад, гості знімають таке саме</option>
   </select>
+  <div id="photoSet" hidden></div>
+  <label for="secs" class="songOnly">Скільки секунд на селфі</label>
+  <select id="secs" class="songOnly"></select>
+  <label for="maxp">Скільки гравців може зайти (2–200)</label>
+  <input id="maxp" type="number" min="2" max="200" step="1">
+  <div class="songOnly">
+  <label for="elim">Хто вибуває після раунду</label>
+  <select id="elim"><option value="last">Останній, хто надіслав фото (я можу змінити)</option><option value="manual">Лише ті, кого я відмічу сам (і хто не встиг)</option></select>
   <h3 id="trigsHead" style="margin-top:22px">Слова-підказки</h3>
   <p id="modeHelp"></p>
   <label for="tCount">Скільки раундів (1–6)</label>
   <select id="tCount"></select>
   <div id="trigs"></div>
   <div style="display:flex;gap:8px;margin-top:10px"><button id="tReset">Стандартні</button></div>
+  </div>
   <button id="dClose" style="margin-top:18px;width:100%" class="go">Готово</button>
 </div>
 <script src="../_shared/qrcode.js"></script>
 <script src="../_shared/funhost-game.js"></script>
 <script src="defaults.js"></script>
+<script src="repeat-host.js"></script>
 <script src="../_shared/bar-toggle.js"></script>
 <script>FunHostBar({ el: '#bar', game: "moment", css: "body.fh-nobar #drawer{bottom:0}#drawer{transition:transform .25s,bottom .25s}" });</script>
 <script>
@@ -144,8 +151,10 @@ try { const s = JSON.parse(localStorage.getItem('fh_moment_settings') || 'null')
 let trig = null, rset = 0, S = null, sound = true, started = false;
 const save = () => { if (FunHost.show) return; try { localStorage.setItem('fh_moment_settings', JSON.stringify(settings)); } catch (e) {} };
 
-const host = FunHost.host({ game: 'catch-moment', title: 'Лови мить', manual: true, hello: () => ({ settings }), onState, onCmd: (m) => { if (m.do === 'sound') $('bSound').click(); }, onRoom: (m, url) => { window.__url = url; paintQr(); }, onShare: (x) => { sound = x.sound; const f = $('final'); if (f) f.scrollTop = x.scroll * (f.scrollHeight - f.clientHeight); } });
-FunHost.share({ sound, scroll: 0 });
+const host = FunHost.host({ game: 'catch-moment', title: 'Лови мить', manual: true, hello: () => ({ settings }), onState, onCmd: (m) => { if (m.do === 'sound') $('bSound').click(); if (m.do === 'save') Repeat.save(); if (m.do === 'examples') drawer(true); if (m.do === 'pair') Repeat.show(m.v); }, onRoom: (m, url) => { window.__url = url; paintQr(); if (fromDrawer) { fromDrawer = false; push(); host.send({ t: 'examples' }); } },
+  onShare: (x) => { sound = x.sound; Repeat.follow(x.pair); const f = $('final'); if (f) f.scrollTop = x.scroll * (f.scrollHeight - f.clientHeight); } });
+FunHost.share({ sound, scroll: 0, pair: null });
+let fromDrawer = false, pushedAt = 0; // кімната могла лишитися з минулого разу: віддаємо їй щойно обрані налаштування
 function start() { started = true; host.connect(); }
 
 // ---------- звук ----------
@@ -171,11 +180,18 @@ function pol(shot, label, w, i, opt) {
 }
 function chips(list) { const d = el('div', 'chips'); list.forEach((x) => { const c = el('div', 'chip' + (x.on === false ? ' off' : '')); const i = el('i'); i.style.background = hue(x.hue || 200); c.append(i, document.createTextNode(x.name)); d.append(c); }); return d; }
 
+// Гості бачать те саме місце галереї, що й ведучий.
+const shareScroll = (f) => { f.onscroll = () => FunHost.share({ scroll: f.scrollTop / Math.max(1, f.scrollHeight - f.clientHeight) }); };
+
 // ---------- відмальовування ----------
 let sig = '', seen = new Set(), lastPhase = '';
 function onState(m) {
   S = m; if (m.trig != null && trig == null) trig = m.trig;
   if (m.rset !== rset) { rset = m.rset; settings = JSON.parse(JSON.stringify(m.settings)); trig = m.trig; save(); if ($('drawer').classList.contains('open')) renderDrawer(); } // змінено з телефона
+  // Перейти до «Повтори фото» чи назад посеред гри сервер не дає: тоді лишаємо режим, який справді йде.
+  if ((m.settings.mode === 'photo') !== (settings.mode === 'photo') && Date.now() - pushedAt > 1500) { settings = JSON.parse(JSON.stringify(m.settings)); save(); toast('Спершу завершіть цю гру, потім змінюйте режим'); if ($('drawer').classList.contains('open')) renderDrawer(); }
+  if (m.mode === 'photo') { sig = ''; return Repeat.state(m); }
+  Repeat.off();
   const key = JSON.stringify([m.settings && m.settings.maxPlayers, m.phase, m.round, m.lobby, m.alive, m.slots, m.waiting, m.judge, m.lastOut, m.winners, m.gallery && m.gallery.length, m.fav, m.trigInfo, m.count]);
   if (key !== sig) { const prev = sig; sig = key; draw(m, prev); }
   const tm = document.getElementById('tm'); if (tm) { tm.textContent = m.left; tm.classList.toggle('low', m.left <= 5); }
@@ -230,7 +246,7 @@ function draw(m) {
     v.append(el('div', 'sub', 'Лишилось у грі: ' + m.alive.length)); const c = chips(m.alive); c.style.marginTop = '3vh'; v.append(c);
   } else if (m.phase === 'final') {
     const f = el('div'); f.id = 'final';
-    f.onscroll = () => FunHost.share({ scroll: f.scrollTop / Math.max(1, f.scrollHeight - f.clientHeight) }); // гості бачать те саме місце галереї
+    shareScroll(f);
     const wins = m.winners || [];
     f.append(el('h1', '', wins.length === 1 ? 'Переможець!' : 'Фіналісти!'));
     const row = el('div', 'winrow'); const ww = wins.length <= 1 ? 17 : wins.length <= 3 ? 13 : 9;
@@ -275,6 +291,12 @@ function renderDrawer() {
   $('dClose').textContent = started ? 'Готово' : '▶ Почати гру';
   const sel = $('secs'); sel.textContent = ''; [3, 5, 10, 15, 20, 30, 45, 60].forEach((n) => { const o = el('option', '', n + ' с'); o.value = n; if (n === settings.secs) o.selected = true; sel.append(o); });
   $('maxp').value = settings.maxPlayers; $('elim').value = settings.elim; $('mode').value = settings.mode;
+  const photo = settings.mode === 'photo';
+  document.querySelectorAll('#drawer .songOnly').forEach((x) => { x.hidden = photo; });
+  // Звичайна гра й «Повтори фото» перемикаються лише до початку або після фіналу.
+  const locked = started && S && S.phase !== 'lobby' && S.phase !== 'final';
+  [...$('mode').options].forEach((o) => { o.disabled = (o.value === 'photo' && Boolean(FunHost.demo)) || (locked && (o.value === 'photo') !== photo); });
+  $('photoSet').hidden = !photo; if (photo) return Repeat.drawer($('photoSet'));
   $('trigsHead').textContent = MODE_HEAD[settings.mode]; $('modeHelp').textContent = MODE_HELP[settings.mode];
   const cnt = $('tCount'); cnt.textContent = '';
   for (let n = 1; n <= TRIGGERS_MAX; n++) { const o = el('option', '', String(n)); o.value = n; if (n === settings.triggers.length) o.selected = true; cnt.append(o); }
@@ -299,12 +321,13 @@ function renderDrawer() {
     if (mode === 'emoji' && emojiFor === i) { const g = el('div', 'epick'); EMOJI_SET.forEach((x) => { const b = el('button', '', x); b.onclick = () => { t.emoji = x; emojiFor = -1; push(); renderDrawer(); }; g.append(b); }); box.append(g); }
   });
 }
-function push() { save(); host.send({ t: 'settings', settings }); }
+function push() { save(); pushedAt = Date.now(); host.send({ t: 'settings', settings }); }
 $('secs').onchange = () => { settings.secs = Number($('secs').value); push(); };
 $('maxp').onchange = () => { const n = Math.round(Number($('maxp').value)); settings.maxPlayers = Math.min(200, Math.max(2, n || 100)); $('maxp').value = settings.maxPlayers; push(); };
 $('elim').onchange = () => { settings.elim = $('elim').value; push(); };
 $('mode').onchange = () => {
   settings.mode = $('mode').value;
+  if (settings.mode === 'photo') { push(); return renderDrawer(); }
   const n = Math.min(TRIGGERS_MAX, Math.max(1, settings.triggers.length)) || DEF[settings.mode].length;
   settings.triggers = Array.from({ length: n }, (_, i) => defaultTrigger(settings.mode, i));
   trig = null; emojiFor = -1; push(); renderDrawer();
@@ -319,7 +342,7 @@ $('tCount').onchange = () => {
 $('tReset').onclick = () => { settings.triggers = DEF[settings.mode].map((t) => Object.assign({}, t)); trig = null; emojiFor = -1; push(); renderDrawer(); };
 const drawer = (on) => { $('drawer').classList.toggle('open', on); if (on) renderDrawer(); };
 $('bSet').onclick = () => { if (!started) return; drawer(!$('drawer').classList.contains('open')); };
-$('dClose').onclick = () => { if (!started) start(); drawer(false); };
+$('dClose').onclick = () => { if (!started) { fromDrawer = true; start(); } drawer(false); };
 $('bHome').onclick = () => { if (FunHost.demo || confirm('Вийти на головну? Кімната лишиться відкритою, і ви зможете повернутись на цю сторінку.')) location.href = FunHost.home; };
 $('bFs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
 $('bSound').onclick = () => { sound = !sound; $('bSound').textContent = sound ? '🔊' : '🔇'; FunHost.share({ sound }); audio(); host.ui({ sound }); };
@@ -327,11 +350,11 @@ host.ui({ sound });
 addEventListener('keydown', (e) => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { if (e.key === 'Escape' && started) drawer(false); return; }
   if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); audio(); primary(); }
-  else if (e.key === 'Escape') { if (started) drawer(false); }
+  else if (e.key === 'Escape') { if (!Repeat.closePair() && started) drawer(false); }
   else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') $('bSet').click();
   else if (e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А') $('bFs').click();
   else if (e.key === 's' || e.key === 'S' || e.key === 'і' || e.key === 'І') $('bSound').click();
-  else if (/^[1-9]$/.test(e.key) && settings.triggers[+e.key - 1]) { trig = +e.key - 1; host.send({ t: 'trig', i: trig }); toast('Слово обрано ✓'); }
+  else if (/^[1-9]$/.test(e.key) && settings.mode !== 'photo' && settings.triggers[+e.key - 1]) { trig = +e.key - 1; host.send({ t: 'trig', i: trig }); toast('Слово обрано ✓'); }
 });
 // Після першого кліку дозволяємо звук.
 addEventListener('pointerdown', () => audio(), { once: true });
@@ -341,6 +364,7 @@ addEventListener('pointerdown', () => audio(), { once: true });
 // «Резюме» (пропустити налаштування) — лише якщо це справжнє перезавантаження сторінки
 // під час живої трансляції. Будь-який інший перехід на цю сторінку (з головної, нова вкладка)
 // завжди показує налаштування наново, навіть якщо в цьому браузері раніше вже була кімната.
+if (FunHost.demo && settings.mode === 'photo') settings = Object.assign(settings, { mode: 'song', triggers: DEF.song.map((t) => Object.assign({}, t)) }); // у демо своїх фото немає
 let savedRoom = null; try { savedRoom = localStorage.getItem('funhost_host_catch-moment'); } catch (e) {}
 let isReload = false; try { isReload = performance.getEntriesByType('navigation')[0].type === 'reload'; } catch (e) {}
 if (FunHost.show) started = true; // екран для гостей чекає на вікно ведучого

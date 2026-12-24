@@ -36,6 +36,7 @@ button.sec{background:#232a52;color:var(--ink);font-size:15px;padding:11px;borde
 #cam .snap button.sec{max-width:260px;font-size:14px}
 .prev{width:180px;aspect-ratio:4/5;border-radius:10px;border:6px solid #fff;object-fit:cover;box-shadow:0 12px 30px rgba(0,0,0,.5);transform:rotate(-3deg)}
 </style>
+<link rel="stylesheet" href="repeat.css">
 </head>
 <body>
 <div id="v"></div>
@@ -46,6 +47,7 @@ button.sec{background:#232a52;color:var(--ink);font-size:15px;padding:11px;borde
 </div>
 <input type="file" id="file" accept="image/*" capture="user" hidden>
 <script src="../_shared/funhost-game.js"></script>
+<script src="repeat-play.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const roomId = (new URLSearchParams(location.search).get('r') || '').toUpperCase();
@@ -55,7 +57,9 @@ function box(html) { v.innerHTML = html; }
 function stopCam() { if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; } $('vid').srcObject = null; }
 
 // ---- вхід ----
+let info = { mode: 'song' };   // режим гри: сервер каже його ще до входу
 function loginView(err) {
+  if (info.mode === 'photo') return Repeat.login(err, info.title);
   box('<div class="ico">📸</div><h1>ЛОВИ МИТЬ</h1><p class="lead">Слухай пісню. Щойно прозвучить слово-підказка — знімай селфі на цю тему!</p>' +
     '<input id="name" maxlength="14" placeholder="Твоє ім’я" autocomplete="off"><button id="go">Приєднатись</button><p class="err" id="err"></p><p class="lead" style="font-size:13px">Фото бачить лише великий екран і видаляється за добу. Камера вмикається лише під час гри.</p>');
   if (err) $('err').textContent = err;
@@ -71,8 +75,8 @@ function loginView(err) {
 }
 const client = FunHost.player({
   game: 'catch-moment', room: roomId,
-  onError: (msg) => { joined = false; me = null; loginView(msg); },
-  onJoined: () => { joined = true; render(); },
+  onError: (msg) => { joined = false; me = null; Repeat.stop(); loginView(msg); },
+  onJoined: () => { joined = true; Repeat.joined(); render(); },
   onMe: (m) => { me = m; render(); },
 });
 
@@ -109,6 +113,9 @@ $('file').onchange = async () => {
 let sig = '';
 function render() {
   if (!joined || !me) { if (!joined && !v.innerHTML) loginView(); return; }
+  info.mode = me.mode === 'photo' ? 'photo' : 'song';
+  if (me.mode === 'photo') { stopCam(); $('cam').hidden = true; sig = ''; return Repeat.render(me); }
+  Repeat.stop();
   const m = me, k = [m.phase, m.round, m.alive, m.sent, m.result, m.winner, m.fav, m.note, m.trigInfo && (m.trigInfo.emoji + m.trigInfo.task + m.trigInfo.word)].join('|');
   if (m.round !== lastRound) { lastRound = m.round; sentLocal = null; }
   if (sentLocal && !m.sent && m.note) sentLocal = null;
@@ -135,7 +142,10 @@ function render() {
   if (m.phase === 'wait') return box(m.result === 'out' ? '<div class="ico">😅</div><h1>ВИБУВ(ЛА)</h1>' : '<div class="ico">🥳</div><h1>ТИ ПРОЙШОВ(ЛА)!</h1><p class="lead">Готуйся до наступного раунду.</p>');
   if (m.phase === 'final') return box(m.fav ? '<div class="ico">💖</div><h1>ПРИЗ ГЛЯДАЦЬКИХ СИМПАТІЙ</h1><p class="lead">Твоє фото обрали найкращим!</p>' : m.winner ? '<div class="ico">🏆</div><h1>ТИ ПЕРЕМОЖЕЦЬ!</h1><p class="lead">Дивись на великий екран.</p>' : '<div class="ico">👏</div><h1>ГРУ ЗАВЕРШЕНО</h1>');
 }
-loginView();
+(async () => {
+  if (roomId) try { const r = await fetch('/api/rooms/' + encodeURIComponent(roomId), { signal: AbortSignal.timeout ? AbortSignal.timeout(3000) : undefined }); if (r.ok) info = await r.json(); } catch (e) { /* покажемо звичайний вхід */ }
+  if (!joined) loginView();
+})();
 </script>
 </body>
 </html>

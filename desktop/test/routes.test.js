@@ -25,6 +25,7 @@ test("із застосунку беруться лише сторінка ве�
   const own = (path) => ownGameFile(SITE + path, SITE);
   assert.equal(own("/games/evening-quiz/host.html?show=1"), "evening-quiz/host.html");
   assert.equal(own("/games/_shared/funhost-game.js"), "_shared/funhost-game.js");
+  assert.equal(own("/games/catch-moment/repeat-host.js"), "catch-moment/repeat-host.js");
   for (const p of ["/games/evening-quiz/play.html", "/games/_shared/qrcode.js", "/games/x/../../etc/host.html", "/dj/screen.html"]) assert.equal(own(p), null, p);
   assert.equal(ownGameFile("https://evil.com/games/evening-quiz/host.html", SITE), null);
 });

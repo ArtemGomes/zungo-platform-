@@ -1,7 +1,7 @@
 {
   "name": "event-space-desktop",
   "productName": "Event Space",
-  "version": "1.0.0-beta.13",
+  "version": "1.0.0-beta.14",
   "private": true,
   "description": "Event Space для комп'ютера: пульт ведучого для ігор, проєктора й екрана діджея",
   "author": "Event Space",
@@ -25,7 +25,7 @@
       {
         "from": "../frontend/public",
         "to": "site",
-        "filter": ["games/*/host.html", "games/*/cover.jpg", "games/_shared/funhost-game.js", "games/catch-moment/defaults.js", "tg/games.js", "tg/pult.css"]
+        "filter": ["games/*/host.html", "games/*/cover.jpg", "games/_shared/funhost-game.js", "games/catch-moment/defaults.js", "games/catch-moment/repeat-host.js", "tg/games.js", "tg/pult.css"]
       }
     ],
     "electronLanguages": [

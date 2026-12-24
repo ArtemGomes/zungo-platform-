@@ -9,7 +9,8 @@ const { app } = require("electron");
 const { ownGameFile, appFile } = require("./routes");
 
 const SITE_FILES = app.isPackaged ? path.join(__dirname, "..", "site") : path.join(__dirname, "..", "..", "frontend", "public");
-const MARK = "k === 'panel'"; // є у спільному скрипті, який уміє працювати з пультом
+// Чи вміє файл на сайті те, що потрібно пульту. Якщо так, лишаємо його, інакше віддаємо свій.
+const MARKS = { "_shared/funhost-game.js": "k === 'panel'", "catch-moment/repeat-host.js": "function follow" };
 const PAGE_MARK = "fh-show"; // є в усіх сторінках, які вміють показувати екран для гостей
 const STALE = /^(content-type|content-length|content-encoding|transfer-encoding|etag|last-modified|cache-control)$/i;
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".jpg": "image/jpeg" };
@@ -33,7 +34,7 @@ async function useOwnFiles(wc, site) {
     if (!file || (responseStatusCode !== 200 && responseStatusCode !== 304)) return send("Fetch.continueRequest", { requestId });
     if (responseStatusCode === 200) {
       const live = await send("Fetch.getResponseBody", { requestId });
-      if (Buffer.from(live.body, live.base64Encoded ? "base64" : "utf8").includes(file.endsWith(".js") ? MARK : PAGE_MARK)) return send("Fetch.continueRequest", { requestId });
+      if (Buffer.from(live.body, live.base64Encoded ? "base64" : "utf8").includes(MARKS[file] || PAGE_MARK)) return send("Fetch.continueRequest", { requestId });
     }
     // Відповідь 304 (сторінку відкрили вдруге) не має Content-Type, а без нього браузер відкидає скрипт: завжди ставимо свій.
     return fulfill(requestId, await fs.promises.readFile(path.join(SITE_FILES, "games", file)), [...responseHeaders.filter((h) => !STALE.test(h.name)), header("Content-Type", TYPES[path.extname(file)]), header("Cache-Control", "no-store")]);
@@ -45,7 +46,7 @@ async function useOwnFiles(wc, site) {
   });
   await send("Fetch.enable", { patterns: [
     { urlPattern: `${site}/_app/*`, requestStage: "Request" },
-    ...["*/host.html*", "_shared/funhost-game.js*"].map((p) => ({ urlPattern: `${site}/games/${p}`, requestStage: "Response" })),
+    ...["*/host.html*", ...Object.keys(MARKS).map((f) => `${f}*`)].map((p) => ({ urlPattern: `${site}/games/${p}`, requestStage: "Response" })),
   ] });
 }
 

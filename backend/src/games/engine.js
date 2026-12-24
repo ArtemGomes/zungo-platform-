@@ -38,6 +38,8 @@ function readCookie(header, name) {
  * Модуль гри (game) має:
  *   id                      — id гри (збігається з id у каталозі, шлях /ws/<id>)
  *   maxPlayers              — ліміт гравців у кімнаті
+ *   nameMax                 — (необов'язково) найбільша довжина імені гостя, типово 14
+ *   publicInfo(room)        — (необов'язково) що телефон гостя може знати до входу (GET /api/rooms/:code)
  *   prepare(m, userId, services) — (необов'язково) async: підготовка перед створенням кімнати, може повернути { error }
  *   prepareDemo(m)          — (необов'язково) замість prepare для демо замовника без акаунта (сторінка ведучого /p/…)
  *   createState(extra)      — початковий стан кімнати (об'єкт, додається до кімнати)
@@ -171,7 +173,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
         p = { id, name: "", hue: Math.floor(Math.random() * 360), ws: null, last: 0, bot: false, ...game.createPlayer(r, m) };
         r.players.set(id, p);
       }
-      p.name = String(m.name || "Гонщик").replace(/[<>]/g, "").trim().slice(0, 14) || "Гонщик";
+      p.name = String(m.name || "Гонщик").replace(/[<>]/g, "").trim().slice(0, game.nameMax || 14) || "Гонщик";
       if (game.onJoin) game.onJoin(r, p, m);
       p.ws = ws; p.off = 0; p.last = Date.now(); r.touched = Date.now();
       ws.ctx = { role: "player", room: r.id, pid: p.id };
@@ -276,6 +278,8 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
     wsPath,
     gameId: game.id,
     hasRoom: (code) => rooms.has(String(code)),
+    // Прочитати щось із кімнати за кодом: fn(room) або null, якщо її немає.
+    peek(code, fn) { const r = rooms.get(String(code)); return r ? fn(r) : null; },
     // Кімната з відкритою сторінкою ведучого за умовою (наприклад, для певного свята); остання з відповідних.
     findRoom(test) {
       let found = null;

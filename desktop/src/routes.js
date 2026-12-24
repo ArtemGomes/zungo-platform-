@@ -27,7 +27,7 @@ function showUrl(url, origin) {
 function ownGameFile(url, origin) {
   let u;
   try { u = new URL(url); } catch { return null; }
-  const m = u.origin === origin && /^\/games\/([a-z0-9-]+\/host\.html|_shared\/funhost-game\.js)$/.exec(u.pathname);
+  const m = u.origin === origin && /^\/games\/([a-z0-9-]+\/host\.html|_shared\/funhost-game\.js|catch-moment\/repeat-host\.js)$/.exec(u.pathname);
   return m ? m[1] : null;
 }
 

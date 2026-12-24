@@ -93,6 +93,7 @@ model User {
   auditLogs          AuditLog[]
   emailTokens        EmailToken[]
   quizzes            Quiz[]
+  momentExamples     MomentExample[]
   ceremonies         Ceremony[]
   hostPage           HostPage?
   timings            Timing[]
@@ -315,6 +316,19 @@ model QuizImage {
   quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
 
   @@index([quizId])
+}
+
+// «Лови мить», режим «Повтори фото»: фото-приклади ведучого, які гості повторюють (JPEG до ~400 КБ).
+model MomentExample {
+  id        String   @id
+  userId    String
+  pos       Int      @default(0)
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, pos])
 }
 
 // «Церемонія нагородження»: номінації, номінанти (фото стиснуті й лежать у JSON як data-URI) і переможці.
