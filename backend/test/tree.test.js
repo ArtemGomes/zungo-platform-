@@ -167,3 +167,28 @@ test("tree fills up, approve-all, remote moderator, guests cannot moderate", asy
     gs.forEach((g) => g.close()); remote.close(); late.close(); host.close();
   } finally { s.close(); }
 });
+
+test("big photo: served for the reveal, falls back to the small one, erased together, memory is capped", () => {
+  const dataUrl = (n) => { const b = Buffer.alloc(n, 1); b[0] = 0xff; b[1] = 0xd8; b[2] = 0xff; return "data:image/jpeg;base64," + b.toString("base64"); };
+  const r = { id: "big-test", ...game.createState({ settings: game.cleanSettings({ moderation: false }) }), players: new Map() };
+  const add = (pid, big) => { game.onPlayerMessage(r, { id: pid, name: pid, nextAt: 0 }, { t: "photo", photo: jpeg(), big }); return r.orns.find((o) => o.pid === pid && o.status === "hung"); };
+
+  const a = add("a", dataUrl(110000)), id = a.photo;
+  assert.equal(game.getPhoto(r.id, id, true).length, 110000);
+  assert.ok(game.getPhoto(r.id, id).length < 1000);
+
+  // стара сторінка без великого фото, завелике або не JPEG: лишається мале
+  for (const [pid, big] of [["b", undefined], ["c", dataUrl(130000)], ["d", "data:image/png;base64,AAAA"]]) {
+    const o = add(pid, big);
+    assert.equal(game.getPhoto(r.id, o.photo, true), game.getPhoto(r.id, o.photo));
+  }
+
+  // понад 48 МБ великих фото: найстаріше поступається місцем, мале лишається
+  let last;
+  for (let i = 0; i < 460; i++) { r.settings.maxOrn = 1000; last = add("p" + i, dataUrl(115000)); }
+  assert.ok(game.getPhoto(r.id, id, true).length < 1000);
+  assert.equal(game.getPhoto(r.id, last.photo, true).length, 115000);
+
+  game.onHostMessage(r, { t: "clear" });
+  assert.equal(game.getPhoto(r.id, last.photo, true), null);
+});
