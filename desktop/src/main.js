@@ -187,6 +187,7 @@ function retryQuietly(wc, url) {
   });
 }
 
+let flushing;
 function listenToPages() {
   const from = (win, run) => (e, data) => { if (win() && e.sender === win().webContents && e.senderFrame === e.sender.mainFrame) run(data, e.sender); };
   const fromPult = (run) => from(() => pult, run), fromOutput = (run) => from(() => output, run);
@@ -197,6 +198,8 @@ function listenToPages() {
   });
   ipcMain.on("show", fromPult((next) => {
     show = next;
+    // Заставки мають пережити й раптове вимкнення комп'ютера: сама система записує їх на диск із затримкою.
+    clearTimeout(flushing); flushing = setTimeout(() => session.defaultSession.flushStorageData(), 1500);
     if (next.take) wanted = true;
     arrange();
     if (output) output.webContents.send("show", show);
