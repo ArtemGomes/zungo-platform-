@@ -52,7 +52,7 @@ const gameHub = attachGames(server, {
   loginActive: createLogins({ prisma }).isActive,
   onEvent: (e) => {
     prisma.auditLog.create({
-      data: { userId: e.userId || null, action: `game.${e.type}`, metadata: { game: e.game, demo: Boolean(e.demo), players: e.players } },
+      data: { userId: e.userId || null, action: `game.${e.type}`, metadata: { game: e.game, demo: Boolean(e.demo), players: e.players, room: e.room, sec: e.sec } },
     }).catch(() => {});
     // Пульт у Telegram: якщо гру запустив користувач із привʼязаним Telegram, надсилаємо йому
     // сповіщення з кнопкою «Відкрити пульт», а коли ведучий закриває сторінку гри (і не повертається ~20с) — повідомлення, що гру завершено.
