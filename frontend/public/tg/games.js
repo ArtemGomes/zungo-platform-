@@ -174,9 +174,52 @@ window.PULT = (function () {
     };
   };
 
+  /* ======== Лови мить: «Повтори фото» ======== */
+  const MODES = [['song', 'З пісні, слово приховано'], ['emoji', 'Смайлик на екрані й телефонах'], ['text', 'Текст на екрані й телефонах'], ['photo', 'Повтори фото: гості знімають за прикладом']];
+  const setMode = (v, st, x, n) => {
+    const D = window.MOMENT_DEFAULTS, triggers = D.triggers[v] && Array.from({ length: n }, (_, i) => Object.assign({}, D.triggers[v][i % D.triggers[v].length]));
+    x.send({ t: 'settings', settings: triggers ? { mode: v, triggers } : { mode: v } }); x.send({ t: 'trig', i: null });
+  };
+  const repeat = (s, ui, x) => {
+    const st = s.settings, set = (o) => x.send({ t: 'settings', settings: o }), src = (p) => '/api/moment-photo/' + s.room + '/' + p.id, ex = (id) => '/api/moment-example/' + s.room + '/' + id;
+    const no = (id) => 'Приклад ' + (s.list.indexOf(id) + 1), time = s.left == null ? '' : ' Лишилось ' + Math.floor(s.left / 60) + ':' + String(s.left % 60).padStart(2, '0') + '.';
+    const top = { lobby: s.list.length ? ['Гостей: ' + s.count, 'Коли готові, покажіть перше фото.'] : ['Немає фото-прикладів', 'Додайте їх на ноутбуці, у налаштуваннях гри.'], round: ['Знімаємо', no(s.cur) + ' з ' + s.list.length + '. Фото на екрані: ' + s.shots.length + '.' + time],
+      pick: ['Оберіть найкраще', 'Торкніться фото, і зал побачить його великим.'], final: ['Галерея на екрані', 'Можна зберегти всі фото на ноутбук.'] }[s.phase];
+    const show = (id) => x.send(id ? { t: 'show', ex: id } : { t: 'show' }), finish = () => x.send({ t: 'finish' });
+    const main = { lobby: { text: 'Показати перше фото', off: !s.list.length, go: () => show() }, round: { text: 'Закінчити зйомку', go: () => x.send({ t: 'stop' }) }, pick: s.next ? { text: 'Наступне фото', go: () => show() } : { text: 'Показати галерею', go: finish },
+      final: { text: 'Грати ще раз', go: () => x.ask('Почати спочатку? Фото гостей буде видалено, ваші приклади лишаться.', () => x.send({ t: 'restart' })) } }[s.phase];
+    const drop = (p) => key('Прибрати', '', () => x.ask('Прибрати фото «' + p.name + '» з гри?', () => x.send({ t: 'remove', id: p.id })));
+    const tile = (p, best) => { const d = h('div', 'shot'), b = h('button', 'shot fav'); b.type = 'button'; b.setAttribute('aria-pressed', String(best)); b.append(photo(src(p), p.name, ''), h('span', '', p.name), h('small', '', best ? 'Найкраще' : 'Обрати')); b.onclick = () => x.send({ t: 'best', id: p.id }); d.append(b, drop(p)); return d; };
+    const shots = s.gallery ? s.gallery.flatMap((g) => g.shots) : s.shots;
+    return {
+      main,
+      side: [s.phase === 'pick' && s.cur && { text: 'Зняти ще', go: () => x.send({ t: 'more' }) }, (s.phase === 'round' || (s.phase === 'pick' && s.next)) && { text: 'Завершити гру', go: () => x.ask('Завершити гру й показати галерею?', finish) }],
+      tabs: [
+        { id: 'game', name: 'Гра', blocks: [now(top[0], top[1]),
+          s.phase === 'final' && button('save', 'Зберегти всі фото', () => x.cmd('save'), !x.laptop || !shots.length), s.phase === 'final' && hint('saveh', 'Архів збережеться на ноутбуці.'),
+          shots.length > 0 && { id: 'shots', data: [shots.map((p) => [p.id, p.name]), s.best], build: () => { const g = h('div', 'grid'); shots.forEach((p) => g.append(tile(p, s.best[p.ex] === p.id))); return sec('Фото гостей', g); } },
+          s.phase !== 'final' && s.list.length > 0 && { id: 'ex', data: [s.list, s.opened, s.cur, s.phase], build: () => { const g = h('div', 'grid small'); s.list.forEach((id, i) => { const b = h('button', 'shot fav'), on = id === s.cur && s.phase === 'round'; b.type = 'button'; b.disabled = on; b.setAttribute('aria-pressed', String(on)); b.append(photo(ex(id), String(i + 1), ''), h('small', '', on ? 'На екрані' : s.opened.includes(id) ? 'Ще раз' : 'Показати')); b.onclick = () => show(id); g.append(b); }); return sec('Ваші приклади', g); } },
+          s.phase !== 'final' && s.list.length > 0 && hint('exh', 'Торкніться прикладу, щоб показати його не за чергою. Додавати й переставляти фото можна на ноутбуці.')] },
+        { id: 'check', name: 'Перевірка', n: s.pending.length, blocks: [
+          !s.pending.length && now(st.check ? 'Нових фото немає' : 'Перевірку вимкнено', st.check ? 'Нові фото з’являться тут.' : 'Фото гостей одразу йдуть на екран.'),
+          s.pending.length > 1 && button('all', 'Показати всі: ' + s.pending.length, () => x.send({ t: 'approveall' })),
+          s.pending.length > 0 && { id: 'pend', data: s.pending.map((p) => p.id), build: () => { const g = h('div', 'grid'); s.pending.forEach((p) => { const d = h('div', 'shot'), r = h('div', 'keys'); r.append(sq('ok', 'Показати фото, ' + p.name, () => x.send({ t: 'approve', id: p.id }), 'key main'), sq('no', 'Відхилити фото, ' + p.name, () => x.send({ t: 'remove', id: p.id }), 'key no')); d.append(photo(src(p), p.name, ''), h('span', '', p.name), r); g.append(d); }); return g; } }] },
+        { id: 'people', name: 'Гості', n: s.guests.length, blocks: [people(s.guests, (p) => x.ask('Прибрати «' + p.name + '» з гри разом із фото?', () => x.send({ t: 'kick', pid: p.id })))] },
+        { id: 'set', name: 'Налаштування', blocks: [
+          (s.phase === 'lobby' || s.phase === 'final') && pick('mode', 'Як гості дізнаються завдання', MODES, st.mode, (v) => { if (v !== st.mode) x.ask('Змінити режим гри?' + (s.phase === 'final' ? ' Фото гостей буде видалено.' : ''), () => setMode(v, st, x, st.triggers.length || 6)); }),
+          { id: 'title', data: st.title, build: () => { const i = h('input'); i.value = st.title; i.maxLength = 40; i.placeholder = 'Повтори фото'; i.onchange = () => set({ title: i.value.trim() }); i.onkeydown = (e) => { if (e.key === 'Enter') i.blur(); }; return field('Назва на екрані', i); } },
+          toggle('check', 'Спершу перевіряти фото', st.check, (v) => (v ? set({ check: true }) : x.ask('Вимкнути перевірку? Нові фото гостей одразу з’являтимуться на екрані.', () => set({ check: false }))), false, 'Фото чекають на ваше схвалення.'),
+          pick('time', 'Час на одне фото', [[0, 'Без таймера'], [30, '30 секунд'], [60, '1 хвилина'], [90, 'Півтори хвилини'], [120, '2 хвилини'], [180, '3 хвилини']], st.photoSecs, (v) => set({ photoSecs: v })), hint('timeh', 'Новий час діє з наступного фото.'),
+          number('max', 'Скільки гостей може зайти, від 2 до 200', st.maxPlayers, 2, 200, (v) => set({ maxPlayers: v })),
+          sound(ui, x)] },
+      ],
+    };
+  };
+
   /* ======== Лови мить ======== */
   let emojiFor = -1;
   const moment = (s, ui, x) => {
+    if (s.mode === 'photo') return repeat(s, ui, x);
     const st = s.settings, D = window.MOMENT_DEFAULTS, set = (o) => x.send({ t: 'settings', settings: o }), src = (p) => '/api/moment-photo/' + s.room + '/' + p.id;
     const tname = (t) => (st.mode === 'text' ? t.task || t.word : st.mode === 'emoji' ? [t.emoji, t.task || t.word].filter(Boolean).join(' ') : t.emoji + ' ' + [t.word, t.task].filter(Boolean).join(': '));
     const on = (s.lobby || []).filter((p) => p.on).length, task = s.trigInfo ? tname(s.trigInfo) : '';
@@ -201,7 +244,7 @@ window.PULT = (function () {
           s.phase === 'final' && s.gallery.length > 0 && { id: 'gal', data: [s.gallery.map((p) => p.id), s.fav], build: () => { const g = h('div', 'grid'); s.gallery.forEach((p) => { const b = h('button', 'shot fav'); b.type = 'button'; b.setAttribute('aria-pressed', String(s.fav === p.id)); b.append(photo(src(p), p.name, ''), h('span', '', p.name), h('small', '', s.fav === p.id ? 'Приз симпатій' : 'Обрати')); b.onclick = () => x.send({ t: 'fav', id: s.fav === p.id ? null : p.id }); g.append(b); }); return g; } }] },
         { id: 'people', name: 'Гравці', n: people2.length, blocks: [people(people2.map((p) => ({ id: p.id, name: p.name, hue: p.hue, on: p.on })), s.phase === 'lobby' ? (p) => x.ask(REMOVE(p.name), () => x.send({ t: 'kick', pid: p.id })) : null)] },
         { id: 'set', name: 'Налаштування', blocks: [
-          pick('mode', 'Як гості дізнаються завдання', [['song', 'З пісні, слово приховано'], ['emoji', 'Смайлик на екрані й телефонах'], ['text', 'Текст на екрані й телефонах']], st.mode, (v) => { if (v !== st.mode) x.ask('Змінити режим? Ваші слова заміняться стандартними.', () => { emojiFor = -1; set({ mode: v, triggers: rows.map((_, i) => Object.assign({}, D.triggers[v][i % D.triggers[v].length])) }); x.send({ t: 'trig', i: null }); }); }),
+          pick('mode', 'Як гості дізнаються завдання', s.phase === 'lobby' || s.phase === 'final' ? MODES : MODES.slice(0, 3), st.mode, (v) => { if (v !== st.mode) x.ask(v === 'photo' ? 'Перейти на «Повтори фото»?' + (s.phase === 'final' ? ' Фото цієї гри буде видалено.' : '') : 'Змінити режим? Ваші слова заміняться стандартними.', () => { emojiFor = -1; setMode(v, st, x, rows.length); }); }),
           { id: 'words', data: [rows, st.mode, emojiFor], build: () => sec(st.mode === 'song' ? 'Слова' : 'Завдання', ...rows.map((t, i) => {
             const d = h('div', 'word'), e = h('button', 'emo', st.mode === 'text' ? String(i + 1) : t.emoji); e.type = 'button'; e.disabled = st.mode === 'text'; e.setAttribute('aria-label', 'Смайлик, раунд ' + (i + 1)); e.onclick = () => { emojiFor = emojiFor === i ? -1 : i; x.paint(); }; d.append(e);
             if (st.mode === 'song') d.append(text(t, i, 'word', 'Слово в пісні', 30), text(t, i, 'task', 'Що зняти', 60, true)); else if (st.mode === 'text') d.append(text(t, i, 'task', 'Текст для гостей', 60));
