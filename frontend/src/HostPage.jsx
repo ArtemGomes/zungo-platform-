@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { downloadFile, qrPng } from './qr'
 import { hasPaidAccess } from './access'
 import './fonts.css'
 import './HostPage.css'
@@ -153,27 +154,6 @@ export function PublicHostPage({ slug }) {
   )
 }
 
-// QR-код малює той самий скрипт, що й у іграх; завантажуємо його лише в конструкторі.
-let qrLoading
-function loadQr() {
-  if (window.qrcode) return Promise.resolve()
-  qrLoading ||= new Promise((ok, fail) => {
-    const s = document.createElement('script')
-    s.src = '/games/_shared/qrcode.js'; s.onload = ok; s.onerror = () => { qrLoading = null; fail(new Error('qr')) }
-    document.head.append(s)
-  })
-  return qrLoading
-}
-async function downloadQr(url, slug) {
-  await loadQr()
-  const q = window.qrcode(0, 'M'); q.addData(url); q.make()
-  const n = q.getModuleCount(), cell = Math.floor(1000 / (n + 8)), size = cell * (n + 8)
-  const c = document.createElement('canvas'); c.width = c.height = size
-  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, size, size); x.fillStyle = '#000'
-  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect((k + 4) * cell, (r + 4) * cell, cell, cell)
-  const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = `funhost-${slug}.png`; a.click()
-}
-
 const fields = [
   ['name', 'Ім’я, яке побачить замовник', { maxLength: 60, required: true, placeholder: 'Ведучий Сергій Мельник' }],
   ['telegram', 'Telegram', { placeholder: '@nick', autoCapitalize: 'none' }],
@@ -215,7 +195,7 @@ export function HostPageEditor({ user, games }) {
     setMsg({ at: 'link', type: 'success', text: 'Посилання скопійовано.' })
   }
   async function qr() {
-    try { await downloadQr(url, page.slug) } catch { setMsg({ at: 'link', type: 'error', text: 'Не вдалося створити QR-код. Спробуйте ще раз.' }) }
+    try { downloadFile(await qrPng(url), `event-space-${page.slug}.png`) } catch { setMsg({ at: 'link', type: 'error', text: 'Не вдалося створити QR-код. Спробуйте ще раз.' }) }
   }
   async function save(event) {
     event.preventDefault()

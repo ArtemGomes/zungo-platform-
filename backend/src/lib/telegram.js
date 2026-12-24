@@ -1,6 +1,8 @@
 // Тонка обгортка над Telegram Bot API (https://core.telegram.org/bots/api).
 // Нічого не падає назовні: мережева помилка чи помилка Telegram просто логуються
 // (сповіщення в Telegram — зручність, а не критична частина гри).
+const { renameBrand } = require("./channelSeed");
+
 const API = "https://api.telegram.org";
 
 function createBot({ token, api = API }) {
@@ -45,4 +47,13 @@ function createBot({ token, api = API }) {
   };
 }
 
-module.exports = { createBot };
+// Ім'я та описи бота в Telegram: міняємо лише стару назву платформи, решту тексту лишаємо.
+// Без старої назви нічого не надсилаємо, бо Telegram суворо обмежує частоту таких змін.
+async function renameBot(bot) {
+  for (const [what, key, max] of [["Name", "name", 64], ["Description", "description", 512], ["ShortDescription", "short_description", 120]]) {
+    const old = (await bot.call(`getMy${what}`, {}))?.[key] || "", text = renameBrand(old).slice(0, max);
+    if (text !== old) await bot.call(`setMy${what}`, { [key]: text });
+  }
+}
+
+module.exports = { createBot, renameBot };

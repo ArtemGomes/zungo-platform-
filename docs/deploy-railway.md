@@ -1,4 +1,4 @@
-# Публікація FunHost на Railway
+# Публікація Event Space на Railway
 
 Весь проєкт (сайт, акаунти, гра) працює як **один сервіс** і відкривається за однією адресою.
 База даних залишається на Neon, листи надсилає Resend.
@@ -39,7 +39,7 @@ Railway публікує гілку `main`, тому всі зміни мают�
 | `JWT_SECRET` | новий довгий секрет (не той, що на вашому комп'ютері). Згенеруйте командою `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
 | `NODE_ENV` | `production` |
 | `RESEND_API_KEY` | ключ `re_...` з Resend |
-| `MAIL_FROM` | `FunHost <onboarding@resend.dev>` (поки немає свого домену) |
+| `MAIL_FROM` | `Event Space <onboarding@resend.dev>` (поки немає свого домену) |
 | `FRONTEND_URL` | адреса сайту (див. крок 3) |
 
 4. Після збереження змінних Railway сам перезапустить збірку.
@@ -64,7 +64,7 @@ Railway публікує гілку `main`, тому всі зміни мают�
 2. Railway: **Settings** → **Networking** → **Custom Domain**, додайте домен і внесіть DNS-записи, які покаже Railway, у реєстратора.
 3. Змініть `FRONTEND_URL` на `https://ваш-домен`.
 4. Resend: **Domains** → **Add Domain**, внесіть показані DNS-записи в реєстратора, дочекайтесь статусу **Verified**.
-5. Змініть `MAIL_FROM` на `FunHost <noreply@ваш-домен>`.
+5. Змініть `MAIL_FROM` на `Event Space <noreply@ваш-домен>`.
 
 ## Не публікувати код, який не пройшов перевірки
 

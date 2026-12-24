@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import { ChannelPanel } from './Channel'
+import { PartnersPanel } from './Referrals'
+import { PromosPanel } from './Promo'
+import { NewsPanel } from './News'
 import './Channel.css'
 
-const kinds = [['DAY', 'День'], ['MONTH', 'Місяць'], ['YEAR', 'Рік']]
-const kindName = { DAY: 'День', MONTH: 'Місяць', YEAR: 'Рік' }
+const kinds = [['DAY', 'День'], ['WEEK', 'Тиждень'], ['MONTH', 'Місяць']]
+// «Рік» більше не продаємо, але назва потрібна для вже виданих доступів.
+const kindName = { DAY: 'День', WEEK: 'Тиждень', MONTH: 'Місяць', YEAR: 'Рік' }
 const fmt = (value) => (value ? new Date(value).toLocaleString('uk-UA', { dateStyle: 'medium', timeStyle: 'short' }) : '—')
 
 function accessText(user) {
@@ -12,6 +16,34 @@ function accessText(user) {
   if (a.active) return `Активний до ${fmt(a.until)}`
   if (a.pendingDayPasses) return `Є невикористаних «день»: ${a.pendingDayPasses} (старт при першому запуску)`
   return 'Немає доступу'
+}
+
+const loginsWord = (n) => ({ one: 'активний вхід', few: 'активні входи' })[new Intl.PluralRules('uk').select(n)] || 'активних входів'
+
+// Активні входи одного акаунта; завантажуються, коли адмін розкриває рядок.
+function UserLogins({ userId, onCount }) {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let alive = true
+    api(`/api/admin/users/${userId}/logins`).then((result) => {
+      if (!alive) return
+      if (result.ok) { setData(result.data); onCount(result.data.logins.length) }
+      else setError(result.data.error || 'Не вдалося завантажити')
+    })
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId])
+  if (error) return <p className="form-message" role="status">{error}</p>
+  if (!data) return <p className="admin-none">Завантаження…</p>
+  return (
+    <div className="admin-logins">
+      {data.games.length > 0 && <p className="admin-ok">Зараз веде: {data.games.join(', ')}</p>}
+      {data.logins.length === 0 ? <p className="admin-none">Зараз ніхто не увійшов.</p> : <ul className="admin-subs">
+        {data.logins.map((l) => <li key={l.id}><strong>{l.name}</strong> · на сайті востаннє {fmt(l.lastSeenAt)} · увійшли {fmt(l.since)}</li>)}
+      </ul>}
+    </div>
+  )
 }
 
 function Stat({ label, value, hint }) {
@@ -61,7 +93,7 @@ function StatsPanel() {
         <li><strong>{funnel.signups}</strong> зареєструвалось</li>
         <li><strong>{funnel.verified}</strong> підтвердили пошту <small>{pct(funnel.verified, funnel.signups)}</small></li>
         <li><strong>{funnel.demos}</strong> спробували демо <small>{pct(funnel.demos, funnel.verified)} від підтверджених</small></li>
-        <li><strong>{funnel.grants}</strong> отримали доступ (видано вручну)</li>
+        <li><strong>{funnel.grants}</strong> отримали доступ (вручну, оплатою на сайті або за промокодом)</li>
         <li><strong>{funnel.hosts}</strong> різних ведучих запускали гру</li>
       </ol>
       <Bars data={daily} field="signups" title="Реєстрації по днях" />
@@ -163,7 +195,7 @@ function SiteThemePanel() {
       try { localStorage.setItem('funhost-site-theme', next) } catch { /* ignore */ }
     } else setMessage(r.data.error || 'Не вдалося зберегти')
   }
-  const options = [['default', 'Звичайна', 'Фірмове фіолетове оформлення FunHost.'], ['newyear', 'Новорічна 🎄', 'Шапочка Діда Мороза на логотипі, гірлянда в шапці, легкий сніг.']]
+  const options = [['default', 'Звичайна', 'Фірмове фіолетове оформлення Event Space.'], ['newyear', 'Новорічна 🎄', 'Шапочка Діда Мороза на логотипі, гірлянда в шапці, легкий сніг.']]
   return (
     <>
       <h1>Тема сайту</h1>
@@ -184,6 +216,7 @@ export function AdminPage() {
   const [users, setUsers] = useState(null)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [opened, setOpened] = useState(null) // акаунт, у якого розкрито активні входи
 
   async function load(q = query) {
     const result = await api(`/api/admin/users?q=${encodeURIComponent(q)}`)
@@ -199,7 +232,7 @@ export function AdminPage() {
     return () => { alive = false }
   }, [])
 
-  function replace(updated) { setUsers((list) => list.map((u) => (u.id === updated.id ? updated : u))) }
+  function replace(updated) { setUsers((list) => list.map((u) => (u.id === updated.id ? { ...u, ...updated } : u))) }
 
   async function grant(user, kind) {
     if (busy) return
@@ -222,11 +255,14 @@ export function AdminPage() {
       <div className="filters admin-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === 'access'} aria-pressed={tab === 'access'} onClick={() => setTab('access')}>Доступ</button>
         <button type="button" role="tab" aria-selected={tab === 'stats'} aria-pressed={tab === 'stats'} onClick={() => setTab('stats')}>Статистика</button>
+        <button type="button" role="tab" aria-selected={tab === 'partners'} aria-pressed={tab === 'partners'} onClick={() => setTab('partners')}>Партнери</button>
+        <button type="button" role="tab" aria-selected={tab === 'promos'} aria-pressed={tab === 'promos'} onClick={() => setTab('promos')}>Промокоди</button>
+        <button type="button" role="tab" aria-selected={tab === 'news'} aria-pressed={tab === 'news'} onClick={() => setTab('news')}>Новини</button>
         <button type="button" role="tab" aria-selected={tab === 'server'} aria-pressed={tab === 'server'} onClick={() => setTab('server')}>Сервер</button>
         <button type="button" role="tab" aria-selected={tab === 'theme'} aria-pressed={tab === 'theme'} onClick={() => setTab('theme')}>Тема сайту</button>
         <button type="button" role="tab" aria-selected={tab === 'channel'} aria-pressed={tab === 'channel'} onClick={() => setTab('channel')}>Телеграм-канал</button>
       </div>
-      {tab === 'channel' ? <ChannelPanel /> : tab === 'server' ? <><h1>Сервер</h1><MonitorPanel /></> : tab === 'theme' ? <SiteThemePanel /> : tab === 'stats' ? <><h1>Статистика</h1><StatsPanel /></> : <>
+      {tab === 'channel' ? <ChannelPanel /> : tab === 'partners' ? <PartnersPanel /> : tab === 'promos' ? <PromosPanel /> : tab === 'news' ? <NewsPanel /> : tab === 'server' ? <><h1>Сервер</h1><MonitorPanel /></> : tab === 'theme' ? <SiteThemePanel /> : tab === 'stats' ? <><h1>Статистика</h1><StatsPanel /></> : <>
       <h1>Доступ користувачів</h1>
       <p className="page-intro">Знайдіть акаунт за поштою й видайте доступ після оплати. «День» починається з першого запуску гри.</p>
       <form className="admin-search" onSubmit={(event) => { event.preventDefault(); load() }}>
@@ -250,6 +286,10 @@ export function AdminPage() {
                     </li>
                   ))}
                 </ul>}
+                <button className="text-button admin-logins-toggle" type="button" aria-expanded={opened === user.id} onClick={() => setOpened(opened === user.id ? null : user.id)}>
+                  {user.logins} {loginsWord(user.logins)} {opened === user.id ? '▴' : '▾'}
+                </button>
+                {opened === user.id && <UserLogins userId={user.id} onCount={(logins) => replace({ id: user.id, logins })} />}
               </div>
               <div className="admin-actions">
                 {kinds.map(([kind, label]) => (

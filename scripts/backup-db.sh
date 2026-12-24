@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Резервна копія бази FunHost у файл. Запуск (з кореня проєкту):
+# Резервна копія бази Event Space у файл. Запуск (з кореня проєкту):
 #   LIVE_DATABASE_URL='postgresql://...' ./scripts/backup-db.sh
 # Рядок підключення беріть із Neon (гілка live) і НІКОЛИ не вставляйте в чат чи в git.
 set -euo pipefail

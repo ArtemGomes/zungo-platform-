@@ -8,7 +8,9 @@ function attachGames(server, opts) {
   const handles = [];
   // Код кімнати унікальний серед усіх ігор, щоб за кодом можна було знайти гру.
   const codeTaken = (code) => handles.some((h) => h.hasRoom(code));
-  for (const game of games) handles.push(attachGame(server, { game, codeTaken, ...opts }));
+  // Сторінки ведучого цього акаунта на інших компʼютерах, у будь-якій грі: вести можна лише з одного.
+  const elsewhere = (userId, login) => handles.flatMap((h) => h.elsewhere(userId, login));
+  for (const game of games) handles.push(attachGame(server, { game, codeTaken, elsewhere, ...opts }));
   return {
     close() { handles.forEach((h) => h.close()); },
     // Лічильники по іграх і разом (для моніторингу в адмінці).

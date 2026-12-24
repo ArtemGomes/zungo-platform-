@@ -1,18 +1,18 @@
-// Доступ до запуску ігор: «день» (відлік від першого запуску), «місяць» і «рік».
-// Зберігається в таблицях Plan і Subscription; видає доступ адміністратор вручну.
+// Доступ до запуску ігор: «день» (відлік від першого запуску), «тиждень» і «місяць». Річний тариф прибрано 23.12.2026, видані раніше роки діють до свого кінця.
+// Зберігається в таблицях Plan і Subscription; видає доступ адміністратор вручну або оплата на сайті (lib/payments.js).
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEMO_MS = 5 * 60 * 1000; // безкоштовне демо: одноразово, 5 хвилин
 
 const PLANS = {
-  DAY: { code: "day", name: "Доступ на день", interval: "DAY", priceUah: 249 },
-  MONTH: { code: "month", name: "Доступ на місяць", interval: "MONTH", priceUah: 749 },
-  YEAR: { code: "year", name: "Доступ на рік", interval: "YEAR", priceUah: 4990 },
+  DAY: { code: "day", name: "Доступ на день", interval: "DAY", priceUah: 550 },
+  WEEK: { code: "week", name: "Доступ на тиждень", interval: "WEEK", priceUah: 1180 },
+  MONTH: { code: "month", name: "Доступ на місяць", interval: "MONTH", priceUah: 2380 },
 };
 
 function addPeriod(date, kind) {
   const d = new Date(date);
-  if (kind === "MONTH") d.setUTCMonth(d.getUTCMonth() + 1);
-  else if (kind === "YEAR") d.setUTCFullYear(d.getUTCFullYear() + 1);
+  if (kind === "WEEK") d.setUTCDate(d.getUTCDate() + 7);
+  else if (kind === "MONTH") d.setUTCMonth(d.getUTCMonth() + 1);
   return d;
 }
 
@@ -31,7 +31,12 @@ async function listSubscriptions(prisma, userId) {
 function summarize(subs, now = new Date()) {
   const active = subs.filter((s) => s.status === "ACTIVE" && s.endsAt && s.endsAt > now && (!s.startsAt || s.startsAt <= now));
   const pendingDays = subs.filter((s) => s.status === "PENDING" && s.plan?.interval === "DAY");
-  const until = active.reduce((max, s) => (!max || s.endsAt > max ? s.endsAt : max), null);
+  let until = active.reduce((max, s) => (!max || s.endsAt > max ? s.endsAt : max), null);
+  // Продовження починається рівно в кінці поточного періоду, тож справжній кінець — у кінці ланцюжка.
+  for (let next = until; next;) {
+    until = next;
+    next = subs.find((s) => s.status === "ACTIVE" && s.startsAt && s.endsAt && s.startsAt <= until && s.endsAt > until)?.endsAt;
+  }
   return { active: active.length > 0, until, pendingDayPasses: pendingDays.length };
 }
 
@@ -83,7 +88,9 @@ async function claimDemo(prisma, userId, now = new Date()) {
   return new Date(now.getTime() + DEMO_MS);
 }
 
-async function grant(prisma, { userId, kind, by }, now = new Date()) {
+// Ціну на момент видачі зберігаємо в журналі, щоб історія покупок не змінювалася разом із тарифами.
+// payment: { id, amountUah }, якщо доступ куплено на сайті. promo: промокод, за яким доступ безкоштовний.
+async function grant(prisma, { userId, kind, by, payment, promo }, now = new Date()) {
   const def = PLANS[kind];
   if (!def) throw new Error("Невідомий тип доступу");
   const plan = await prisma.plan.upsert({
@@ -95,13 +102,13 @@ async function grant(prisma, { userId, kind, by }, now = new Date()) {
   if (kind === "DAY") {
     data = { userId, planId: plan.id, status: "PENDING" };
   } else {
-    // Новий період починається після кінця поточного, щоб дострокове продовження не «з'їдало» залишок.
-    const current = summarize(await listSubscriptions(prisma, userId), now).until;
-    const startsAt = current && current > now ? current : now;
+    // Новий період починається після всіх оплачених, зокрема тих, що ще не почалися: інакше третя покупка наклалася б на другу.
+    const paid = (await listSubscriptions(prisma, userId)).filter((s) => s.status === "ACTIVE" && s.endsAt);
+    const startsAt = paid.reduce((last, s) => (s.endsAt > last ? s.endsAt : last), now);
     data = { userId, planId: plan.id, status: "ACTIVE", startsAt, endsAt: addPeriod(startsAt, kind) };
   }
   const sub = await prisma.subscription.create({ data });
-  await prisma.auditLog.create({ data: { userId, action: "admin.grant", metadata: { kind, by, subscriptionId: sub.id } } });
+  await prisma.auditLog.create({ data: { userId, action: "admin.grant", metadata: { kind, by, subscriptionId: sub.id, amountUah: promo ? 0 : payment ? payment.amountUah : def.priceUah, ...(payment && { paymentId: payment.id }), ...(promo && { promo }) } } });
   return sub;
 }
 

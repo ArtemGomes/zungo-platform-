@@ -43,7 +43,7 @@ export function JoinPage({ lang }) {
   return (
     <main className="join-page">
       <div className="join-card">
-        <h1>FunHost</h1>
+        <h1>Event Space</h1>
         <JoinForm lang={lang} />
         <p className="join-hint">{t.hint}</p>
       </div>

@@ -1,8 +1,9 @@
-// Привʼязка Telegram-акаунту до акаунту FunHost + вебхук для бота-пульта.
+// Привʼязка Telegram-акаунту до акаунту Event Space + вебхук для бота-пульта.
 const express = require("express");
 const crypto = require("crypto");
 const { createRequireAuth } = require("../middleware/requireAuth");
-const { isAdmin } = require("../lib/access");
+const { isAdmin, listSubscriptions } = require("../lib/access");
+const { accessLine } = require("../lib/accessReminders");
 const { NAV_CALLBACK } = require("../lib/channel");
 const { createPultManager } = require("../lib/telegramPult");
 const { verifyInitData, signPult } = require("../lib/telegramApp");
@@ -26,7 +27,7 @@ function createTelegramRouter({ prisma, jwtSecret, bot, botToken, gameHub, front
   const cleanup = setInterval(() => { const now = Date.now(); for (const [c, v] of codes) if (v.expires < now) codes.delete(c); }, 60 * 1000);
   if (cleanup.unref) cleanup.unref();
 
-  // Адміністратор FunHost додав бота в канал: підключаємо його в адмінці самі. Лише якщо жоден канал
+  // Адміністратор Event Space додав бота в канал: підключаємо його в адмінці самі. Лише якщо жоден канал
   // ще не підключено, щоб випадкове додавання бота в інший канал нічого не змінило.
   async function onBotAdded(m) {
     if (!channel || m.chat?.type !== "channel" || m.new_chat_member?.status !== "administrator" || !m.from) return;
@@ -58,10 +59,10 @@ function createTelegramRouter({ prisma, jwtSecret, bot, botToken, gameHub, front
     const tg = verifyInitData(req.body?.initData, botToken);
     if (!tg) return res.status(401).json({ code: "auth", error: "Закрийте пульт і відкрийте його ще раз кнопкою в боті." });
     const user = await prisma.user.findUnique({ where: { telegramChatId: tg.id } });
-    if (!user) return res.status(403).json({ code: "unlinked", error: "Цей Telegram ще не привʼязано до акаунта FunHost." });
-    if (user.status !== "ACTIVE") return res.status(403).json({ code: "blocked", error: "Акаунт FunHost зараз недоступний. Напишіть у підтримку." });
+    if (!user) return res.status(403).json({ code: "unlinked", error: "Цей Telegram ще не привʼязано до акаунта Event Space." });
+    if (user.status !== "ACTIVE") return res.status(403).json({ code: "blocked", error: "Акаунт Event Space зараз недоступний. Напишіть у підтримку." });
     const rooms = gameHub.roomsOf(user.id).map((r) => ({ game: r.game, name: GAME_NAMES[r.game] || r.game, room: r.room, laptop: r.laptop }));
-    res.json({ token: signPult(user, jwtSecret), rooms });
+    res.json({ token: signPult(user, jwtSecret), rooms, access: accessLine(await listSubscriptions(prisma, user.id), isAdmin(user, admins)) });
   });
 
   // Тіло вже розпарсив спільний express.json() у app.js до того, як запит дійшов сюди.
@@ -81,14 +82,14 @@ function createTelegramRouter({ prisma, jwtSecret, bot, botToken, gameHub, front
         const entry = given && codes.get(given);
         if (entry && entry.expires > Date.now()) {
           codes.delete(given);
-          // Один Telegram-чат — один акаунт FunHost: знімаємо попередню прив'язку, якщо була.
+          // Один Telegram-чат — один акаунт Event Space: знімаємо попередню прив'язку, якщо була.
           const before = await findUserIdByChat(chatId);
           await prisma.user.updateMany({ where: { telegramChatId: chatId }, data: { telegramChatId: null } });
           if (before) gameHub.dropRemotes(before);
           await prisma.user.update({ where: { id: entry.userId }, data: { telegramChatId: chatId } });
-          await bot.sendMessage(chatId, "✅ Акаунт FunHost привʼязано. Коли запустиш гру на ноутбуці, сюди прийде повідомлення з кнопкою «Відкрити пульт».");
+          await bot.sendMessage(chatId, "✅ Акаунт Event Space привʼязано. Коли запустиш гру на ноутбуці, сюди прийде повідомлення з кнопкою «Відкрити пульт».");
         } else {
-          await bot.sendMessage(chatId, "Привіт! Щоб привʼязати акаунт FunHost, зайди на сайті в «Акаунт → Telegram», отримай код і надішли його сюди командою: /start КОД");
+          await bot.sendMessage(chatId, "Привіт! Щоб привʼязати акаунт Event Space, зайди на сайті в «Акаунт → Telegram», отримай код і надішли його сюди командою: /start КОД");
         }
         return;
       }

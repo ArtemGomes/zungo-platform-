@@ -124,7 +124,7 @@ async function showEvents() {
   eventId = null; history.replaceState(null, '', location.pathname);
   head('Хто серед нас', 'Оберіть свято. Гості заповнюють анкету за QR-кодом заздалегідь, а ви запускаєте гру, коли зручно.');
   const r = await api('/api/timings');
-  if (r.status === 401) { const a = h('a', '', 'Увійти в акаунт FunHost'); a.href = '/#account'; a.style.color = 'var(--accent)'; menu.append(h('p', 'msg', 'Щоб запустити гру, увійдіть у свій акаунт.'), a); return; }
+  if (r.status === 401) { const a = h('a', '', 'Увійти в акаунт Event Space'); a.href = '/#account'; a.style.color = 'var(--accent)'; menu.append(h('p', 'msg', 'Щоб запустити гру, увійдіть у свій акаунт.'), a); return; }
   const paid = r.ok; const box = h('div');
   if (paid) {
     const today = new Date(); const iso = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
