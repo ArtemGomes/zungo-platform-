@@ -11,7 +11,7 @@ const { ownGameFile, appFile } = require("./routes");
 const SITE_FILES = app.isPackaged ? path.join(__dirname, "..", "site") : path.join(__dirname, "..", "..", "frontend", "public");
 const MARK = "k === 'panel'"; // є у спільному скрипті, який уміє працювати з пультом
 const PAGE_MARK = "fh-show"; // є в усіх сторінках, які вміють показувати екран для гостей
-const STALE = /^(content-length|content-encoding|transfer-encoding|etag|last-modified|cache-control)$/i;
+const STALE = /^(content-type|content-length|content-encoding|transfer-encoding|etag|last-modified|cache-control)$/i;
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".jpg": "image/jpeg" };
 const header = (name, value) => ({ name, value });
 
@@ -35,7 +35,8 @@ async function useOwnFiles(wc, site) {
       const live = await send("Fetch.getResponseBody", { requestId });
       if (Buffer.from(live.body, live.base64Encoded ? "base64" : "utf8").includes(file.endsWith(".js") ? MARK : PAGE_MARK)) return send("Fetch.continueRequest", { requestId });
     }
-    return fulfill(requestId, await fs.promises.readFile(path.join(SITE_FILES, "games", file)), [...responseHeaders.filter((h) => !STALE.test(h.name)), header("Cache-Control", "no-store")]);
+    // Відповідь 304 (сторінку відкрили вдруге) не має Content-Type, а без нього браузер відкидає скрипт: завжди ставимо свій.
+    return fulfill(requestId, await fs.promises.readFile(path.join(SITE_FILES, "games", file)), [...responseHeaders.filter((h) => !STALE.test(h.name)), header("Content-Type", TYPES[path.extname(file)]), header("Cache-Control", "no-store")]);
   };
   cdp.on("message", (e, method, params) => {
     if (method !== "Fetch.requestPaused") return;

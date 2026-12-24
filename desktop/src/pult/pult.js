@@ -3,7 +3,9 @@
 // і show (те, що бачать гості). Стан гри та команди йдуть через той самий канал, що й екран для гостей (funhost-game.js).
 const $ = (id) => document.getElementById(id);
 const { h, key } = PULT;
-const FIXED = [...['evening-quiz', 'catch-moment', 'loud-races', 'photo-tree', 'ceremony', 'greetings-wall', 'who-among-us'].map((g) => [g, PULT.games[g].name]), ['dj', 'Екран діджея']];
+const game = (id) => [id, PULT.games[id].name];
+// Порядок сцен — це порядок клавіш 2–9 і 0. Нові сцени додаємо в кінець, щоб звичні клавіші не змінювались.
+const FIXED = [...['evening-quiz', 'catch-moment', 'loud-races', 'photo-tree', 'ceremony', 'greetings-wall', 'who-among-us'].map(game), ['dj', 'Екран діджея'], game('yalynkobud')];
 const SHORT = { 'evening-quiz': 'Вікторина', ceremony: 'Нагородження' }; // щоб уміщалось під картинкою
 const NAME = Object.fromEntries(FIXED), isGame = (id) => Boolean(PULT.games[id]);
 
@@ -138,7 +140,7 @@ $('ask').onclick = (e) => { if (e.target.value) $('ask').close(e.target.value); 
 // V лише виводить. Гру запускає тільки кнопка: зайве натискання V не має почати оплачений день.
 const takeByKey = () => { if (!isGame(prev) || runs.has(prev)) return take(); $('take').classList.remove('nudge'); void $('take').offsetWidth; $('take').classList.add('nudge'); };
 const KEYS = { KeyV: takeByKey, KeyB: toggleBlack, KeyL: toggleSplash, KeyM: toggleMute };
-// 1 вибирає заставку, а повторно — наступну сцену ведучого; 2–8 ігри, 9 екран діджея.
+// 1 вибирає заставку, а повторно — наступну сцену ведучого; 2–9 і 0 (десята) — решта сцен за порядком у FIXED.
 function pickByDigit(n) {
   if (n > 1) return select(FIXED[n - 2][0]);
   const now = focusOn === 'live' && live ? live : prev; select(isSplash(now) ? SPLASHES[(SPLASHES.indexOf(now) + 1) % SPLASHES.length] : lastSplash());
@@ -147,7 +149,7 @@ const STEP = { ' ': ' ', Enter: 'Enter', ArrowRight: 'ArrowRight', ArrowLeft: 'A
 addEventListener('keydown', (e) => {
   const at = e.target;
   if (over || $('ask').open || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName)) return;
-  if (/^Digit[1-9]$/.test(e.code) || /^Numpad[1-9]$/.test(e.code)) { if (!e.repeat) pickByDigit(Number(e.code.slice(-1))); return; }
+  if (/^(Digit|Numpad)[0-9]$/.test(e.code)) { if (!e.repeat) pickByDigit(Number(e.code.slice(-1)) || 10); return; }
   if (KEYS[e.code]) { e.preventDefault(); if (!e.repeat) KEYS[e.code](); return; }
   // Пробіл, стрілки й клікер ведуть гру, яка на екрані. Кнопку, вибрану з клавіатури, пробіл натискає як звичайно.
   if (STEP[e.key] && !(at.matches('button:focus-visible') && /^( |Enter)$/.test(e.key))) { e.preventDefault(); if (e.repeat || black) return; const r = runs.get(live); if (isSplash(live)) Edit.press(splashes[live], e.key); else if (r && r.ch) r.ch.postMessage({ k: 'key', key: e.key }); }
@@ -193,7 +195,7 @@ function paint(taken) {
   $('black').setAttribute('aria-pressed', black); $('black').disabled = !live;
   $('splash').setAttribute('aria-pressed', isSplash(live)); $('mute').setAttribute('aria-pressed', mute);
   patch($('scenes'), scenes().map((id, i) => ({ id, data: [id === live, id === prev, runs.has(id), nameOf(id)], build: () => {
-    const name = nameOf(id), digit = i <= FIXED.length ? i + 1 : '';
+    const name = nameOf(id), digit = i <= FIXED.length ? String((i + 1) % 10) : ''; // на десятій сцені клавіша 0
     const b = h('button', id === live ? 'is-live' : id === prev ? 'is-prev' : ''); b.type = 'button'; b.title = name;
     let pic; if (isSplash(id)) { pic = h('div', 'pic'); pic.append(h('div')); } else if (id === 'dj') pic = h('div', 'pic dj', 'DJ'); else { pic = h('img', 'pic'); pic.alt = ''; pic.src = 'cover/' + id; }
     if (digit) b.append(h('kbd', '', digit)); b.append(pic, h('p', '', SHORT[id] || name)); if (runs.has(id)) b.append(h('span', 'run', 'відкрито'));
@@ -305,7 +307,8 @@ function paintGame(only) {
       // Коли крок гри змінився, кнопка третину секунди мовчить: подвійне натискання не перескочить наступний крок.
       if (lastStep !== step) { if (lastStep) busyUntil = Date.now() + 350; lastStep = step; }
       const b = key(text, 'main', () => { if (Date.now() < busyUntil) return; busyUntil = Date.now() + 500; const cur = look().main; if (cur && !cur.off && cur.text === text) cur.go(); }, v.main.off);
-      if (id === live) b.append(h('kbd', '', 'Пробіл')); d.append(b);
+      if (id === live && !v.main.skip) b.append(h('kbd', '', 'Пробіл')); // skip — дострокове завершення, пробіл і клікер його не роблять
+      d.append(b);
     }
     side.forEach((b) => d.append(key(b.text, '', b.go, b.off))); return d;
   } }]);

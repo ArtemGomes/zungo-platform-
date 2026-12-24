@@ -53,7 +53,7 @@ window.PULT = (function () {
   const races = (s, ui, x) => {
     const byId = new Map(s.players.map((p) => [p.id, p])), lobby = s.phase === 'lobby';
     const order = s.phase === 'done' ? s.ranking.map((id) => byId.get(id)).filter(Boolean) : s.players.slice().sort((a, b) => b.pos - a.pos);
-    const top = { lobby: s.players.length ? ['Гонщиків: ' + s.players.length, 'Коли всі зайдуть, натисніть «Старт».'] : ['Чекаємо гонщиків', 'Гості сканують QR-код на екрані.'], countdown: ['Старт за ' + s.cd, ''], race: ['Гонка триває', 'Хто голосніше кричить, той швидше їде.'], done: ['Перше місце: ' + ((byId.get(s.winner) || {}).name || ''), ''] }[s.phase];
+    const top = { lobby: s.players.length ? ['Гонщиків: ' + s.players.length, 'Коли всі зайдуть, натисніть «Старт».'] : ['Чекаємо гонщиків', 'Гості сканують QR-код на екрані.'], countdown: ['Старт за ' + s.cd, ''], race: ['Гонка триває', 'Хто голосніше кричить, той швидше їде.'], done: ['Перше місце: ' + ((byId.get(s.winner) || {}).name || ''), s.sec ? 'Гонка тривала ' + Math.floor(s.sec / 60) + ':' + String(s.sec % 60).padStart(2, '0') + '.' : ''] }[s.phase];
     return {
       main: lobby ? { text: 'Старт', off: !s.players.length, go: () => x.send({ t: 'start' }) } : s.phase === 'done' ? { text: 'Ще раз', go: () => x.send({ t: 'reset' }) } : null,
       side: [!lobby && s.phase !== 'done' && { text: 'Скинути гонку', go: () => x.ask('Зупинити гонку й повернути всіх на старт?', () => x.send({ t: 'reset' })) }],
@@ -252,8 +252,8 @@ window.PULT = (function () {
     const EV = { cat: ['Кіт на ялинці', 'Гості трусять телефони.'], toys: ['Падають іграшки', 'Гості ловлять їх на телефонах.'], snow: ['Хуртовина', 'Гості змітають сніг з екранів.'] };
     const top = { lobby: n ? ['Гостей: ' + n, 'Коли всі зайдуть, натисніть «Почати гру».'] : ['Чекаємо гостей', 'Гості сканують QR-код на екрані.'], intro: ['Старт за ' + s.left, ''],
       build: ['Ялинка ' + Math.floor(s.pct) + '%', 'Лишилося приблизно ' + clock(s.left) + ' будівництва.'], event: s.ev ? EV[s.ev.id] : ['', ''], garland: ['Гірлянда ' + Math.floor(s.garland * 100) + '%', 'Гості засвічують лампочки.'], final: ['Ялинка готова', 'Разом набрали ' + s.total + ' балів.'] }[s.phase];
-    const main = { lobby: { text: 'Почати гру', off: !n, go: () => x.send({ t: 'start' }) }, final: { text: 'Зіграти ще раз', go: () => x.send({ t: 'reset' }) }, garland: { text: 'Показати фінал', go: () => x.ask('Завершити гірлянду й показати фінал?', () => x.send({ t: 'next' })) } }[s.phase]
-      || (s.phase === 'intro' ? null : { text: 'Одразу до гірлянди', go: () => x.ask('Добудувати ялинку й перейти до гірлянди?', () => x.send({ t: 'next' })) });
+    const main = { lobby: { text: 'Почати гру', off: !n, go: () => x.send({ t: 'start' }) }, final: { text: 'Зіграти ще раз', go: () => x.send({ t: 'reset' }) }, garland: { text: 'Показати фінал', skip: true, go: () => x.ask('Завершити гірлянду й показати фінал?', () => x.send({ t: 'next' })) } }[s.phase]
+      || (s.phase === 'intro' ? null : { text: 'Одразу до гірлянди', skip: true, go: () => x.ask('Добудувати ялинку й перейти до гірлянди?', () => x.send({ t: 'next' })) });
     const best = s.players.filter((p) => p.n > 0).sort((a, b) => b.n - a.n).slice(0, 5).map((p) => [p.name, p.n]);
     return {
       main,
