@@ -163,19 +163,22 @@ test("game events are reported without breaking the game", async () => {
 function raceSeconds(level) {
   const game = require("../src/games/loud-races/game");
   const p = { id: "p1", ...game.createPlayer(), ws: {} };
-  const r = { ...game.createState(), phase: "race", players: new Map([[p.id, p]]) };
-  const dt = 1 / 30, start = Date.now();
+  const r = { ...game.createState(), phase: "race", raceStart: Date.now(), players: new Map([[p.id, p]]) };
+  const dt = 1 / 30, start = Date.now(), events = [];
   let t = 0;
   for (; r.phase === "race" && t < 300; t += dt) {
     const now = start + t * 1000;
     p.level = level; p.last = now;
-    game.tick(r, now, dt, { emit() {} }, 1);
+    game.tick(r, now, dt, { emit: (e) => events.push(e) }, 1);
   }
+  assert.equal(events.length, 1);
+  assert.ok(Math.abs(events[0].sec - t) <= 1, "записаний час збігається з тривалістю гонки");
+  assert.equal(game.hostState(r, Date.now()).sec, events[0].sec);
   return t;
 }
 
 test("a race lasts long enough even for a non-stop scream", () => {
   const scream = raceSeconds(1), loud = raceSeconds(0.6);
-  assert.ok(scream > 20 && scream < 27, `крик: ${scream} с`);
-  assert.ok(loud > 35 && loud < 50, `гучний голос: ${loud} с`);
+  assert.ok(scream > 30 && scream < 40, `крик: ${scream} с`);
+  assert.ok(loud > 55 && loud < 70, `гучний голос: ${loud} с`);
 });

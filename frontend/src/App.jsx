@@ -280,7 +280,9 @@ function Cabinet({ name, email, access, discount, onNameChange, onAccessChange, 
         {sessions === null ? <p className="empty" role="status">Завантаження…</p> : sessions.length ? (
           <ul className="history-list">
             {sessions.map((s) => (
-              <li key={s.id}><strong>{s.game}{s.demo ? ' · демо' : ''}</strong><span>{fmtDate(s.at)}</span></li>
+              <li key={s.id}><strong>{s.game}{s.demo ? ' · демо' : ''}</strong><span>{fmtDate(s.at)}</span>
+                {s.races?.length > 0 && <ol className="history-races">{s.races.map((r, i) => <li key={i}>Заїзд {i + 1}: {Math.floor(r.sec / 60)}:{String(r.sec % 60).padStart(2, '0')}, гравців: {r.players}</li>)}</ol>}
+              </li>
             ))}
           </ul>
         ) : (

@@ -589,6 +589,8 @@ html[data-site-theme="newyear"] body::before { content: ""; position: fixed; lef
 .history-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
 .history-list li { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 14px 16px; border: 1px solid #38314e; border-radius: 14px; background: #1b1a2a; }
 .history-list li span { color: #b6b2ca; }
+.history-list .history-races { list-style: none; flex-basis: 100%; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; color: #b6b2ca; font-variant-numeric: tabular-nums; }
+.history-list .history-races li { padding: 0; border: 0; border-radius: 0; background: none; }
 
 /* ---- моніторинг сервера (адмінка) ---- */
 .mon-tile.ok { border-color: #1f6a43; }

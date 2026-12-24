@@ -239,7 +239,10 @@ test("cabinet: change password, change email with notice to old address, purchas
 
     // покупки й сесії
     logs.push({ id: "g1", userId: uid, action: "admin.grant", metadata: { kind: "MONTH" }, createdAt: new Date("2026-12-21T00:04:00Z") });
-    logs.push({ id: "s1", userId: uid, action: "game.room_created", metadata: { game: "loud-races", demo: false }, createdAt: new Date() });
+    logs.push({ id: "s1", userId: uid, action: "game.room_created", metadata: { game: "loud-races", demo: false, room: "111111" }, createdAt: new Date(Date.now() - 60000) });
+    logs.push({ id: "r0", userId: uid, action: "game.race_finished", metadata: { game: "loud-races", players: 5 }, createdAt: new Date() });
+    logs.push({ id: "r1", userId: uid, action: "game.race_finished", metadata: { game: "loud-races", room: "111111", sec: 52, players: 20 }, createdAt: new Date() });
+    logs.push({ id: "r2", userId: uid, action: "game.race_finished", metadata: { game: "loud-races", room: "111111", sec: 61, players: 18 }, createdAt: new Date() });
     const login2 = await call("/auth/login", { email: "new@example.com", password: "brandnewpass1" }, { cookie });
     const c2 = login2.setCookie.split(";")[0];
     const pur = await call("/auth/purchases", null, { cookie: c2 });
@@ -248,6 +251,7 @@ test("cabinet: change password, change email with notice to old address, purchas
     assert.equal(pur.json.purchases[0].priceUah, 749);
     const ses = await call("/auth/sessions", null, { cookie: c2 });
     assert.equal(ses.json.sessions[0].game, "Гучні перегони");
+    assert.deepEqual(ses.json.sessions[0].races, [{ sec: 52, players: 20 }, { sec: 61, players: 18 }], "заїзди по порядку, старі записи без часу пропущено");
   } finally { close(); }
 });
 
