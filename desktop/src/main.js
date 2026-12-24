@@ -199,7 +199,7 @@ function listenToPages() {
   ipcMain.on("show", fromPult((next) => {
     show = next;
     // Заставки мають пережити й раптове вимкнення комп'ютера: сама система записує їх на диск із затримкою.
-    clearTimeout(flushing); flushing = setTimeout(() => session.defaultSession.flushStorageData(), 1500);
+    flushing ||= setTimeout(() => { flushing = null; session.defaultSession.flushStorageData(); }, 1500);
     if (next.take) wanted = true;
     arrange();
     if (output) output.webContents.send("show", show);
