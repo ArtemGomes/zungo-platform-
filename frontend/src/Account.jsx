@@ -42,9 +42,9 @@ export function AccountPage({ notice, onAuth, plan }) {
     setMessage(null)
     setNeedsVerify(false)
     let result
-    if (mode === 'login') result = await api('/api/auth/login', { method: 'POST', body: { email, password, replace } })
-    else if (mode === 'register') result = await api('/api/auth/register', { method: 'POST', body: { name, email, password, plan, promo } })
-    else result = await api('/api/auth/forgot-password', { method: 'POST', body: { email, plan } })
+    if (mode === 'login') result = await api('/api/auth/login', { method: 'POST', retry: true, body: { email, password, replace } })
+    else if (mode === 'register') result = await api('/api/auth/register', { method: 'POST', retry: true, body: { name, email, password, plan, promo } })
+    else result = await api('/api/auth/forgot-password', { method: 'POST', retry: true, body: { email, plan } })
     setBusy(false)
 
     if (result.data.code === 'DEVICE_LIMIT') { setDevices(result.data.devices); return }
@@ -64,7 +64,7 @@ export function AccountPage({ notice, onAuth, plan }) {
 
   async function resend() {
     setBusy(true)
-    const result = await api('/api/auth/resend-verification', { method: 'POST', body: { email, plan } })
+    const result = await api('/api/auth/resend-verification', { method: 'POST', retry: true, body: { email, plan } })
     setBusy(false)
     setNeedsVerify(false)
     setMessage(result.ok ? { type: 'success', text: result.data.message } : { type: 'error', text: result.data.error })
