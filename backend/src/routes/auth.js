@@ -108,6 +108,10 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
       const user = await prisma.user.create({ data: { name: data.name, email: data.email, passwordHash, ...(referralLinkId && { referralLinkId }), ...(promoCheck && { signupPromo: promoCheck.promo.code }) } });
       const raw = await issueToken(user.id, "VERIFY_EMAIL", VERIFY_TTL_MS);
       await mailer.sendVerification(user.email, user.name || "друже", raw, data.plan);
+    } else if (!existing.emailVerifiedAt) {
+      // Попередня спроба могла обірватися вже після створення акаунта, і листа людина не отримала: надсилаємо ще раз.
+      const raw = await issueToken(existing.id, "VERIFY_EMAIL", VERIFY_TTL_MS);
+      await mailer.sendVerification(existing.email, existing.name || "друже", raw, data.plan);
     }
     // Same answer whether or not the email is already registered (no account enumeration).
     res.status(201).json({ message: "Перевірте пошту: ми надіслали лист для підтвердження." });

@@ -158,3 +158,24 @@ test("game events are reported without breaking the game", async () => {
     assert.deepEqual(events, [{ game: "loud-races", type: "room_created", userId: "u1", demo: true, room: room.id }]);
   } finally { host.close(); game.close(); server.close(); }
 });
+
+// Скільки секунд їде гонщик, якщо весь час тримає однакову гучність.
+function raceSeconds(level) {
+  const game = require("../src/games/loud-races/game");
+  const p = { id: "p1", ...game.createPlayer(), ws: {} };
+  const r = { ...game.createState(), phase: "race", players: new Map([[p.id, p]]) };
+  const dt = 1 / 30, start = Date.now();
+  let t = 0;
+  for (; r.phase === "race" && t < 300; t += dt) {
+    const now = start + t * 1000;
+    p.level = level; p.last = now;
+    game.tick(r, now, dt, { emit() {} }, 1);
+  }
+  return t;
+}
+
+test("a race lasts long enough even for a non-stop scream", () => {
+  const scream = raceSeconds(1), loud = raceSeconds(0.6);
+  assert.ok(scream > 20 && scream < 27, `крик: ${scream} с`);
+  assert.ok(loud > 35 && loud < 50, `гучний голос: ${loud} с`);
+});

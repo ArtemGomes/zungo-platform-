@@ -28,6 +28,7 @@ const { createDjFiles } = require("./lib/djFiles");
 const { createPartnerNews } = require("./lib/partnerNews");
 const { createReferralsRouter } = require("./routes/referrals");
 const { createPromosAdminRouter } = require("./routes/promos");
+const { createNewsRouter, createNewsAdminRouter } = require("./routes/news");
 const { createHostPagesRouter } = require("./routes/hostPages");
 const { findPublicPage, withMeta, replaceMeta, SAMPLE_SLUG } = require("./lib/hostPage");
 const catalogRouter = require("./modules/catalog/catalog");
@@ -57,6 +58,11 @@ const tgHelmet = helmet({
 });
 // Великий екран діджея: власне відео з комп'ютера відкривається як blob:.
 const djHelmet = helmet({ contentSecurityPolicy: { directives: { imgSrc: ["'self'", "data:", "blob:", ...covers], mediaSrc: ["'self'", "blob:"] } } });
+
+// База не відповіла вчасно або з'єднання з нею обірвалося: це тимчасово, тож і відповідь інша, ніж для помилки в коді.
+const DB_DOWN_CODES = ["P1001", "P1002", "P1008", "P1017", "P2024", "ECONNREFUSED", "ECONNRESET", "ETIMEDOUT"];
+const DB_DOWN_TEXT = /query read timeout|connection timeout|timeout exceeded when trying to connect|connection terminated/i;
+const isDbDown = (err) => DB_DOWN_CODES.includes(err?.code) || DB_DOWN_TEXT.test(`${err?.message} ${err?.cause?.message || ""}`);
 
 function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = false, staticDir, admins = [], telegramToken, telegramWebhookSecret, telegramApi, music = createMusic(), storage = createStorage(), wayforpay = createWayForPay(), paymentsAdminOnly = false, seller = {} }) {
   const siteHelmet = siteHelmetFor(storage.origin);
@@ -149,6 +155,8 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   const referrals = createReferralsRouter({ prisma, jwtSecret, admins, frontendUrl, isProduction });
   app.use("/api/referrals", referrals.router);
   app.use("/api/admin/referrals", referrals.adminRouter);
+  app.use("/api/news", createNewsRouter({ prisma, jwtSecret }));
+  app.use("/api/admin/news", createNewsAdminRouter({ prisma, jwtSecret, admins }));
   app.use("/api/admin/promos", createPromosAdminRouter({ prisma, jwtSecret, admins }));
   app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins, monitor, gameHub: gameHubProxy }));
   const tg = createTelegramRouter({ prisma, jwtSecret, bot, botToken: telegramToken, gameHub: gameHubProxy, frontendUrl, webhookSecret: telegramWebhookSecret, admins, channel });
@@ -199,6 +207,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use((err, req, res, next) => {
     if (err.type === "entity.parse.failed") return res.status(400).json({ error: "Некоректний JSON" });
     console.error(err);
+    if (isDbDown(err)) return res.status(503).json({ error: "Сервер тимчасово не відповідає. Спробуйте за хвилину." });
     res.status(500).json({ error: "Внутрішня помилка сервера" });
   });
 

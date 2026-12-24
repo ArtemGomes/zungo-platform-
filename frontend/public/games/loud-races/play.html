@@ -97,8 +97,9 @@ function measure() {
   analyser.getFloatTimeDomainData(buf);
   let s = 0; for (const v of buf) s += v * v;
   const rms = Math.sqrt(s / buf.length), db = 20 * Math.log10(rms + 1e-8);
-  const raw = Math.max(0, Math.min(1, (db + 52) / 38));
-  if (phase !== 'race') ambient = Math.min(0.5, ambient * 0.9 + raw * 0.1);
+  // −45 дБ — нуль, −7 дБ (крик просто в телефон) — максимум
+  const raw = Math.max(0, Math.min(1, (db + 45) / 38));
+  if (phase !== 'race') ambient = Math.min(0.4, ambient * 0.9 + raw * 0.1);
   const floor = ambient * 1.1 + 0.03;
   level = Math.max(0, Math.min(1, (raw - floor) / (1 - floor)));
   $('fill').style.height = (level * 100) + '%';

@@ -17,6 +17,7 @@ import { DjPage } from './Dj'
 import { CheckoutPage, PaymentResultPage } from './Payment'
 import { PartnerSection } from './Referrals'
 import { PromoForm } from './Promo'
+import { NewsPage, NewsPopup } from './News'
 import { hasPaidAccess } from './access'
 import { readLang, saveLang } from './lang'
 
@@ -161,8 +162,9 @@ function TelegramLinkForm({ onDone, onLinkChange }) {
 function Cabinet({ name, email, access, discount, onNameChange, onAccessChange, onUser, tab }) {
   const [draft, setDraft] = useState(name)
   const [editing, setEditing] = useState(false)
-  const [section, setSection] = useState(tab === 'partner' ? 'partner' : 'subscriptions') // tab: посилання з бота відкриває «Запрошених»
-  const [form, setForm] = useState(null)
+  // tab: посилання з бота відкриває «Запрошених», а новина про пульт відкриває привʼязку Telegram.
+  const [section, setSection] = useState(tab === 'partner' ? 'partner' : tab === 'telegram' ? 'profile' : 'subscriptions')
+  const [form, setForm] = useState(tab === 'telegram' ? 'telegram' : null)
   const [tgLinked, setTgLinked] = useState(null)
   const [partner, setPartner] = useState(null) // є лише в ведучих, яким адміністратор створив реферальне посилання
   const sections = [
@@ -292,6 +294,8 @@ function Cabinet({ name, email, access, discount, onNameChange, onAccessChange, 
   )
 }
 
+// Вікно новин показуємо лише там, де воно нікого не перебиває: головна, каталог, кабінет.
+const newsPlaces = ['', 'top', 'games', 'catalog', 'cabinet', 'helpers', 'faq']
 const paidPages = ['my-page', 'timings', 'dj']
 // Після входу людина лишається на цих сторінках, а не йде в кабінет.
 const stayAfterLogin = [...paidPages, 'cabinet', 'checkout', 'payment']
@@ -475,7 +479,7 @@ function App() {
       </header>
       {inCabinet ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
-          : user ? <Cabinet name={user.name || 'Гравець'} email={user.email} access={user.access} discount={user.discount} onNameChange={saveName} onAccessChange={refreshUser} onUser={setUser} tab={hashQuery.get('tab')} />
+          : user ? <Cabinet name={user.name || 'Гравець'} email={user.email} access={user.access} discount={user.discount} onNameChange={saveName} onAccessChange={refreshUser} onUser={setUser} key={hashQuery.get('tab')} tab={hashQuery.get('tab')} />
             : <AccountPage notice="Увійдіть, щоб відкрити особистий кабінет." onAuth={handleAuth} />
       ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} plan={hashQuery.get('plan')} /> : inConfirmEmail ? <ConfirmEmailChangePage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} plan={hashQuery.get('plan')} /> : inQuizzes ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
@@ -498,7 +502,7 @@ function App() {
         <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
       ) : inAdmin ? (
         user?.isAdmin ? <AdminPage /> : <main className="cabinet"><p className="page-intro">Ця сторінка доступна лише адміністраторам.</p></main>
-      ) : inInfo ? (
+      ) : hashPath === 'news' ? <NewsPage /> : inInfo ? (
         <LegalPage key={hashPath} kind={hashPath} />
       ) : inAccount ? (
         user ? <main className="cabinet"><p className="page-intro">Ви вже увійшли як {user.email}. <a className="text-button" href="#cabinet">Перейти до кабінету →</a></p></main>
@@ -552,7 +556,8 @@ function App() {
           <p>Перегляньте каталог, оберіть гру та ознайомтеся з її описом. Запуск ігрових сесій з’явиться пізніше.</p>
         </section>}
       </main>}
-      <footer><span>© Event Space</span><a href="#support">{foot.support}</a><a href="#terms">{foot.terms}</a><a href="#privacy">{foot.privacy}</a></footer>
+      <footer><span>© Event Space</span><a href="#news">{foot.news}</a><a href="#support">{foot.support}</a><a href="#terms">{foot.terms}</a><a href="#privacy">{foot.privacy}</a></footer>
+      <NewsPopup user={user} quiet={!newsPlaces.includes(hashPath)} />
       {selected && (
         <div className="modal-backdrop" onClick={() => setSelected(null)}>
           <section className="modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title" onClick={(event) => event.stopPropagation()}>
