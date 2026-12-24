@@ -1,8 +1,11 @@
 // Event Space для комп'ютера. Головне вікно це пульт ведучого (src/pult): сцени, «Готую», «На екрані» та керування грою.
 // На проєктор іде окреме вікно без кнопок. Кабінет (акаунт, клієнти, таймінг) це сайт funhost.app у своєму вікні.
 // Власної логіки ігор тут немає: пульт відкриває ті самі сторінки сайту.
+const fs = require("fs");
 const path = require("path");
-const { app, BrowserWindow, Menu, dialog, ipcMain, nativeImage, nativeTheme, net, powerSaveBlocker, screen, session, shell, systemPreferences, webContents } = require("electron");
+const { execFile } = require("child_process");
+const { promisify } = require("util");
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, net, powerSaveBlocker, screen, session, shell, systemPreferences, webContents } = require("electron");
 const { useOwnFiles } = require("./ownFiles");
 const { kindOf, showUrl, sceneOf, guestDisplay, screenNames, isOn, nextDisplay } = require("./routes");
 
@@ -213,8 +216,15 @@ function listenToPages() {
 function answerPult() {
   const asked = (run) => async (e, data) => { if (!pult || e.senderFrame !== pult.webContents.mainFrame) return null; try { return await run(data); } catch { return null; } };
   ipcMain.handle("snap", asked(async (rect) => (await pult.webContents.capturePage(rect)).toJPEG(90)));
-  // Браузер не читає HEIC, а система вміє: беремо в неї готову картинку.
-  ipcMain.handle("heic", asked(async (file) => (/\.hei[cf]$/i.test(file) ? (await nativeImage.createThumbnailFromPath(file, { width: 3840, height: 3840 })).toJPEG(92) : null)));
+  // Браузер не читає HEIC з iPhone. На Mac його перетворює системна програма sips, на Windows пульт просить JPG.
+  ipcMain.handle("heic", asked(async (file) => {
+    if (!isMac || !path.isAbsolute(file) || !/\.hei[cf]$/i.test(file)) return null;
+    const dir = await fs.promises.mkdtemp(path.join(app.getPath("temp"), "es-heic-")), out = path.join(dir, "photo.jpg");
+    try {
+      await promisify(execFile)("/usr/bin/sips", ["-s", "format", "jpeg", "-s", "formatOptions", "92", "-Z", "3840", file, "--out", out], { timeout: 30000 });
+      return await fs.promises.readFile(out);
+    } finally { fs.promises.rm(dir, { recursive: true, force: true }).catch(() => {}); }
+  }));
 }
 
 // Гра або екран діджея, які відкрили на сайті: стають сценою в пульті.

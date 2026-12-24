@@ -2,7 +2,8 @@
 const $ = (id) => document.getElementById(id);
 const games = new Map(); // сцена → { view, url, ready }
 let top_ = 1, live = null, asked = null, mute = false, djOn = false, words = null;
-const pics = $('splash').firstElementChild;
+const splashes = new Map(); // заставка → її шар: дві заставки можуть плавно змінювати одна одну
+const isSplash = (id) => /^splash/.test(id || '');
 
 function makeView(scene, url) {
   const view = document.createElement('webview'), g = { view, url, ready: null };
@@ -32,14 +33,17 @@ window.mirrorDj = mirrorDj;
 const askDj = () => app.send('dj:mirror');
 const waitFor = async (test, ms) => { for (const end = Date.now() + ms; !test() && Date.now() < end;) await new Promise((r) => setTimeout(r, 50)); };
 const stopDj = () => { const v = $('dj'); if (v.srcObject) v.srcObject.getTracks().forEach((t) => t.stop()); v.srcObject = null; djOn = false; };
-// Заставка на екрані: play — відео грає, інакше стоїть. Перша картинка з'являється одразу, далі заміни плавні.
-const drawSplash = (play, ms) => (words ? Splash.draw(pics, words, { ms, play, loud: play && !mute }) : null);
-const layerOf = (scene) => (scene === 'splash' ? $('splash') : scene === 'dj' ? $('dj') : scene && games.get(scene)?.view);
+// Заставка на екрані: перша картинка з'являється одразу, далі заміни плавні.
+const drawSplash = (id, ms) => {
+  if (!splashes.has(id)) { const l = document.createElement('div'); l.className = 'layer'; l.id = id; l.append(document.createElement('div')); document.body.append(l); splashes.set(id, l); }
+  return words ? Splash.draw(splashes.get(id).firstElementChild, words, { ms, play: true, loud: !mute }) : null;
+};
+const layerOf = (scene) => (isSplash(scene) ? splashes.get(scene) : scene === 'dj' ? $('dj') : scene && games.get(scene)?.view);
 
 async function go(scene, ms) {
   asked = scene;
   if (scene === 'dj' && !djOn) { askDj(); await waitFor(() => djOn, 4000); }
-  else if (scene === 'splash') await Promise.race([drawSplash(true, 0), new Promise((r) => setTimeout(r, 4000))]);
+  else if (isSplash(scene)) await Promise.race([drawSplash(scene, 0), new Promise((r) => setTimeout(r, 4000))]);
   else if (games.has(scene)) await Promise.race([games.get(scene).ready, new Promise((r) => setTimeout(r, 5000))]);
   if (asked !== scene) return; // тим часом вивели іншу сцену
   const layer = layerOf(scene), old = live;
@@ -53,7 +57,7 @@ async function go(scene, ms) {
   setTimeout(() => {
     if (live !== scene) return;
     for (const el of document.querySelectorAll('.layer.on')) if (el !== layer && el.id !== 'black') { el.style.transitionDuration = '0ms'; el.classList.remove('on'); }
-    if (old === 'splash' && scene !== 'splash' && asked !== 'splash') Splash.clear(pics);
+    for (const [id, l] of splashes) if (id !== scene && id !== asked) Splash.clear(l.firstElementChild);
     if (old === 'dj' && scene !== 'dj' && asked !== 'dj') stopDj();
   }, ms + 60);
 }
@@ -63,7 +67,7 @@ app.on('show', (s) => {
   if (!s) return;
   mute = Boolean(s.mute);
   if (s.splash) words = s.splash;
-  if (s.live === 'splash' && asked === 'splash') drawSplash(true, live === 'splash' ? s.ms || 0 : 0);
+  if (isSplash(s.live) && asked === s.live) drawSplash(s.live, live === s.live ? s.ms || 0 : 0);
   const want = new Map((s.want || []).map((w) => [w.id, w.url]));
   for (const [scene, g] of games) if (want.get(scene) !== g.url && !(scene === live && s.live !== scene)) { g.view.remove(); games.delete(scene); if (scene === live) live = null; }
   for (const [scene, url] of want) if (!games.has(scene)) makeView(scene, url);
