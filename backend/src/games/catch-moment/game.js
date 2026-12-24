@@ -2,8 +2,11 @@
 // і гості мають швидко зняти селфі на цю тему. Фото з'являються на великому екрані по порядку надходження,
 // ведучий вручну відмічає, чиє фото не підходить, — ці гравці вибувають. Наприкінці — галерея вечора й приз глядацьких симпатій.
 // Усе спільне (кімнати, доступ, демо, вебсокет) робить ../engine.js.
+// Режим «photo» («Повтори фото»): гості повторюють фото-приклад ведучого; уся його логіка в ./repeat.js.
 // Фото живуть лише в пам'яті сервера (не в базі й не на диску) і видаляються через добу.
 const crypto = require("crypto");
+const repeat = require("./repeat");
+const { listExamples } = require("../../lib/momentExamples");
 
 const SECS_CHOICES = [3, 5, 10, 15, 20, 30, 45, 60];
 const CAP_MAX = 200, CAP_MIN = 2;
@@ -32,7 +35,8 @@ const clean = (s, max) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u00
 function cleanSettings(raw) {
   const s = raw && typeof raw === "object" ? raw : {};
   // song: слово ховаємо, гості вгадують його з пісні; emoji/text: завдання показуємо відкрито на екрані й у телефоні.
-  const mode = s.mode === "emoji" || s.mode === "text" ? s.mode : "song";
+  // photo: гості повторюють фото-приклад ведучого (./repeat.js).
+  const mode = ["emoji", "text", "photo"].includes(s.mode) ? s.mode : "song";
   let triggers = Array.isArray(s.triggers) ? s.triggers : DEFAULT_TRIGGERS;
   triggers = triggers.slice(0, TRIGGERS_MAX).map((t) => {
     const o = t && typeof t === "object" ? t : {};
@@ -46,6 +50,10 @@ function cleanSettings(raw) {
     elim: s.elim === "manual" ? "manual" : "last",                   // last: останнє фото вибуває саме (ведучий може змінити); manual: лише хто не встиг
     mode,
     triggers,
+    // Лише для режиму «photo»: назва на екрані, час на раунд (0 — без таймера), перевірка фото перед показом.
+    title: clean(s.title, repeat.TITLE_MAX),
+    photoSecs: repeat.PHOTO_SECS.includes(Number(s.photoSecs)) ? Number(s.photoSecs) : 0,
+    check: s.check === true,
   };
 }
 
@@ -61,7 +69,7 @@ function savePhoto(r, dataUrl) {
 }
 function getPhoto(room, id) {
   const v = photos.get(String(room) + "/" + String(id));
-  return v && Date.now() - v.at <= PHOTO_TTL_MS ? v.buf : null;
+  return v && Date.now() - v.at <= PHOTO_TTL_MS ? v.buf : repeat.getPhoto(room, id);
 }
 function dropPhotos(r) { for (const s of r.shots) photos.delete(r.id + "/" + s.id); r.shots.length = 0; }
 
@@ -96,23 +104,40 @@ function newRound(r, i) {
   for (const p of players(r)) p.result = "";
 }
 
+function restart(r) {
+  dropPhotos(r);
+  r.phase = "lobby"; r.round = 0; r.seq = 0; r.trig = null; r.fav = null; r.out = new Set(); r.lastOut = [];
+  for (const p of players(r)) { p.alive = true; p.shot = null; p.result = ""; }
+}
+
 const shotView = (r, s) => { const p = r.players.get(s.pid); return { id: s.id, pid: s.pid, name: p ? p.name : "", round: s.round, n: s.order }; };
+const isPhoto = (r) => r.settings.mode === "photo";
 const trigView = (r) => (r.trig != null && r.settings.triggers[r.trig]) || null;
 
 module.exports = {
   id: "catch-moment",
   maxPlayers: 200,
-  maxPayload: 34000,          // фото приходить у повідомленні (~10–19 КБ)
+  maxPayload: repeat.PHOTO_MAX_B64 + 4000,   // фото приходить у повідомленні: селфі ~10–19 КБ, у «Повтори фото» до ~150 КБ
+  nameMax: 24,
   cleanSettings,
   getPhoto,
   DEFAULT_TRIGGERS,
 
-  prepare: async (m) => ({ settings: cleanSettings(m.settings) }),
-  createState: (extra) => { const settings = (extra && extra.settings) || cleanSettings(); return { settings, cap: settings.maxPlayers, phase: "lobby", round: 0, endAt: 0, trig: null, out: new Set(), lastOut: [], shots: [], seq: 0, fav: null }; },
+  prepare: async (m, userId, services) => {
+    const loadExamples = async () => (services && services.prisma ? listExamples(services.prisma, userId) : []);
+    return { settings: cleanSettings(m.settings), examples: await loadExamples().catch(() => []), loadExamples }; // без прикладів звичайна гра має йти далі
+  },
+  // У демо без акаунта своїх прикладів немає, тож лишається звичайна гра.
+  prepareDemo: (m) => { const settings = cleanSettings(m.settings); if (settings.mode === "photo") settings.mode = "song"; return { settings }; },
+  // Що телефон може дізнатися до входу: від режиму залежить, що просити на першому екрані.
+  publicInfo: (r) => ({ mode: isPhoto(r) ? "photo" : "song", title: r.settings.title }),
+  hasExample: (r, id) => r.rp.list.includes(id),
+  createState: (extra) => { const settings = (extra && extra.settings) || cleanSettings(); return { settings, cap: settings.maxPlayers, phase: "lobby", round: 0, endAt: 0, trig: null, out: new Set(), lastOut: [], shots: [], seq: 0, fav: null, rp: repeat.createState(extra) }; },
   createPlayer: (r) => ({ alive: r.phase === "lobby", shot: null, result: "", note: "", noteUntil: 0 }),
   joinedInfo: (r) => ({ phase: r.phase }),
 
   onPlayerMessage(r, p, m) {
+    if (isPhoto(r)) return repeat.onPlayerMessage(r, p, m);
     if (m.t !== "shot") return;
     const now = Date.now();
     const note = (s) => { p.note = s; p.noteUntil = now + 4000; };
@@ -127,7 +152,17 @@ module.exports = {
 
   onHostMessage(r, m) {
     const t = m.t;
-    if (t === "settings") { r.settings = cleanSettings(Object.assign({}, r.settings, m.settings)); r.cap = r.settings.maxPlayers; if (r.trig != null && !r.settings.triggers[r.trig]) r.trig = null; return; }
+    if (t === "settings") {
+      const was = r.settings;
+      r.settings = cleanSettings(Object.assign({}, was, m.settings));
+      // «Повтори фото» — окрема гра: перейти до неї чи з неї можна лише до початку або після фіналу.
+      if ((was.mode === "photo") !== isPhoto(r)) {
+        if (r.guest || (r.phase !== "lobby" && r.phase !== "final")) r.settings.mode = was.mode;
+        else if (r.phase === "final") { repeat.reset(r); restart(r); }
+      } r.cap = r.settings.maxPlayers; if (r.trig != null && !r.settings.triggers[r.trig]) r.trig = null;
+      return;
+    }
+    if (isPhoto(r)) { repeat.onHostMessage(r, m); for (const p of players(r)) p.alive = true; return; }
     if (t === "trig") { if (r.phase === "listen" || r.phase === "shoot" || r.phase === "wait" || r.phase === "lobby") r.trig = Number.isInteger(m.i) && r.settings.triggers[m.i] ? m.i : null; return; }
     if (t === "newround" && (r.phase === "lobby" || r.phase === "wait")) return newRound(r, m.i);
     if (t === "go" && r.phase === "listen") { r.phase = "shoot"; r.endAt = Date.now() + r.settings.secs * 1000; return; }
@@ -140,16 +175,12 @@ module.exports = {
     if (t === "confirm" && r.phase === "judge") return confirm(r);
     if (t === "finish" && r.phase !== "final" && r.phase !== "lobby") return finish(r);
     if (t === "fav" && r.phase === "final") { r.fav = typeof m.id === "string" && r.shots.some((s) => s.id === m.id) ? m.id : null; return; }
-    if (t === "restart" && r.phase === "final") {
-      dropPhotos(r);
-      r.phase = "lobby"; r.round = 0; r.seq = 0; r.trig = null; r.fav = null; r.out = new Set(); r.lastOut = [];
-      for (const p of players(r)) { p.alive = true; p.shot = null; p.result = ""; }
-      return;
-    }
+    if (t === "restart" && r.phase === "final") return restart(r);
     if (t === "kick" && typeof m.pid === "string" && r.phase === "lobby") r.players.delete(m.pid);
   },
 
   tick(r, now) {
+    if (isPhoto(r)) { repeat.tick(r, now); return false; }
     if (r.phase === "shoot") {
       const a = alive(r);
       const got = a.filter((p) => p.shot && p.shot.round === r.round).length;
@@ -159,6 +190,7 @@ module.exports = {
   },
 
   hostState(r, now) {
+    if (isPhoto(r)) return repeat.hostState(r, now);
     const a = alive(r), all = players(r);
     const st = {
       phase: r.phase, round: r.round, room: r.id, settings: r.settings, trig: r.trig, trigInfo: trigView(r),
@@ -190,6 +222,7 @@ module.exports = {
   },
 
   playerState(r, p, now) {
+    if (isPhoto(r)) return repeat.playerState(r, p, now);
     const mine = p.shot && p.shot.round === r.round ? p.shot : null;
     const fav = r.phase === "final" && r.fav ? r.shots.find((s) => s.id === r.fav) : null;
     return {

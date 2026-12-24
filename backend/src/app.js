@@ -31,6 +31,8 @@ const { createPromosAdminRouter } = require("./routes/promos");
 const { createNewsRouter, createNewsAdminRouter } = require("./routes/news");
 const { createHostPagesRouter } = require("./routes/hostPages");
 const { findPublicPage, withMeta, replaceMeta, SAMPLE_SLUG } = require("./lib/hostPage");
+const { createMomentExamplesRouter } = require("./routes/momentExamples");
+const { getExample } = require("./lib/momentExamples");
 const catalogRouter = require("./modules/catalog/catalog");
 
 // Сторінки ігор мають власні вбудовані скрипти та шрифти, тому для /games/ CSP м'якша.
@@ -88,6 +90,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   // Вікторини мають більші тіла запитів (до 20 запитань), тому підключені до загального парсера JSON.
   app.use("/api/quizzes", express.json({ limit: "64kb" }), createQuizzesRouter({ prisma, jwtSecret }));
   app.use("/api/ceremonies", express.json({ limit: "8mb" }), createCeremoniesRouter({ prisma, jwtSecret }));
+  app.use("/api/moment-examples", createMomentExamplesRouter({ prisma, jwtSecret }));
   app.use("/api/timings", express.json({ limit: "512kb" }), createTimingsRouter({ prisma, jwtSecret, admins }));
   app.use("/api/event-guests", express.json({ limit: "80kb" }), createEventGuestsRouter({ prisma, jwtSecret, admins, gameHub: { get: (id) => gameHubProxy.get(id) } }));
   app.use("/api/admin/channel", createChannelRouter({ prisma, jwtSecret, admins, channel }));
@@ -106,7 +109,8 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
     const code = String(req.params.code || "").replace(/\D/g, "");
     const game = code.length === 6 && app.locals.findRoom ? app.locals.findRoom(code) : null;
     if (!game) return res.status(404).json({ error: "Гру з таким кодом не знайдено" });
-    res.json({ game, code });
+    const info = require("./games/registry").games.find((g) => g.id === game)?.publicInfo;
+    res.json({ ...(info && gameHubProxy.get(game)?.peek(code, info)), game, code });
   });
 
   // Фото-аватарки «Стіни вітань»: лише з пам'яті, до 24 годин, без жодних слідів на диску чи в базі.
@@ -119,6 +123,15 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   // Фото гостей «Лови мить»: лише з пам'яті, до 24 годин.
   app.get("/api/moment-photo/:room/:id", (req, res) => {
     const buf = require("./games/catch-moment/game").getPhoto(req.params.room, req.params.id);
+    if (!buf) return res.status(404).end();
+    res.set({ "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" }).send(buf);
+  });
+
+  // Фото-приклад «Повтори фото» для гостей і пульта: лише поки відкрита кімната, у якій він є.
+  app.get("/api/moment-example/:room/:id", async (req, res) => {
+    const id = String(req.params.id), game = require("./games/catch-moment/game");
+    const ok = gameHubProxy.get(game.id)?.peek(req.params.room, (r) => game.hasExample(r, id));
+    const buf = ok && await getExample(prisma, id);
     if (!buf) return res.status(404).end();
     res.set({ "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" }).send(buf);
   });
