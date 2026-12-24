@@ -34,5 +34,5 @@
   var api = { createCounter: createCounter, request: request, 
     // Вікно з питанням показують лише iPhone та iPad. В інших браузерах ця функція теж буває, але дозвіл дають одразу.
     asks: function () { return Boolean(root.DeviceMotionEvent && typeof root.DeviceMotionEvent.requestPermission === 'function' && /iPhone|iPad|iPod|Macintosh/.test(root.navigator.userAgent)); }  };
-  root.BattleMotion = api;
+  root.PhoneMotion = api;
 })(window);

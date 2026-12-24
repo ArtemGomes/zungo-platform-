@@ -10,7 +10,7 @@ import { T, gameText, DEFAULT_PALETTE } from './homeText'
 
 const localize = (game, lang) => ({ ...game, ...(gameText[lang]?.[game.id] || {}) })
 const fmtDate = (value, lang) => new Date(value).toLocaleString(lang === 'en' ? 'en-GB' : 'uk-UA', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
-const howtoKey = { 'loud-races': 'loud', 'evening-quiz': 'quiz', 'greetings-wall': 'wall', ceremony: 'ceremony', 'catch-moment': 'moment', 'photo-tree': 'tree', 'who-among-us': 'who', 'winter-battle': 'battle' }
+const howtoKey = { 'loud-races': 'loud', 'evening-quiz': 'quiz', 'greetings-wall': 'wall', ceremony: 'ceremony', 'catch-moment': 'moment', 'photo-tree': 'tree', 'who-among-us': 'who', yalynkobud: 'yalynka' }
 
 // Текст заголовка/підпису й кнопки в геро-блоці — залежить від стану доступу користувача,
 // так само як раніше StatusCard, лише вписано в єдиний рядок тексту нового дизайну.

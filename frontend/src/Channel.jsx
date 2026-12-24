@@ -3,7 +3,7 @@ import { api } from './api'
 
 const BASE = '/api/admin/channel'
 const SECTIONS = [['games', 'Ігри'], ['helpers', 'Помічники ведучого'], ['dj', 'Для діджея'], ['guides', 'Запуск і гайди'], ['buy', 'Як купити'], ['other', 'Інше']]
-const GAMES = [['loud-races', 'Гучні перегони'], ['evening-quiz', 'Вікторина вечора'], ['catch-moment', 'Лови мить'], ['greetings-wall', 'Стіна вітань'], ['who-among-us', 'Хто серед нас'], ['winter-battle', 'Зимовий батл'], ['ceremony', 'Церемонія нагородження'], ['photo-tree', 'Ялинка гостей']]
+const GAMES = [['loud-races', 'Гучні перегони'], ['evening-quiz', 'Вікторина вечора'], ['catch-moment', 'Лови мить'], ['greetings-wall', 'Стіна вітань'], ['who-among-us', 'Хто серед нас'], ['yalynkobud', 'Ялинкобуд'], ['ceremony', 'Церемонія нагородження'], ['photo-tree', 'Ялинка гостей']]
 const PICTURES = [['offer', 'Комерційна пропозиція'], ['timing', 'Програма свята'], ['dj-songs', 'Замовлення пісень'], ['dj-timing', 'Програма для діджея'], ['dj-remote', 'Пульт для діджея'], ['start', 'Перша гра'], ['screen', 'Великий екран'], ['faq', 'Часті питання'], ['buy', 'Як купити']]
 const STATE = { draft: 'ще не в каналі', changed: 'є неопубліковані зміни', published: 'у каналі' }
 const LINK = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g

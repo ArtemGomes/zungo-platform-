@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b2e">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Ялинкобуд</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Onest:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1a1030;--lane:#2b1c4d;--wood:#f0c27a;--gold:#ffd23e;--big:"Press Start 2P",monospace;--body:"Onest",system-ui,Arial,sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:#0d0b2e;color:#fff;font:800 clamp(16px,4.6vw,20px)/1.35 var(--body);touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{image-rendering:pixelated;display:block}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:4px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+.key{border:3px solid var(--ink);background:var(--k,#2f9a55);box-shadow:inset 0 4px 0 #ffffff70,inset 0 -8px 0 #0000004d;color:#fff;font:clamp(15px,4.8vw,20px)/1.3 var(--big);padding:16px 12px 22px;width:100%;text-shadow:2px 2px 0 var(--ink)}
+.key:active{box-shadow:inset 0 4px 0 #00000040;transform:translateY(3px)}.key:disabled{--k:#59618c}
+.col{position:fixed;left:0;right:0;margin:0 auto;max-width:460px;padding:0 4vw;display:flex;flex-direction:column;gap:10px}
+.plate{background:var(--c,var(--lane));border:3px solid var(--wood);outline:3px solid var(--ink);text-align:center;padding:14px 10px 12px}
+.plate h1{font:clamp(18px,6.2vw,28px)/1.25 var(--big);text-shadow:3px 3px 0 var(--ink)}.plate p{color:#ffe27a;margin-top:6px;text-wrap:balance}
+#head{top:max(12px,env(safe-area-inset-top));pointer-events:none}
+#foot{bottom:max(16px,env(safe-area-inset-bottom))}
+.meter{height:22px;border:3px solid var(--ink);background:var(--ink)}.meter i{display:block;height:100%;background:linear-gradient(#fff0b0 0 35%,var(--gold) 35%);transform-origin:0 0;transform:scaleX(0);transition:transform .2s linear}
+#note{text-align:center;color:var(--ink);min-height:1.35em}
+#tap{--k:#e2453c;font-size:clamp(26px,10vw,44px);height:min(26vh,190px);touch-action:none}
+#alt{--k:#5a3f9a;font:800 17px/1.3 var(--body);padding:12px 10px 16px}
+.link{background:none;border:0;color:var(--ink);text-decoration:underline;text-underline-offset:4px;min-height:44px}
+/* вибір чоловічка */
+#pick{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;justify-content:space-between;gap:10px;max-width:460px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 4vw max(16px,env(safe-area-inset-bottom))}
+#hero{align-self:center;height:min(25vh,210px);aspect-ratio:40/46;flex:none}
+#looks{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+#looks button{aspect-ratio:1/1.12;background:#4a3a8a;border:3px solid var(--ink);box-shadow:inset 0 3px 0 #8474c8;padding:0;overflow:hidden}
+#looks button[aria-checked=true]{background:#c26f22;border-color:var(--gold);box-shadow:0 0 0 3px var(--ink)}
+#looks canvas{width:100%;height:100%;object-fit:cover}
+input{width:100%;font:800 20px var(--body);padding:13px 14px;border:3px solid var(--ink);background:#fff;color:var(--ink);border-radius:0;user-select:text;-webkit-user-select:text}
+#err{background:#8e1f3a;border:3px solid var(--ink);padding:12px;text-align:center}#err:empty{display:none}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<section id="pick">
+  <div class="plate"><h1>ЯЛИНКОБУД</h1><p>Обери свого чоловічка</p></div>
+  <canvas id="hero" width="40" height="46"></canvas>
+  <div id="looks" role="radiogroup" aria-label="Чоловічок"></div>
+  <p id="err" role="alert"></p>
+  <input id="name" maxlength="14" placeholder="Твоє ім’я" aria-label="Твоє ім’я" autocomplete="given-name" enterkeyhint="done">
+  <button class="key" id="go">БУДУВАТИ!</button>
+</section>
+<div class="col" id="head" hidden><div class="plate" id="plate"><h1></h1><p></p></div></div>
+<div class="col" id="foot" hidden>
+  <div class="meter" id="meter"><i></i></div>
+  <p id="note"></p>
+  <button class="key" id="tap">ТАПАЙ!</button>
+  <button class="key" id="alt"></button>
+  <button class="link" id="back">Змінити чоловічка</button>
+</div>
+<script src="../_shared/funhost-game.js"></script>
+<script src="art.js"></script>
+<script src="motion.js"></script>
+<script>
+const $ = id => document.getElementById(id), A = ART, { rect } = A, S = Math.sin, PI = Math.PI;
+const roomId = (new URLSearchParams(location.search).get('r') || '').toUpperCase();
+let me = null, mode = 'ask', look = Math.floor(Math.random() * 10), picking = true; // mode: ask — ще не питали про рух, motion — рахує датчик, tap — струшуємо дотиками
+let own = 0, queue = 0, actAt = 0, stage = '', stageAt = 0, t = 0, ready = false, busyAt = -9;
+try { $('name').value = localStorage.getItem('yb_name') || ''; const k = parseInt(localStorage.getItem('yb_look'), 10); if (k >= 0 && k < 10) look = k; } catch { /* приватний режим */ }
+
+/* ---- вхід ---- */
+const LOOK = ['каска', 'рожева шапка', 'вушанка', 'гульки', 'Дід Мороз', 'навушники', 'біла каска', 'синя шапка', 'кепка', 'ельф'];
+function chooseLook(k) { look = k; [...$('looks').children].forEach((b, i) => b.setAttribute('aria-checked', String(i === k))); }
+A.load(['bg', 'tree', 'men', 'items']).then(() => {
+  LOOK.forEach((n, k) => { const b = document.createElement('button'), c = A.canvas(26, 30), g = c.getContext('2d'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', n); A.man(g, k, 'idle', 0, 13, 33); b.append(c); b.onclick = () => chooseLook(k); $('looks').append(b); });
+  chooseLook(look); ready = true;
+});
+if (!roomId) $('err').textContent = 'Немає коду кімнати. Наведи камеру на QR-код з екрана.';
+const client = FunHost.player({
+  game: 'yalynkobud', room: roomId, onJoined: () => {},
+  onError: msg => { $('err').textContent = msg; me = null; picking = true; screens(); },
+  onMe: m => { me = m; if (!picking) render(); },
+});
+$('go').onclick = () => {
+  if (!roomId) return;
+  const name = $('name').value.trim(); $('err').textContent = ''; $('name').blur(); picking = false;
+  try { localStorage.setItem('yb_name', name); localStorage.setItem('yb_look', look); } catch { /* приватний режим */ }
+  client.join(name, { look }); client.send({ t: 'look', look });
+  awake();
+  // Android дозволу не питає, тож одразу перевіряємо датчик. На iPhone спершу пояснюємо навіщо, а потім просимо.
+  if (mode === 'ask' && !PhoneMotion.asks()) allow();
+  if (me) render();
+};
+$('back').onclick = () => { picking = true; screens(); };
+function awake() { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && me) awake(); });
+function screens() { $('pick').hidden = !picking; $('head').hidden = $('foot').hidden = picking; }
+
+/* ---- струси ---- */
+let counter = null, shook = -9;
+function allow() { return PhoneMotion.request().then(ok => { mode = ok ? 'motion' : 'tap'; if (ok) addEventListener('devicemotion', onMotion); if (me && !picking) render(); }); }
+function onMotion(e) {
+  if (stage !== 'cat') return; if (!counter) counter = PhoneMotion.createCounter({ min: 7, gap: 180 });
+  const a = e.accelerationIncludingGravity; if (a && counter(a.x, a.y, a.z, performance.now())) act('mv');
+}
+/* ---- дії: число на екрані росте одразу, на сервер шлемо пачками ---- */
+let kind = 'tap', floats = [];
+const PTS = { build: 1, cat: 2, toys: 5, snow: 3, garland: 5 };
+function act(k, x, y) {
+  if (!me) return; if (k !== kind) flush(); kind = k; queue++; busyAt = t; shook = k === 'mv' || stage === 'cat' ? t : shook;
+  own += k === 'mv' ? 3 : PTS[stage] || 0; actAt = performance.now();
+  if (stage !== 'build') { if (stage !== 'snow') float(x, y, '+' + (k === 'mv' ? 3 : PTS[stage])); } else if (own % 10 === 0) float(x, y, '+10');
+  title();
+}
+function flush() { if (queue && me) client.send({ t: kind, n: queue }); queue = 0; }
+setInterval(flush, 200);
+function float(x, y, text) { if (floats.length > 12) floats.shift(); floats.push({ x: x == null ? cw / 2 + (Math.random() * 60 - 30) : x, y: y == null ? ch * .45 : y, at: t, text }); }
+
+/* ---- екрани ---- */
+const many = (n, a, b, c) => { const x = n % 10, y = n % 100; return n + ' ' + (x === 1 && y !== 11 ? a : x > 1 && x < 5 && (y < 12 || y > 14) ? b : c); };
+const COLOR = { cat: '#8e1f3a', toys: '#a5521c', snow: '#2f5fa8', garland: '#2f5fa8', final: '#2f6b42' };
+function title() {
+  const h = $('plate').children[0], p = $('plate').children[1], tap = mode !== 'motion', place = me.n ? 'Твоє місце: ' + me.place + ' із ' + me.all : 'Тапай, щоб ялинка росла';
+  const [a, b] = {
+    lobby: ['ТИ В ГРІ!', 'Твій чоловічок уже на екрані. Чекаємо старту.'], intro: ['ГОТУЙСЬ!', 'Зараз тапатимемо щосили'], build: [many(own, 'БАЛ', 'БАЛИ', 'БАЛІВ'), place],
+    cat: tap ? ['КІТ! ТАПАЙ!', 'Струси його з ялинки'] : ['КІТ! ТРЯСИ!', 'Труси телефон, поки він не впаде'], toys: ['ЛОВИ!', 'Торкайся іграшок, поки вони не впали'],
+    snow: ['ХУРТОВИНА!', 'Змітай сніг пальцем'], garland: ['ГІРЛЯНДА!', 'Тапай лампочку, що блимає'], final: [me.place === 1 && me.n ? 'ТИ ПЕРШИЙ НОМЕР!' : 'ЯЛИНКА ГОТОВА!', 'Твоє місце: ' + me.place + ' із ' + me.all],
+  }[stage];
+  if (h.textContent !== a) h.textContent = a; if (p.textContent !== b) p.textContent = b; $('plate').style.setProperty('--c', COLOR[stage] || 'var(--lane)');
+}
+function render() {
+  const s = me.phase === 'event' ? me.ev.id : me.phase; let fresh = false;
+  if (s !== stage) { flush(); stage = s; stageAt = t; own = me.n; counter = null; fresh = true; }
+  if (performance.now() - actAt > 700) own = me.n;
+  screens(); title();
+  const tap = mode !== 'motion', bar = s === 'build' ? me.pct / 100 : s === 'garland' ? me.garland : me.ev ? me.k : 0;
+  $('meter').hidden = ['lobby', 'intro', 'final'].includes(s); $('meter').firstChild.style.transform = `scaleX(${bar})`;
+  $('note').textContent = { build: 'Ялинка ' + Math.floor(me.pct) + '%', cat: 'Разом із залом: ще ' + me.left + ' с', toys: 'Разом із залом: ще ' + me.left + ' с', snow: 'Разом із залом: ще ' + me.left + ' с', garland: 'Гірлянда залу: ' + Math.floor(me.garland * 100) + '%', final: 'Твій внесок: ' + many(me.n, 'бал', 'бали', 'балів') }[s] || '';
+  $('tap').hidden = !(s === 'build' || (s === 'cat' && tap)); $('back').hidden = s !== 'lobby';
+  const ask = s === 'lobby' && mode === 'ask' && PhoneMotion.asks(); $('alt').hidden = !(ask || (s === 'cat' && !tap));
+  $('alt').textContent = ask ? 'Дозволити трусити телефон' : 'Не трясеться? Тапай';
+  if (ask) $('note').textContent = 'У грі треба буде струсити кота з ялинки';
+  if (fresh) begin(); // після того, як кнопки стали на місця: від них залежить, де малювати
+}
+$('alt').onclick = () => { if (stage === 'lobby') return allow(); mode = 'tap'; removeEventListener('devicemotion', onMotion); flush(); render(); };
+$('tap').onpointerdown = e => { e.preventDefault(); if (stage === 'build' || stage === 'cat') act('tap', e.clientX / z + Math.random() * 30 - 15, e.clientY / z - 24 - Math.random() * 30); };
+$('tap').onkeydown = e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && (stage === 'build' || stage === 'cat')) act('tap'); };
+
+/* ---- малюємо: 160 великих пікселів завширшки ---- */
+const cv = $('cv'), g = cv.getContext('2d'); let z = 1, cw = 160, ch = 300;
+function size() { const w = innerWidth, h = innerHeight; z = Math.max(1, Math.min(w / 160, h / 230)); cw = cv.width = Math.ceil(w / z); ch = cv.height = Math.ceil(h / z); g.imageSmoothingEnabled = false; if (stage === 'snow') fillSnow(); if (stage === 'garland') newWire(); }
+addEventListener('resize', size); size();
+let toys = [], toyAt = 0, snow = null, swept = 0, wire = [], lit = 0;
+function begin() { floats = []; if (stage === 'toys') { toys = []; toyAt = 0; } if (stage === 'snow') fillSnow(); if (stage === 'garland') newWire(); }
+const area = () => ({ y0: Math.round($('plate').getBoundingClientRect().bottom / z) + 4, y1: Math.round($('meter').getBoundingClientRect().top / z) - 4 });
+
+// Сніг на склі: клітинки 8×8, кожні 1/20 екрана — одна дія
+const CELL = 8; let cols = 0, rows = 0, left = 0, unit = 1, sy = 0;
+function fillSnow() { const a = area(); sy = a.y0; cols = Math.ceil(cw / CELL); rows = Math.max(4, Math.floor((a.y1 - a.y0) / CELL)); snow = new Uint8Array(cols * rows).fill(1); left = cols * rows; unit = left / 20; swept = 0; }
+function sweep(x, y) {
+  if (!snow) return; const r = 2.1, cx = x / CELL, cy = (y - sy) / CELL;
+  for (let j = Math.max(0, Math.floor(cy - r)); j <= Math.min(rows - 1, cy + r); j++) for (let i = Math.max(0, Math.floor(cx - r)); i <= Math.min(cols - 1, cx + r); i++)
+    if (snow[j * cols + i] && Math.hypot(i + .5 - cx, j + .5 - cy) < r) { snow[j * cols + i] = 0; left--; swept++; if (swept >= unit) { swept -= unit; act('hit', x, y); } }
+  if (left < cols * rows * .06) fillSnow(); // намело знову
+}
+// Гірлянда: 12 лампочок змійкою, засвітити треба по черзі
+function newWire() { const a = area(), n = 12, h = a.y1 - a.y0 - 24; lit = 0; wire = Array.from({ length: n }, (_, i) => { const row = Math.floor(i / 3), c = i % 3, k = row % 2 ? 2 - c : c; return { x: cw * (.2 + .3 * k) + S(i * 5) * 5, y: a.y1 - 18 - (row + .15 * S(i * 3) + (c - 1) * .12) * h / 3.4, c: i % 5 }; }); }
+
+let dragging = null;
+cv.onpointerdown = e => {
+  e.preventDefault(); if (!me || picking) return; const x = e.clientX / z, y = e.clientY / z;
+  if (stage === 'build') act('tap', x, y);
+  else if (stage === 'cat' && mode !== 'motion') act('tap', x + Math.random() * 30 - 15, y - Math.random() * 30);
+  else if (stage === 'toys') { let best = null, d = 19; for (const o of toys) if (!o.got) { const k = Math.hypot(o.x - x, o.y - y); if (k < d) { d = k; best = o; } } if (best) { best.got = t; act('hit', best.x, best.y - 8); } }
+  else if (stage === 'snow') { dragging = [x, y]; sweep(x, y); }
+  else if (stage === 'garland' && wire[lit] && Math.hypot(wire[lit].x - x, wire[lit].y - y) < 20) { act('hit', wire[lit].x, wire[lit].y - 14); wire[lit].on = t; if (++lit === wire.length) setTimeout(() => { if (stage === 'garland') newWire(); }, 350); }
+};
+cv.onpointermove = e => { if (!dragging || stage !== 'snow') return; const x = e.clientX / z, y = e.clientY / z, [a, b] = dragging, n = Math.max(1, Math.ceil(Math.hypot(x - a, y - b) / 6)); for (let i = 1; i <= n; i++) sweep(a + (x - a) * i / n, b + (y - b) * i / n); dragging = [x, y]; };
+cv.onpointerup = cv.onpointercancel = () => { dragging = null; };
+
+let last = performance.now(), ph = 0, amp = 0, climb = 0, seen = 0;
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now; t += dt; if (!ready) return;
+  if (picking) { const h = $('hero').getContext('2d'); h.clearRect(0, 0, 40, 46); A.man(h, look, 'cheer', t * .8, 20, 41); }
+  const ground = Math.round(picking ? $('hero').getBoundingClientRect().bottom / z - 8 : ch * .62), sx = picking ? 300 : A.BX - cw / 2;
+  // небо й сніг з площі: беремо шматок великої картинки, а решту землі дофарбовуємо
+  g.drawImage(A.img.bg, Math.max(0, Math.min(480 - cw, sx)), 0, Math.min(cw, 480), 200, 0, ground - 200, Math.max(cw, 1), 200); if (ground > 200) rect(g, 0, 0, cw, ground - 200, '#0d0b2e');
+  rect(g, 0, ground - 2, cw, ch, '#9fb4ec'); for (let i = 0; i < 5; i++) rect(g, 0, ground + 6 + i * i * 6, cw, 2, i % 2 ? '#dce9ff' : '#c3d7fb'); rect(g, 0, ground + 40, cw, ch, '#c3d7fb');
+  if (!picking && me) play(dt, ground); flakes();
+}
+function flakes() { for (let i = 0; i < 40; i++) { const q = (i * 7919) % 1000 / 1000, y = (q * ch + (12 + i % 5 * 5) * t) % ch; rect(g, (i * 61 % cw + S(t + i) * 4 + cw) % cw, y, i % 7 ? 1 : 2, i % 7 ? 1 : 2, '#fff'); } }
+function play(dt, ground) {
+  const active = t - busyAt < .5, a = area(), base = stage === 'final' ? Math.min(ch - 52, Math.max(ground, a.y0 + 190)) : Math.min(ground + 6, stage === 'build' ? a.y1 - 6 : 1e4), oy = base - 192, ox = Math.round(cw / 2 - 96);
+  amp += ((stage === 'cat' ? 1 + (t - shook < .4 ? 3.5 : 0) : 0) - amp) * Math.min(1, dt * 8);
+  const goal = ['lobby', 'intro'].includes(stage) ? 0 : ['garland', 'final'].includes(stage) ? 7 : me.pct / 100 * 7; seen += (goal - seen) * Math.min(1, dt * 3); if (Math.abs(goal - seen) < .02) seen = goal;
+  const T = A.drawTree(seen);
+  if (stage !== 'garland') for (let y = 0; y < 210; y += 3) g.drawImage(T.c, 0, y, 192, 3, ox + Math.round(S(t * 26) * amp * (210 - y) / 150), oy + y, 192, 3);
+  if (stage === 'final') { g.save(); g.translate(ox - A.TX, oy - A.TY); A.garland(g, 1, t); A.glow(g, A.BX, 56, 50, '#ffb82e', .5); A.item(g, 'star2', A.BX - 17, 42); g.restore(); A.ORNS.forEach(o => A.orn(g, o.x + ox - A.TX, o.y + oy - A.TY, o.c)); }
+  ph += dt * (active ? 2.2 : .5);
+  if (stage === 'lobby' || stage === 'intro') { A.shadow(g, cw / 2, base + 18); A.man(g, me.look, 'cheer', t * .9, cw / 2, base + 18, false, 2); }
+  else if (stage === 'build') {
+    // твій чоловічок лізе драбиною, поки ти тапаєш
+    if (active) climb += dt / 3; const u = climb % 2, v = u < 1 ? u : 2 - u, x0 = cw / 2 - 40, top = base - 112;
+    for (let y = top; y < base; y++) { rect(g, x0 - 9, y, 3, 1, A.INK); rect(g, x0 + 7, y, 3, 1, A.INK); rect(g, x0 - 8, y, 1, 1, '#f0c27a'); rect(g, x0 + 8, y, 1, 1, '#d79c58'); if ((y - top) % 8 === 4) { rect(g, x0 - 6, y, 13, 1, '#f0c27a'); rect(g, x0 - 6, y + 1, 13, 1, '#6b3f22'); } }
+    A.man(g, me.look, 'climb', ph, x0, base - 6 - v * 62, false, 2);
+  } else if (stage === 'cat') {
+    const j = Math.min(1, (t - stageAt) / .5); g.save(); g.translate(cw / 2 - 64 + S(t * 26) * amp * 1.5, a.y0 + (a.y1 - a.y0) * .4 - 54 - (1 - A.ease(j)) * 160); g.drawImage(A.img.items, 0, 0, 64, 54, 0, 0, 128, 108); g.restore();
+    if (mode === 'motion') { const x = cw / 2 + S(t * 14) * 9, y = a.y1 - 48; rect(g, x - 13, y - 1, 26, 44, A.INK); rect(g, x - 11, y + 1, 22, 40, '#2b2b44'); rect(g, x - 9, y + 5, 18, 28, '#5bd0ff'); rect(g, x - 9, y + 5, 18, 8, '#bdeeff'); }
+  } else if (stage === 'toys') {
+    toyAt -= dt; if (toyAt <= 0) { toyAt = .42; toys.push({ x: 14 + Math.random() * (cw - 28), y: a.y0, v: 26 + Math.random() * 16, c: Math.floor(Math.random() * 6), w: Math.random() * 6 }); }
+    toys = toys.filter(o => { if (o.got) { const f = t - o.got; if (f > .3) return false; A.spark(g, o.x, o.y, 4 + Math.floor(f * 40)); return true; } o.v += 42 * dt; o.y += o.v * dt; const x = o.x + S(t * 3 + o.w) * 2; g.save(); g.translate(Math.round(x), Math.round(o.y)); g.scale(2, 2); A.orn(g, 0, 0, o.c, true); g.restore(); return o.y < a.y1; });
+  } else if (stage === 'snow' && snow) {
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) if (snow[j * cols + i]) { const x = i * CELL, y = sy + j * CELL; rect(g, x, y, CELL, CELL, (i * 37 ^ j * 91) % 5 ? '#eaf4ff' : '#dbe8fc'); if (!(j + 1 < rows && snow[(j + 1) * cols + i])) rect(g, x, y + CELL - 2, CELL, 2, '#a9c8f0'); if ((i * 3 + j * 11) % 7 === 0) rect(g, x + 3, y + 3, 2, 1, '#fff'); }
+  } else if (stage === 'garland') {
+    g.save(); g.beginPath(); g.rect(0, a.y0 - 2, cw, a.y1 - a.y0 + 4); g.clip(); const k = (a.y1 - a.y0 + 40) / 110; g.drawImage(T.c, 42, 82, 108, 110, cw / 2 - 54 * k, a.y0 - 20, 108 * k, 110 * k); g.restore();
+    wire.forEach((w, i) => { if (!i) return; const p = wire[i - 1], n = Math.ceil(Math.max(Math.abs(w.x - p.x), Math.abs(w.y - p.y))); for (let q = 0; q <= n; q++) { const u = q / n; rect(g, p.x + (w.x - p.x) * u, p.y + (w.y - p.y) * u + S(PI * u) * 4, 2, 2, '#0a2230'); } });
+    wire.forEach((w, i) => { const on = i < lit, now = i === lit, c = A.COLS[w.c], r = now ? 8 + Math.round(S(t * 9)) : 6; if (on) A.glow(g, w.x, w.y, 16, c, .7); if (now) { A.glow(g, w.x, w.y, 24, '#ffffff', .35 + .25 * S(t * 9)); disc(w.x, w.y, r + 5, '#fff'); disc(w.x, w.y, r + 3, A.INK); } disc(w.x, w.y, r + 1, A.INK); disc(w.x, w.y, r, c); if (!on && !now) { g.globalAlpha = .6; disc(w.x, w.y, r, '#1b1f45'); g.globalAlpha = 1; } rect(g, w.x - 3, w.y - 3, 3, 2, on || now ? '#fff' : '#8a8ab0'); });
+  } else if (stage === 'final') { A.man(g, me.look, 'cheer', t * 1.2, cw / 2, base + 20, false, 2); for (let i = 0; i < 40; i++) rect(g, (i * 37 + S(t * 2 + i) * 6 + cw) % cw, (i * 53 + t * (24 + i % 5 * 6)) % ch, 2, 1 + (Math.floor(t * 6) + i) % 2, A.COLS[i % 5]); }
+  g.font = '8px "Press Start 2P"'; g.textAlign = 'center';
+  floats = floats.filter(f => { const k = (t - f.at) / .8; if (k >= 1) return false; const x = Math.round(f.x), y = Math.round(f.y - 22 * A.ease(k)); g.font = '16px "Press Start 2P"'; g.fillStyle = A.INK; for (const q of [-1, 1, 0]) for (const w of [-1, 1, 2]) g.fillText(f.text, x + q, y + w); g.fillStyle = '#ffe27a'; g.fillText(f.text, x, y); return true; });
+}
+function disc(x, y, r, c) { g.fillStyle = c; x = Math.round(x); y = Math.round(y); for (let j = -r; j <= r; j++) { const w = Math.round(Math.sqrt(r * r - j * j + r * .6)); g.fillRect(x - w, y + j, w * 2 + 1, 1); } }
+requestAnimationFrame(frame); screens();
+</script>
+</body>
+</html>

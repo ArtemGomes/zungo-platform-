@@ -246,28 +246,24 @@ window.PULT = (function () {
     };
   };
 
-  /* ======== Зимовий батл ======== */
-  const battle = (s, ui, x) => {
-    const TEAM = { s: 'Сніговики', e: 'Ельфи' }, C = { snow: 'Сніжки', dance: 'Танці', round: 'Хоровід' }, name = C[s.contest], next = s.contests[s.ci + 1];
-    const both = s.count.s > 0 && s.count.e > 0, last = s.results[s.results.length - 1], tie = s.wins.s === s.wins.e;
-    const val = (v, id) => String(v).replace('.', ',') + (id === 'round' ? '%' : ''), step = 'Конкурс ' + (s.ci + 1) + ' з ' + s.contests.length;
-    const top = { lobby: [both ? 'Гостей: ' + (s.count.s + s.count.e) : 'Чекаємо гостей', both ? 'Коли всі зайдуть, натисніть «Почати гру».' : 'Потрібен хоча б один гість у кожній команді. Гості сканують QR-код на екрані.'],
-      intro: [name + ' за ' + s.left, step + '.' + (s.contest === 'snow' ? '' : ' Увімкніть музику.')], play: [s.left + ' с', name + '. ' + step + '.'],
-      result: [last && last.win ? 'Виграли ' + TEAM[last.win].toLowerCase() : 'Нічия', name + '. ' + step + '.'], final: [tie ? 'Нічия' : 'Перемогли ' + TEAM[s.wins.s > s.wins.e ? 's' : 'e'].toLowerCase(), 'Рахунок ' + s.wins.s + ':' + s.wins.e] }[s.phase];
-    const main = { lobby: { text: 'Почати гру', off: !both, go: () => x.send({ t: 'start' }) }, play: { text: 'Завершити конкурс', go: () => x.ask('Завершити конкурс зараз? Виграє команда, яка веде.', () => x.send({ t: 'stop' })) },
-      result: { text: next ? 'Далі: ' + C[next].toLowerCase() : 'Показати переможців', go: () => x.send({ t: 'next' }) }, final: { text: 'Зіграти ще раз', go: () => x.send({ t: 'reset' }) } }[s.phase] || null;
-    const rows = (title, id, list) => ({ id, data: list, build: () => { const ul = h('ul', 'rows'); list.forEach(([a, b]) => { const li = h('li'); li.append(h('span', 't', a), h('span', 'num', b)); ul.append(li); }); return sec(title, ul); } });
-    const lobby = s.phase === 'lobby', score = lobby || s.phase === 'final' ? null : s.score;
+  /* ======== Ялинкобуд ======== */
+  const builders = (s, ui, x) => {
+    const lobby = s.phase === 'lobby', n = s.count, clock = (v) => Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0');
+    const EV = { cat: ['Кіт на ялинці', 'Гості трусять телефони.'], toys: ['Падають іграшки', 'Гості ловлять їх на телефонах.'], snow: ['Хуртовина', 'Гості змітають сніг з екранів.'] };
+    const top = { lobby: n ? ['Гостей: ' + n, 'Коли всі зайдуть, натисніть «Почати гру».'] : ['Чекаємо гостей', 'Гості сканують QR-код на екрані.'], intro: ['Старт за ' + s.left, ''],
+      build: ['Ялинка ' + Math.floor(s.pct) + '%', 'Лишилося приблизно ' + clock(s.left) + ' будівництва.'], event: s.ev ? EV[s.ev.id] : ['', ''], garland: ['Гірлянда ' + Math.floor(s.garland * 100) + '%', 'Гості засвічують лампочки.'], final: ['Ялинка готова', 'Разом набрали ' + s.total + ' балів.'] }[s.phase];
+    const main = { lobby: { text: 'Почати гру', off: !n, go: () => x.send({ t: 'start' }) }, final: { text: 'Зіграти ще раз', go: () => x.send({ t: 'reset' }) }, garland: { text: 'Показати фінал', go: () => x.ask('Завершити гірлянду й показати фінал?', () => x.send({ t: 'next' })) } }[s.phase]
+      || (s.phase === 'intro' ? null : { text: 'Одразу до гірлянди', go: () => x.ask('Добудувати ялинку й перейти до гірлянди?', () => x.send({ t: 'next' })) });
+    const best = s.players.filter((p) => p.n > 0).sort((a, b) => b.n - a.n).slice(0, 5).map((p) => [p.name, p.n]);
     return {
       main,
-      side: [!lobby && s.phase !== 'final' && { text: 'Почати спочатку', go: () => x.ask('Зупинити гру й почати спочатку? Гості залишаться в командах.', () => x.send({ t: 'reset' })) }],
+      side: [!lobby && s.phase !== 'final' && { text: 'Почати спочатку', go: () => x.ask('Зупинити гру й почати спочатку? Гості залишаться.', () => x.send({ t: 'reset' })) }],
       tabs: [
         { id: 'game', name: 'Гра', blocks: [now(top[0], top[1]),
-          lobby && rows('Команди', 'teams', ['s', 'e'].map((t) => [TEAM[t], s.count[t]])),
-          score && rows('Рахунок конкурсу', 'score', ['s', 'e'].map((t) => [TEAM[t], val(score[t], s.contest)])),
-          s.results.length > 0 && rows('Зіграні конкурси', 'done', s.results.map((r) => [C[r.id] + ': ' + (r.win ? TEAM[r.win].toLowerCase() : 'нічия'), val(r.s, r.id) + ' : ' + val(r.e, r.id)]))] },
+          lobby && pick('len', 'Скільки триває гра', s.lengths.map((v) => [v, v + ' хв']), s.min, (v) => x.send({ t: 'len', min: v })),
+          best.length > 0 && { id: 'best', data: best, build: () => { const ul = h('ul', 'rows'); best.forEach(([a, b]) => { const li = h('li'); li.append(h('span', 't', a), h('span', 'num', b)); ul.append(li); }); return sec('Найкращі майстри', ul); } }] },
         { id: 'people', name: 'Гості', n: s.players.length, blocks: [
-          people(s.players.map((p) => ({ id: p.id, name: p.name, hue: p.team === 's' ? 222 : 352, on: p.on })), (p) => x.ask(REMOVE(p.name), () => x.send({ t: 'kick', pid: p.id }))),
+          people(s.players.map((p) => ({ id: p.id, name: p.name, hue: p.look * 36, on: p.on })), (p) => x.ask(REMOVE(p.name), () => x.send({ t: 'kick', pid: p.id }))),
           button('bot', 'Додати 10 тестових гостей', () => x.send({ t: 'bot', n: 10 })),
           lobby && s.players.some((p) => p.bot) && button('nobots', 'Прибрати тестових', () => x.send({ t: 'nobots' })),
           s.players.length > 0 && danger('clear', 'Прибрати всіх', x, 'Прибрати всіх гостей із гри?', () => x.send({ t: 'clear' }))] },
@@ -277,6 +273,6 @@ window.PULT = (function () {
 
   return { h, icon, key, ui: { sec, now, hint, pick, danger }, games: {
     'loud-races': { name: 'Гучні перегони', view: races }, 'evening-quiz': { name: 'Вікторина вечора', view: quiz }, 'greetings-wall': { name: 'Стіна вітань', view: wall }, 'photo-tree': { name: 'Ялинка гостей', view: tree },
-    ceremony: { name: 'Церемонія нагородження', view: ceremony }, 'catch-moment': { name: 'Лови мить', view: moment }, 'who-among-us': { name: 'Хто серед нас', view: who }, 'winter-battle': { name: 'Зимовий батл', view: battle },
+    ceremony: { name: 'Церемонія нагородження', view: ceremony }, 'catch-moment': { name: 'Лови мить', view: moment }, 'who-among-us': { name: 'Хто серед нас', view: who }, yalynkobud: { name: 'Ялинкобуд', view: builders },
   } };
 })();
