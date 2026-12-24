@@ -47,7 +47,8 @@ button:disabled{opacity:.5}
 <script>
 const $ = (id) => document.getElementById(id);
 const roomId = (new URLSearchParams(location.search).get('r') || '').toUpperCase();
-let me = null, joined = false, stream = null, sending = false, retake = false, lastSent = 0;
+let me = null, joined = false, stream = null, sending = false, retake = false, lastSent = 0, sendTimer = 0, slowNet = false;   // slowNet: велике фото не пройшло вчасно, наступна спроба надсилає лише мале
+let sentOver = null;   // надіслали фото й чекаємо: { photo } — яке фото було в гостя до цього
 let rawImg = null, rawW = 0, rawH = 0, zoom = 1, panX = 0, panY = 0;
 const v = $('v');
 const photoUrl = (id) => '/api/tree-photo/' + roomId + '/' + id;
@@ -58,7 +59,7 @@ const client = FunHost.player({
   game: 'photo-tree', room: roomId,
   onError: (msg) => { joined = false; me = null; stopCam(); loginView(msg); },
   onJoined: (m) => { joined = true; if (m.theme) document.body.dataset.theme = m.theme; render(); },
-  onMe: (m) => { me = m; if (m.theme) document.body.dataset.theme = m.theme; render(); },
+  onMe: (m) => { if (sending && m.note && !(me && me.note)) { sending = false; clearTimeout(sendTimer); } me = m; if (m.theme) document.body.dataset.theme = m.theme; render(); },
 });
 
 function loginView(err) {
@@ -101,12 +102,16 @@ function drawAdjust() {
   ctx.restore();
   ctx.beginPath(); ctx.arc(N / 2, N / 2, N / 2 - 2, 0, Math.PI * 2); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.stroke();
 }
-function finalJpeg() {
-  const c = document.createElement('canvas'); c.width = 200; c.height = 200; const ctx = c.getContext('2d');
+function toJpeg(c, q, max) { let d = c.toDataURL('image/jpeg', q); while (d.length > max && q > 0.3) { q -= 0.08; d = c.toDataURL('image/jpeg', q); } return d; }
+function square(n) { const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; return { c, x }; }
+// Два розміри одного кадру: великий для появи на весь екран (не більший за сам знімок) і малий для прикраси.
+function finalPhotos() {
   const { dw, dh } = clampAdjust();
-  ctx.drawImage(rawImg, 100 - dw / 2 + panX, 100 - dh / 2 + panY, dw, dh);
-  let q = 0.82, d = c.toDataURL('image/jpeg', q); while (d.length > 19000 && q > 0.3) { q -= 0.08; d = c.toDataURL('image/jpeg', q); }
-  return d;
+  const n = Math.max(200, Math.min(720, Math.round(Math.min(rawW, rawH) / zoom))), k = n / 200;
+  const big = square(n), small = square(200);
+  big.x.drawImage(rawImg, n / 2 + (panX - dw / 2) * k, n / 2 + (panY - dh / 2) * k, dw * k, dh * k);
+  small.x.drawImage(big.c, 0, 0, 200, 200);
+  return { photo: toJpeg(small.c, 0.82, 19000), big: toJpeg(big.c, 0.86, 155000) };
 }
 function setupAdjust() {
   const cv = $('adj'), zm = $('zm'); if (!cv) return;
@@ -126,7 +131,7 @@ async function openCam() {
   if (camOpening) return;
   camOpening = true;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 960 } }, audio: false });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1080 }, height: { ideal: 1080 } }, audio: false });
     if ($('vid')) showCam(); else stopCam();   // поки камера вмикалася, гість міг перейти на інший екран
   } catch (e) { stream = null; const b = $('noCam'); if (b) b.textContent = 'Камера недоступна. Відкрити системну камеру'; }
   camOpening = false;
@@ -151,7 +156,7 @@ function render() {
   const total = m.status === 'hung' && !rawImg && !retake ? m.total : 0;
   const k = [m.status, m.photo, m.hungPhoto, m.full, m.note, m.wait > 0, rawImg ? 1 : 0, retake ? 1 : 0, sending ? 1 : 0, total].join('|');
   if (k === sig) return; sig = k;
-  if (sending && (m.status === 'pending' || m.status === 'hung')) { sending = false; rawImg = null; retake = false; }
+  if (sentOver && m.photo && m.photo !== sentOver.photo) { sentOver = null; sending = false; slowNet = false; clearTimeout(sendTimer); rawImg = null; retake = false; }   // сервер прийняв нове фото
   const err = m.note ? '<p class="err">' + esc(m.note) + '</p>' : '';
   const own = m.status !== 'none';
   // 1) знімаємо: немає прикраси або гість захотів змінити фото
@@ -175,10 +180,12 @@ function render() {
     setupAdjust();
     $('send').onclick = () => {
       if (sending || Date.now() - lastSent < 800) return; sending = true; lastSent = Date.now();
-      client.send({ t: 'photo', photo: finalJpeg() }); sig = ''; render();
-      setTimeout(() => { if (sending) { sending = false; sig = ''; render(); } }, 5000);   // якщо відповіді немає (помилка), даємо спробувати ще раз
+      sentOver = { photo: m.photo };
+      const shots = finalPhotos(); if (slowNet) delete shots.big;
+      client.send(Object.assign({ t: 'photo' }, shots)); sig = ''; render();
+      clearTimeout(sendTimer); sendTimer = setTimeout(() => { if (sending) { sending = false; slowNet = true; sig = ''; render(); } }, 12000);   // якщо відповіді немає (помилка), даємо спробувати ще раз
     };
-    $('again').onclick = () => { rawImg = null; sending = false; retake = true; sig = ''; render(); };
+    $('again').onclick = () => { rawImg = null; sending = false; sentOver = null; clearTimeout(sendTimer); retake = true; sig = ''; render(); };
     return;
   }
   // 3) фото надіслано

@@ -123,9 +123,9 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
     res.set({ "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" }).send(buf);
   });
 
-  // Фото гостей «Ялинки гостей»: лише з пам'яті, до 24 годин.
+  // Фото гостей «Ялинки гостей»: лише з пам'яті, до 24 годин. ?big=1 — велике фото для появи на екрані.
   app.get("/api/tree-photo/:room/:id", (req, res) => {
-    const buf = require("./games/photo-tree/game").getPhoto(req.params.room, req.params.id);
+    const buf = require("./games/photo-tree/game").getPhoto(req.params.room, req.params.id, req.query.big === "1");
     if (!buf) return res.status(404).end();
     res.set({ "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" }).send(buf);
   });

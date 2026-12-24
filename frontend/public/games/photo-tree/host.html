@@ -288,16 +288,21 @@ function syncOrns(st) {
 }
 // ---------- поява нової прикраси: велике фото по центру, потім летить на ялинку ----------
 const revealQ = []; let revealing = false;
-function queueReveal(o, e) { revealQ.push({ o, e }); if (!revealing) runReveal(); }
+// Велике фото вантажимо одразу, щойно прикраса стала в чергу. Якщо зв'язок повільний, показуємо мале, воно вже є.
+async function loadBig(id) {
+  const im = new Image(); im.src = photoUrl(id) + '?big=1';
+  try { await Promise.race([im.decode(), wait(4000).then(() => { throw new Error('slow'); })]); return im.src; } catch (err) { return photoUrl(id); }
+}
+function queueReveal(o, e) { revealQ.push({ o, e, src: loadBig(o.photo) }); if (!revealing) runReveal(); }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function runReveal() {
   revealing = true;
   while (revealQ.length) {
-    const { o, e } = revealQ.shift(), fast = revealQ.length >= 3;
+    const { o, e, src } = revealQ.shift(), fast = revealQ.length >= 3;
     if (!e.isConnected) continue;
     const rv = $('rv'), ph = $('rvp'), nn = $('rvn');
     try {
-      await new Promise((res) => { ph.onload = ph.onerror = res; ph.src = photoUrl(o.photo); setTimeout(res, 1500); });
+      ph.src = await src; await Promise.race([ph.decode().catch(() => {}), wait(1500)]);
       $('rvt').textContent = o.name; nn.style.opacity = 1;
       rv.classList.add('on'); chime();
       await ph.animate([{ transform: 'scale(.15) rotate(-12deg)', opacity: 0 }, { transform: 'scale(1.08) rotate(2deg)', opacity: 1, offset: .65 }, { transform: 'scale(1) rotate(0)', opacity: 1 }], { duration: fast ? 380 : 650, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'forwards' }).finished;
