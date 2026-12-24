@@ -7,6 +7,7 @@ const game = (id) => [id, PULT.games[id].name];
 // Порядок сцен — це порядок клавіш 2–9 і 0. Нові сцени додаємо в кінець, щоб звичні клавіші не змінювались.
 const FIXED = [...['evening-quiz', 'catch-moment', 'loud-races', 'photo-tree', 'ceremony', 'greetings-wall', 'who-among-us'].map(game), ['dj', 'Екран діджея'], game('yalynkobud')];
 const SHORT = { 'evening-quiz': 'Вікторина', ceremony: 'Нагородження' }; // щоб уміщалось під картинкою
+const fromSite = new Set(); // ігри, яких у цій версії застосунку ще немає (див. findNew)
 const NAME = Object.fromEntries(FIXED), isGame = (id) => Boolean(PULT.games[id]);
 
 const keep = (k, v) => { try { localStorage.setItem('es_pult_' + k, JSON.stringify(v)); return true; } catch { return false; } };
@@ -25,6 +26,7 @@ if (!localStorage.getItem('es_pult_scenes')) { // у beta.7 були готов�
   }
   keep('scenes', { ids: SPLASHES });
 }
+const cover = (id) => (fromSite.has(id) ? '/games/' + id + '/cover.jpg' : 'cover/' + id);
 const scenes = () => ['splash', ...FIXED.map(([id]) => id), ...SPLASHES.slice(1)];
 let splash = splashes.splash, back = null; // back — куди вертає повторне L
 const nameOf = (id) => (isSplash(id) ? splashes[id].name : NAME[id]);
@@ -195,9 +197,9 @@ function paint(taken) {
   $('black').setAttribute('aria-pressed', black); $('black').disabled = !live;
   $('splash').setAttribute('aria-pressed', isSplash(live)); $('mute').setAttribute('aria-pressed', mute);
   patch($('scenes'), scenes().map((id, i) => ({ id, data: [id === live, id === prev, runs.has(id), nameOf(id)], build: () => {
-    const name = nameOf(id), digit = i <= FIXED.length ? String((i + 1) % 10) : ''; // на десятій сцені клавіша 0
+    const name = nameOf(id), digit = i <= Math.min(FIXED.length, 9) ? String((i + 1) % 10) : ''; // на десятій сцені клавіша 0, далі без клавіші
     const b = h('button', id === live ? 'is-live' : id === prev ? 'is-prev' : ''); b.type = 'button'; b.title = name;
-    let pic; if (isSplash(id)) { pic = h('div', 'pic'); pic.append(h('div')); } else if (id === 'dj') pic = h('div', 'pic dj', 'DJ'); else { pic = h('img', 'pic'); pic.alt = ''; pic.src = 'cover/' + id; }
+    let pic; if (isSplash(id)) { pic = h('div', 'pic'); pic.append(h('div')); } else if (id === 'dj') pic = h('div', 'pic dj', 'DJ'); else { pic = h('img', 'pic'); pic.alt = ''; pic.src = cover(id); }
     if (digit) b.append(h('kbd', '', digit)); b.append(pic, h('p', '', SHORT[id] || name)); if (runs.has(id)) b.append(h('span', 'run', 'відкрито'));
     b.setAttribute('aria-label', name + (id === live ? ', на екрані' : id === prev ? ', готую' : '')); b.onclick = () => select(id); return b;
   } })));
@@ -219,7 +221,7 @@ function empty(el, id, isLive) {
   el.className = 'empty'; el.style.cssText = ''; el.replaceChildren();
   if (!id) { el.append(h('p', '', 'Гості ще нічого не бачать. Підготуйте сцену ліворуч і натисніть «Вивести».')); return; }
   if (isSplash(id)) { el.append(h('p', '', 'Додайте фото, відео чи слайд-шоу або впишіть напис для заставки.')); return; }
-  if (isGame(id)) { el.classList.add('cover'); el.style.backgroundImage = `url("cover/${id}")`; }
+  if (isGame(id)) { el.classList.add('cover'); el.style.backgroundImage = `url("${cover(id)}")`; }
   if (!r) { if (id === 'dj') el.append(h('p', '', 'Фон, що рухається під музику, і QR-код для замовлення пісень.')); } else if (isGame(id) && !r.state) {
     const b = h('button', 'k go', 'Налаштувати гру'); b.type = 'button'; b.onclick = () => open(id, true);
     el.append(h('p', '', 'Гра чекає на ваші налаштування.'), b);
@@ -292,7 +294,10 @@ function paintGame(only) {
   if (id === 'dj') return r ? paintDj(r) : blank('offdj', 'Відкрийте екран діджея, і тут з’являться стилі, кольори, логотип і джерело музики.', key('Відкрити', 'main', () => start('dj')));
   if (!r) return blank('off' + id, 'Гру ще не запущено. Клацніть «Запустити»: гості її не побачать, доки не натиснете «Вивести».');
   if (!r.state) return blank('set' + id, 'Гра чекає на ваші налаштування.', key('Налаштувати гру', 'main', () => open(id, true)));
-  const x = { laptop: true, send: (m) => send(r, m), cmd: (what, more) => send(r, { t: 'cmd', do: what, ...more }), ask: async (text, fn) => { if (await ask(text)) fn(); }, paint: () => paintGame() };
+  const x = { laptop: true, get s() { return r.state; },
+    // Свою зміну налаштувань видно одразу: наступна дія бере її, а не чекає відповіді сервера (так само в tg/pult.js).
+    send: (m) => { if (m.t === 'settings' && r.state?.settings) Object.assign(r.state.settings, m.settings); send(r, m); },
+    cmd: (what, more) => send(r, { t: 'cmd', do: what, ...more }), ask: async (text, fn) => { if (await ask(text)) fn(); }, paint: () => paintGame() };
   const look = () => PULT.games[id].view(r.state, r.ui || {}, x);
   let v; try { v = look(); } catch { return blank('own' + id, 'Керуйте цією грою на її сторінці.', key('Відкрити гру', 'main', () => open(id))); }
   if (!v.tabs.some((t) => t.id === r.tab)) r.tab = v.tabs[0].id;
@@ -357,9 +362,27 @@ async function net() {
   asking = false; slow = ok && performance.now() - from > 1500 ? slow + 1 : 0;
   const was = $('net').dataset.ok, weak = slow > 1; $('net').dataset.ok = ok; $('net').className = 'lamp' + (!ok ? ' bad' : weak ? ' weak' : ''); $('net').textContent = !ok ? 'Немає інтернету' : weak ? 'Інтернет повільний' : 'Інтернет';
   $('net').title = ok && !weak ? '' : 'Перейдіть на інший інтернет, наприклад роздачу з телефона. Гра й гості збережуться.';
-  if (ok && was !== 'true') signin();
+  if (ok && was !== 'true') { signin(); findNew(); }
 }
 const clock = () => { $('clock').textContent = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }); };
+
+// Гра, яка вийшла на сайті після цієї збірки, з'являється в кінці списку сама. Відомі ігри лишаються зі збірки: саме їх
+// перевірено з цим пультом. Немає інтернету чи файл зламаний — пульт працює, як працював.
+let looked = false;
+async function findNew() {
+  if (looked) return; looked = true;
+  const mine = window.PULT, get = async (url) => { const res = await fetch(url, { cache: 'no-cache', signal: AbortSignal.timeout(8000) }); if (!res.ok) throw new Error(url); return res.text(); };
+  try {
+    const code = h('script'); code.textContent = await get('/tg/games.js');
+    let games; try { document.head.append(code); games = window.PULT.games; } finally { window.PULT = mine; code.remove(); }
+    for (const [id, g] of Object.entries(games)) {
+      if (mine.games[id] || !/^[a-z0-9-]+$/.test(id) || typeof g.view !== 'function' || !g.name) continue;
+      if (!(await get('/games/' + id + '/host.html').catch(() => '')).includes('fh-show')) continue; // без екрана для гостей вони бачили б кнопки
+      mine.games[id] = g; NAME[id] = g.name; fromSite.add(id); FIXED.push([id, g.name]);
+    }
+    if (fromSite.size) paint();
+  } catch { looked = false; }
+}
 
 /* ---------- Запуск ---------- */
 

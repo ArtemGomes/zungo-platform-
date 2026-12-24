@@ -61,7 +61,9 @@
   const online = () => Boolean(S && (room && room.web ? webLive : ws && ws.readyState === 1));
   function send(o) { if (online()) { buzz(); ws.send(JSON.stringify(o)); } }
   const ctx = {
-    send,
+    // Свою зміну налаштувань видно одразу: наступна дія бере її, а не чекає відповіді сервера.
+    send: (o) => { if (o.t === 'settings' && online() && S.s.settings) Object.assign(S.s.settings, o.settings); send(o); },
+    get s() { return S.s; }, // стан гри просто зараз
     cmd: (what, more) => send(Object.assign({ t: 'cmd', do: what }, more)),   // те, що виконує сторінка на ноутбуці
     ask: async (text, fn) => { if (await confirmed(text)) fn(); },
     paint: () => paint(),

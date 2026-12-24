@@ -1,5 +1,6 @@
 // Екрани пульта для кожної гри. view(s, ui, x) повертає, що показати просто зараз:
 //   s — стан ведучого з сервера (hostState гри), ui — те, що живе лише на сторінці на ноутбуці (звук, тема, слайд);
+//   x.s — той самий стан, але на мить натискання: з нього беріть списки, які дія змінює лише частково (блок не перемальовується, поки в ньому набирають текст);
 //   x.send — команда грі, x.cmd — команда сторінці на ноутбуці, x.ask — дія з підтвердженням, x.laptop — чи відкрито ту сторінку.
 //   Результат: { main: велика кнопка внизу, side: кнопки над нею, tabs: [{ id, name, n, blocks: [{ id, data, build }] }] }.
 //   Блок перемальовується лише тоді, коли змінились його data: кладіть туди все, що він показує, а лічильники часу тримайте окремо від кнопок.
@@ -53,7 +54,7 @@ window.PULT = (function () {
   const races = (s, ui, x) => {
     const byId = new Map(s.players.map((p) => [p.id, p])), lobby = s.phase === 'lobby';
     const order = s.phase === 'done' ? s.ranking.map((id) => byId.get(id)).filter(Boolean) : s.players.slice().sort((a, b) => b.pos - a.pos);
-    const top = { lobby: s.players.length ? ['Гонщиків: ' + s.players.length, 'Коли всі зайдуть, натисніть «Старт».'] : ['Чекаємо гонщиків', 'Гості сканують QR-код на екрані.'], countdown: ['Старт за ' + s.cd, ''], race: ['Гонка триває', 'Хто голосніше кричить, той швидше їде.'], done: ['Перше місце: ' + ((byId.get(s.winner) || {}).name || ''), s.sec ? 'Гонка тривала ' + Math.floor(s.sec / 60) + ':' + String(s.sec % 60).padStart(2, '0') + '.' : ''] }[s.phase];
+    const top = { lobby: s.players.length ? ['Гонщиків: ' + s.players.length, 'Коли всі зайдуть, натисніть «Старт».'] : ['Чекаємо гонщиків', 'Гості сканують QR-код на екрані.'], countdown: ['Старт за ' + s.cd, ''], race: ['Гонка триває', 'Хто голосніше кричить, той швидше їде.'], done: ['Перше місце: ' + ((byId.get(s.winner) || {}).name || ''), 'Гонка тривала ' + Math.floor(s.sec / 60) + ':' + String(s.sec % 60).padStart(2, '0') + '.'] }[s.phase];
     return {
       main: lobby ? { text: 'Старт', off: !s.players.length, go: () => x.send({ t: 'start' }) } : s.phase === 'done' ? { text: 'Ще раз', go: () => x.send({ t: 'reset' }) } : null,
       side: [!lobby && s.phase !== 'done' && { text: 'Скинути гонку', go: () => x.ask('Зупинити гонку й повернути всіх на старт?', () => x.send({ t: 'reset' })) }],
@@ -122,7 +123,7 @@ window.PULT = (function () {
         { id: 'set', name: 'Налаштування', blocks: [
           toggle('mod', 'Спершу перевіряти', st.moderation, (v) => (v ? set({ moderation: true }) : x.ask('Вимкнути перевірку? Усе, що напишуть гості, одразу з’явиться на екрані.', () => set({ moderation: false }))), false, 'Привітання чекають на ваше схвалення.'),
           pick('theme', 'Оформлення', [['classic', 'Звичайне'], ['newyear', 'Новорічне'], ['custom', 'Свої кольори']], st.theme, (v) => set({ theme: v })),
-          st.theme === 'custom' && { id: 'colors', data: st.custom, build: () => { const d = h('div', 'cols'); [['bg', 'Фон'], ['accent', 'Акцент'], ['text', 'Текст']].forEach(([k, label]) => { const i = h('input'); i.type = 'color'; i.value = st.custom[k]; i.onchange = () => set({ custom: Object.assign({}, st.custom, { [k]: i.value }) }); d.append(field(label, i)); }); return d; } },
+          st.theme === 'custom' && { id: 'colors', data: st.custom, build: () => { const d = h('div', 'cols'); [['bg', 'Фон'], ['accent', 'Акцент'], ['text', 'Текст']].forEach(([k, label]) => { const i = h('input'); i.type = 'color'; i.value = st.custom[k]; i.onchange = () => set({ custom: Object.assign({}, x.s.settings.custom, { [k]: i.value }) }); d.append(field(label, i)); }); return d; } },
           pick('ttl', 'Привітання зникають', [[0, 'Коли підуть угору за край екрана'], [10, 'Через 10 секунд'], [20, 'Через 20 секунд'], [40, 'Через 40 секунд'], [90, 'Через півтори хвилини']], st.ttl, (v) => set({ ttl: v })),
           danger('all', 'Очистити стіну', x, 'Видалити всі привітання, разом із чергою та історією? Повернути їх не вийде.', () => x.send({ t: 'clearall' }))] },
       ],
@@ -185,8 +186,8 @@ window.PULT = (function () {
       wait: ['Раунд ' + s.round + ' завершено', (s.lastOut.length ? 'Вибувають: ' + s.lastOut.join(', ') : 'Ніхто не вибув') + '. У грі лишилось: ' + s.alive.length + '.'], final: [(s.winners || []).length === 1 ? 'Перше місце: ' + s.winners[0].name : 'Фіналістів: ' + (s.winners || []).length, 'Торкніться найкращого фото, щоб дати йому приз глядацьких симпатій.'] }[s.phase];
     const round = () => x.send(Object.assign({ t: 'newround' }, s.trig != null ? { i: s.trig } : {}));
     const main = { lobby: { text: 'Почати гру', off: on < 2, go: round }, listen: { text: 'Знімаємо!', go: () => x.send({ t: 'go' }) }, shoot: { text: 'Завершити зйомку', go: () => x.send({ t: 'endshoot' }) }, judge: { text: 'Підтвердити', go: () => x.send({ t: 'confirm' }) }, wait: { text: 'Наступний раунд', go: round }, final: { text: 'Грати ще раз', go: () => x.ask('Почати нову гру? Фото цієї гри буде видалено.', () => x.send({ t: 'restart' })) } }[s.phase];
-    const rows = st.triggers, put = (i, o) => set({ triggers: rows.map((t, k) => (k === i ? Object.assign({}, t, o) : t)) });
-    const text = (t, i, f, ph, max, wide) => { const a = h('input'); a.value = t[f]; a.placeholder = ph; a.maxLength = max; a.setAttribute('aria-label', ph + ', раунд ' + (i + 1)); a.onchange = () => { const v = a.value.trim(); if (v || (st.mode === 'song' && (f === 'word' ? t.task : t.word))) put(i, { [f]: v }); else a.value = t[f]; }; a.onkeydown = (e) => { if (e.key === 'Enter') a.blur(); }; const w = h('div', 'fld' + (wide ? ' wide' : '')); w.append(a); return w; };
+    const rows = st.triggers, fresh = () => x.s.settings.triggers, put = (i, o) => set({ triggers: fresh().map((t, k) => (k === i ? Object.assign({}, t, o) : t)) });
+    const text = (t, i, f, ph, max, wide) => { const a = h('input'); a.value = t[f]; a.placeholder = ph; a.maxLength = max; a.setAttribute('aria-label', ph + ', раунд ' + (i + 1)); a.onchange = () => { const v = a.value.trim(), c = fresh()[i] || t; if (v || (st.mode === 'song' && (f === 'word' ? c.task : c.word))) put(i, { [f]: v }); else a.value = c[f]; }; a.onkeydown = (e) => { if (e.key === 'Enter') a.blur(); }; const w = h('div', 'fld' + (wide ? ' wide' : '')); w.append(a); return w; };
     const people2 = s.lobby || s.alive;
     return {
       main,
@@ -207,7 +208,7 @@ window.PULT = (function () {
             if (emojiFor === i) { const g = h('div', 'emos'); D.emoji.forEach((m) => { const b = h('button', '', m); b.type = 'button'; b.onclick = () => { emojiFor = -1; put(i, { emoji: m }); x.paint(); }; g.append(b); }); d.append(g); }
             return d;
           })) },
-          { id: 'count', data: [rows.length, st.mode], build: () => { const r = h('div', 'keys'); r.append(key('Додати ще', '', () => set({ triggers: rows.concat(Object.assign({}, D.triggers[st.mode][rows.length % 6])) }), rows.length >= 6), key('Прибрати останнє', '', () => set({ triggers: rows.slice(0, -1) }), rows.length <= 1)); return r; } },
+          { id: 'count', data: [rows.length, st.mode], build: () => { const r = h('div', 'keys'); r.append(key('Додати ще', '', () => set({ triggers: fresh().concat(Object.assign({}, D.triggers[st.mode][rows.length % 6])) }), rows.length >= 6), key('Прибрати останнє', '', () => set({ triggers: fresh().slice(0, -1) }), rows.length <= 1)); return r; } },
           button('std', 'Повернути стандартні', () => x.ask('Замінити всі слова стандартними?', () => { emojiFor = -1; set({ triggers: D.triggers[st.mode].map((t) => Object.assign({}, t)) }); })),
           pick('elim', 'Хто вибуває', [['last', 'Останній, хто надіслав фото'], ['manual', 'Лише ті, кого я відмічу, і хто не встиг']], st.elim, (v) => set({ elim: v })),
           { id: 'secs', data: st.secs, build: () => { const sl = h('select'); [3, 5, 10, 15, 20, 30, 45, 60].forEach((n) => { const o = h('option', '', n + ' с'); o.value = n; o.selected = n === st.secs; sl.append(o); }); sl.onchange = () => { set({ secs: Number(sl.value) }); sl.blur(); }; return field('Час на селфі', sl); } },
