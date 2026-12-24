@@ -345,9 +345,15 @@ async function signin() {
   const b = $('site'); b.textContent = r.status === 401 ? 'Увійти' : 'Кабінет'; b.classList.toggle('go', r.status === 401);
 }
 app.on('signin', signin);
+// Зв'язок із сервером: питаємо кожні 3 с, тож про слабкий Wi-Fi ведучий дізнається раніше, ніж завмре гра.
+let asking = false, slow = 0;
 async function net() {
-  let ok = false; try { ok = (await fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(6000) })).ok; } catch { /* немає зв'язку */ }
-  const was = $('net').dataset.ok; $('net').dataset.ok = ok; $('net').className = 'lamp' + (ok ? '' : ' bad'); $('net').textContent = ok ? 'Інтернет' : 'Немає інтернету';
+  if (asking) return; asking = true;
+  const from = performance.now(); let ok = false;
+  try { ok = (await fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(5000) })).ok; } catch { /* немає зв'язку */ }
+  asking = false; slow = ok && performance.now() - from > 1500 ? slow + 1 : 0;
+  const was = $('net').dataset.ok, weak = slow > 1; $('net').dataset.ok = ok; $('net').className = 'lamp' + (!ok ? ' bad' : weak ? ' weak' : ''); $('net').textContent = !ok ? 'Немає інтернету' : weak ? 'Інтернет повільний' : 'Інтернет';
+  $('net').title = ok && !weak ? '' : 'Перейдіть на інший інтернет, наприклад роздачу з телефона. Гра й гості збережуться.';
   if (ok && was !== 'true') signin();
 }
 const clock = () => { $('clock').textContent = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }); };
@@ -363,5 +369,5 @@ $('setup').onclick = () => open(prev); $('oDone').onclick = close;
 $('off').onclick = () => app.send(screens.on ? 'output:off' : 'output:on');
 $('screens').onchange = (e) => { app.send('screens:pick', Number(e.target.value)); e.target.blur(); };
 $('site').onclick = () => app.send('site', $('site').textContent === 'Увійти' ? '/#account' : '/');
-Edit.paintWords(); clock(); setInterval(clock, 1000); net(); setInterval(net, 10000); setInterval(() => paintGame(), 2000);
+Edit.paintWords(); clock(); setInterval(clock, 1000); net(); setInterval(net, 3000); addEventListener('online', net); addEventListener('offline', net); setInterval(() => paintGame(), 2000);
 paint(); app.send('hello'); Edit.migrate();

@@ -38,6 +38,8 @@
     var last = Date.now(), quiet = 10000;
     setInterval(function () { if (!busy()) last = Date.now(); else if (Date.now() - last > quiet) { api.wait(); again(); } }, 1000);
     var api = { heard: function () { last = Date.now(); quiet = 5000; }, wait: function () { last = Date.now(); quiet = 10000; } };
+    // Комп'ютер щойно перейшов на іншу мережу: старе з'єднання вже не оживе.
+    addEventListener('online', function () { if (busy() && Date.now() - last > 1500) { api.wait(); again(); } });
     return api;
   }
 
