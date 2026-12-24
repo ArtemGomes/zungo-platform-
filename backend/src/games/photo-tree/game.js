@@ -10,9 +10,14 @@ const ORN_MIN = 6, ORN_MAX = 100;            // скільки прикрас в
 const COOLDOWN_MS = 4000;                    // пауза між надсиланнями фото одним гостем
 const PENDING_MAX = 60;                      // скільки фото може чекати на перевірку
 const PHOTO_TTL_MS = 24 * 3600 * 1000;
-const PHOTO_MAX_B64 = 20000;                 // ~15 КБ: клієнт стискає до 200×200 JPEG
+const PHOTO_MAX_B64 = 20000;                 // ~15 КБ: клієнт стискає до 200×200 JPEG (прикраса, черга, картинка ялинки)
+const BIG_MAX_B64 = 160000;                  // ~120 КБ: те саме фото до 720×720 для великої появи на екрані
+const BIG_TOTAL = 48 * 1024 * 1024;          // скільки пам'яті можуть зайняти великі фото всіх кімнат разом
 const photos = new Map();                    // "кімната/id" -> { buf, at }
-const sweep = setInterval(() => { const now = Date.now(); for (const [k, v] of photos) if (now - v.at > PHOTO_TTL_MS) photos.delete(k); }, 10 * 60 * 1000);
+const bigs = new Map();                      // "кімната/id" -> великий JPEG, найстаріші спереду
+let bigBytes = 0;
+function dropKey(k) { photos.delete(k); const b = bigs.get(k); if (b) { bigBytes -= b.length; bigs.delete(k); } }
+const sweep = setInterval(() => { const now = Date.now(); for (const [k, v] of photos) if (now - v.at > PHOTO_TTL_MS) dropKey(k); }, 10 * 60 * 1000);
 sweep.unref();
 
 function cleanSettings(raw) {
@@ -26,20 +31,32 @@ function cleanSettings(raw) {
   };
 }
 
-function savePhoto(r, dataUrl) {
+function readJpeg(dataUrl, max) {
   const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl));
-  if (!m || m[1].length > PHOTO_MAX_B64) return null;
+  if (!m || m[1].length > max) return null;
   const buf = Buffer.from(m[1], "base64");
-  if (buf.length < 100 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) return null;   // справжній JPEG
-  const id = crypto.randomBytes(6).toString("hex");
-  photos.set(r.id + "/" + id, { buf, at: Date.now() });
+  return buf.length < 100 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff ? null : buf;   // справжній JPEG
+}
+function savePhoto(r, dataUrl, bigUrl) {
+  const buf = readJpeg(dataUrl, PHOTO_MAX_B64);
+  if (!buf) return null;
+  const id = crypto.randomBytes(6).toString("hex"), key = r.id + "/" + id;
+  photos.set(key, { buf, at: Date.now() });
+  const big = bigUrl ? readJpeg(bigUrl, BIG_MAX_B64) : null;
+  if (big) {
+    bigs.set(key, big); bigBytes += big.length;
+    // Пам'ять скінчилась: найстаріші великі фото вже показано, для них лишається мале.
+    for (const [k, b] of bigs) { if (bigBytes <= BIG_TOTAL) break; bigs.delete(k); bigBytes -= b.length; }
+  }
   return id;
 }
-function getPhoto(room, id) {
-  const v = photos.get(String(room) + "/" + String(id));
-  return v && Date.now() - v.at <= PHOTO_TTL_MS ? v.buf : null;
+// big: велике фото, а якщо його немає (стара сторінка гостя або забракло пам'яті), то мале.
+function getPhoto(room, id, big) {
+  const key = String(room) + "/" + String(id), v = photos.get(key);
+  if (!v || Date.now() - v.at > PHOTO_TTL_MS) return null;
+  return (big && bigs.get(key)) || v.buf;
 }
-const dropPhoto = (r, id) => { if (id) photos.delete(r.id + "/" + id); };
+const dropPhoto = (r, id) => { if (id) dropKey(r.id + "/" + id); };
 
 const hung = (r) => r.orns.filter((o) => o.status === "hung");
 const pending = (r) => r.orns.filter((o) => o.status === "pending");
@@ -86,7 +103,7 @@ const view = (o) => ({ id: o.id, name: o.name, photo: o.photo, slot: o.slot, at:
 module.exports = {
   id: "photo-tree",
   maxPlayers: ORN_MAX + 4,
-  maxPayload: 26000,          // фото приходить у повідомленні (~8–15 КБ)
+  maxPayload: PHOTO_MAX_B64 + BIG_MAX_B64 + 6000,   // мале й велике фото приходять одним повідомленням (~60–130 КБ)
   cleanSettings,
   getPhoto,
 
@@ -113,7 +130,7 @@ module.exports = {
     const wait = own.find((o) => o.status === "pending");
     if (!wait && !own.length && freeCount(r) === 0) return note("Ялинка вже заповнена. Дякуємо, що були з нами!");
     if (!wait && r.settings.moderation && pending(r).length >= PENDING_MAX) return note("Черга переповнена, спробуй за хвилину.");
-    const id = savePhoto(r, m.photo);
+    const id = savePhoto(r, m.photo, m.big);
     if (!id) return note("Не вдалося надіслати фото. Спробуй ще раз.");
     p.nextAt = now + COOLDOWN_MS;
     let o = wait;
