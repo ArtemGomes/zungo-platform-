@@ -23,6 +23,15 @@
     '#fh-demo.low{background:#5a1f2a;border-color:#ff6b7f;color:#fff}#fh-demo[hidden]{display:none}' +
     '#fh-status{position:fixed;right:1vw;bottom:.8vh;z-index:5;font:12px system-ui,Arial,sans-serif;color:var(--muted,#8e93a6)}';
 
+  // Інтернет може зникнути мовчки: браузер ще хвилинами вважає з'єднання живим. Сервер під час гри шле стан кілька разів на секунду,
+  // тож тиша означає обрив, і чекати далі немає чого. busy() — чи маємо зараз щось чути; again() — відкрити нове з'єднання.
+  function watch(busy, again) {
+    var last = Date.now(), quiet = 10000;
+    setInterval(function () { if (!busy()) last = Date.now(); else if (Date.now() - last > quiet) { api.wait(); again(); } }, 1000);
+    var api = { heard: function () { last = Date.now(); quiet = 5000; }, wait: function () { last = Date.now(); quiet = 10000; } };
+    return api;
+  }
+
   // Великий екран не гасне, доки відкрита сторінка ведучого (браузер знімає блокування, коли вкладку сховали).
   function keepAwake() {
     var ask = function () { if (!document.hidden && navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () { /* не дозволено */ }); };
@@ -61,15 +70,21 @@
       demo.hidden = true; gate.hidden = false; status.textContent = '';
       try { ws.close(); } catch (e) { /* ignore */ }
     }
+    var alive = watch(function () { return ws && !noReconnect; }, function () { status.textContent = 'зв’язок втрачено, підключаюсь…'; connect(); });
     function connect() {
-      var me = ws = new WebSocket(WS(game));
+      var old = ws, me = ws = new WebSocket(WS(game));
+      alive.wait();
+      if (old) try { old.close(); } catch (e) { /* ignore */ }
       ws.onopen = function () {
+        if (me !== ws) return;
         status.textContent = 'підключено';
         var hello = helloNow(); if (demoSlug) hello.guestDemo = true; else saveKey = 'funhost_host_' + game + (hello.quiz ? '_' + hello.quiz : '');
         var saved = {}; try { saved = JSON.parse(localStorage.getItem(saveKey) || '{}'); } catch (e) { /* ignore */ }
         ws.send(JSON.stringify(Object.assign({ t: 'host', room: saved.id, key: saved.key, takeover: takeover }, hello)));
       };
       ws.onmessage = function (e) {
+        if (me !== ws) return;
+        alive.heard();
         var m = JSON.parse(e.data);
         if (m.t === 'room') {
           takeover = false;
@@ -94,7 +109,7 @@
         }
         if (m.t === 'err') showGate(m);
       };
-      ws.onclose = function () { if (noReconnect || me !== ws) return; status.textContent = 'зв’язок втрачено, підключаюсь…'; setTimeout(connect, 1500); };
+      ws.onclose = function () { if (noReconnect || me !== ws) return; status.textContent = 'зв’язок втрачено, підключаюсь…'; setTimeout(function () { if (me === ws && !noReconnect) connect(); }, 1500); };
     }
     var send = function (o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
     var ui = function (o) { uiNow = Object.assign({}, uiNow, o); send({ t: 'ui', ui: uiNow }); };
@@ -107,10 +122,15 @@
     var game = opts.game, room = (opts.room || '').toUpperCase(), ws, pid = null, joined = false, name = '', extra = null;
     try { pid = localStorage.getItem('funhost_pid_' + game + '_' + room); } catch (e) { /* ignore */ }
     function sendJoin() { var m = { t: 'join', room: room, name: name, pid: pid }; if (extra) for (var k in extra) m[k] = extra[k]; ws.send(JSON.stringify(m)); }
+    var alive = watch(function () { return joined; }, function () { connect(); });
     function connect() {
-      ws = new WebSocket(WS(game));
-      ws.onopen = function () { if (joined) sendJoin(); };
+      var old = ws, me = ws = new WebSocket(WS(game));
+      alive.wait();
+      if (old) try { old.close(); } catch (e) { /* ignore */ }
+      ws.onopen = function () { if (joined && me === ws) sendJoin(); };
       ws.onmessage = function (e) {
+        if (me !== ws) return;
+        alive.heard();
         var m = JSON.parse(e.data);
         if (m.t === 'err') { joined = false; if (opts.onError) opts.onError(m.msg); }
         if (m.t === 'joined') {
@@ -120,7 +140,7 @@
         }
         if (m.t === 'me' && opts.onMe) opts.onMe(m);
       };
-      ws.onclose = function () { setTimeout(connect, 1200); };
+      ws.onclose = function () { if (me === ws) setTimeout(function () { if (me === ws) connect(); }, 1200); };
     }
     connect();
     setInterval(function () { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping' })); }, 30000);
