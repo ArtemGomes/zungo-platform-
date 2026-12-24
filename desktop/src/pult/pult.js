@@ -193,7 +193,9 @@ function place() {
   const put = (v, slot, full) => {
     v.classList.toggle('seen', Boolean(slot)); v.classList.toggle('full', Boolean(full)); v.classList.toggle('in-live', slot === $('lSlot'));
     let w = width, hh = height, t = '';
-    if (full || (!slot && v.dataset.role === 'host')) { w = Math.max(innerWidth, 1100); hh = Math.max(innerHeight - 46, 600); t = 'translate(0,46px)'; }
+    if (v.dataset.role === 'dj') { // не більший за вікно: те, що не вмістилось, на проєкторі було б обрізане
+      const k = Math.min(1, innerWidth / w, innerHeight / hh); w = Math.floor(w * k); hh = Math.round(w * height / width);
+    } else if (full || (!slot && v.dataset.role === 'host')) { w = Math.max(innerWidth, 1100); hh = Math.max(innerHeight - 46, 600); t = 'translate(0,46px)'; }
     else if (slot) { const r = slot.getBoundingClientRect(), s = r.width / w; t = `translate(${r.left}px,${r.top}px) scale(${s})`; }
     const css = { width: w + 'px', height: hh + 'px', transform: t }; for (const k in css) if (v.style[k] !== css[k]) v.style[k] = css[k];
   };
