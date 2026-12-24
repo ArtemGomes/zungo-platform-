@@ -12,28 +12,27 @@
   </div>
 </header>
 <section class="stage" aria-label="Екрани">
-  <div class="mon"><header><b><span class="tag">Готую</span><span id="pName"></span></b><button type="button" class="k" id="setup"></button></header><div class="scr" id="pSlot"><div class="empty" id="pEmpty"></div></div></div>
+  <div class="mon"><header><b><span class="tag">Готую</span><span id="pName"></span></b><button type="button" class="k" id="setup"></button></header><div class="scr" id="pSlot"><div class="empty" id="pEmpty"></div><div id="pSplash" hidden></div></div></div>
   <div class="mid">
     <button type="button" class="k go" id="take"><span>Вивести</span><kbd>V</kbd></button>
-    <button type="button" class="k" id="fade"></button>
+    <select class="k" id="fade" aria-label="Перехід між сценами"></select>
     <button type="button" class="k" id="black" aria-pressed="false">Чорний <kbd>B</kbd></button>
     <button type="button" class="k" id="splash" aria-pressed="false">Заставка <kbd>L</kbd></button>
     <button type="button" class="k" id="mute" aria-pressed="false">Без звуку <kbd>M</kbd></button>
   </div>
-  <div class="mon live"><header><b><span class="tag">На екрані</span><span id="lName"></span></b><button type="button" class="k" id="off"></button></header><div class="scr" id="lSlot"><div class="empty" id="lEmpty"></div><div id="lBlack">Чорний екран</div></div></div>
+  <div class="mon live"><header><b><span class="tag">На екрані</span><span id="lName"></span></b><button type="button" class="k" id="off"></button></header><div class="scr" id="lSlot"><div class="empty" id="lEmpty"></div><div id="lSplash" hidden></div><div id="lBlack">Чорний екран</div></div></div>
 </section>
 <div class="docks">
   <section class="dock"><h2>Сцени <span>клавіші 1–9</span></h2><div class="sc" id="scenes"></div></section>
   <section class="dock game"><div class="which" id="which" role="tablist" aria-label="Чим керувати"></div><div id="note" role="status"></div><nav id="ptabs" role="tablist" aria-label="Розділи"></nav><div id="pmain"></div><div id="pfoot"></div></section>
-  <section class="dock"><h2>Заставка</h2><div id="edit">
+  <section class="dock"><h2>Напис і фон заставки</h2><div id="edit">
     <label class="fld">Напис<input id="sTitle" maxlength="60" placeholder="Оля й Тарас"></label>
     <label class="fld">Підпис<input id="sText" maxlength="90" placeholder="24 грудня"></label>
     <div class="fld"><span id="bgl">Фон</span><div class="sw4" id="sTheme" role="radiogroup" aria-labelledby="bgl"></div></div>
-    <div class="photo"><button type="button" class="k" id="sPhoto">Поставити фото</button><button type="button" class="k" id="sNoPhoto">Прибрати фото</button><input type="file" id="sFile" accept="image/*" hidden></div><p id="sMsg" role="status"></p>
   </div></section>
 </div>
 <div id="views"><video id="djView" muted playsinline></video></div>
 <div id="over" hidden><b id="oName"></b><span id="oText"></span><button type="button" class="k go" id="oDone">Готово</button></div>
 <dialog id="ask"><p></p><div><button type="button" class="k" value="no">Скасувати</button><button type="button" class="k go" value="yes">Так</button></div></dialog>
-<script src="defaults.js"></script><script src="games.js"></script><script src="splash.js"></script><script src="dj.js"></script><script src="pult.js"></script>
+<script src="defaults.js"></script><script src="games.js"></script><script src="files.js"></script><script src="splash.js"></script><script src="dj.js"></script><script src="edit.js"></script><script src="pult.js"></script>
 </body></html>

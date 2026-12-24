@@ -1,7 +1,8 @@
 // Вікно на проєкторі. Показує те, що просить пульт, і плавно переходить між сценами. Кнопок тут немає.
 const $ = (id) => document.getElementById(id);
 const games = new Map(); // сцена → { view, url, ready }
-let top_ = 1, live = null, asked = null, mute = false, djOn = false, splashSig = '';
+let top_ = 1, live = null, asked = null, mute = false, djOn = false, words = null;
+const pics = $('splash').firstElementChild;
 
 function makeView(scene, url) {
   const view = document.createElement('webview'), g = { view, url, ready: null };
@@ -31,11 +32,14 @@ window.mirrorDj = mirrorDj;
 const askDj = () => app.send('dj:mirror');
 const waitFor = async (test, ms) => { for (const end = Date.now() + ms; !test() && Date.now() < end;) await new Promise((r) => setTimeout(r, 50)); };
 const stopDj = () => { const v = $('dj'); if (v.srcObject) v.srcObject.getTracks().forEach((t) => t.stop()); v.srcObject = null; djOn = false; };
+// Заставка на екрані: play — відео грає, інакше стоїть. Перша картинка з'являється одразу, далі заміни плавні.
+const drawSplash = (play, ms) => (words ? Splash.draw(pics, words, { ms, play, loud: play && !mute }) : null);
 const layerOf = (scene) => (scene === 'splash' ? $('splash') : scene === 'dj' ? $('dj') : scene && games.get(scene)?.view);
 
 async function go(scene, ms) {
   asked = scene;
   if (scene === 'dj' && !djOn) { askDj(); await waitFor(() => djOn, 4000); }
+  else if (scene === 'splash') await Promise.race([drawSplash(true, 0), new Promise((r) => setTimeout(r, 4000))]);
   else if (games.has(scene)) await Promise.race([games.get(scene).ready, new Promise((r) => setTimeout(r, 5000))]);
   if (asked !== scene) return; // тим часом вивели іншу сцену
   const layer = layerOf(scene), old = live;
@@ -49,6 +53,7 @@ async function go(scene, ms) {
   setTimeout(() => {
     if (live !== scene) return;
     for (const el of document.querySelectorAll('.layer.on')) if (el !== layer && el.id !== 'black') { el.style.transitionDuration = '0ms'; el.classList.remove('on'); }
+    if (old === 'splash' && scene !== 'splash' && asked !== 'splash') Splash.clear(pics);
     if (old === 'dj' && scene !== 'dj' && asked !== 'dj') stopDj();
   }, ms + 60);
 }
@@ -57,7 +62,8 @@ function sound() { for (const [scene, g] of games) try { g.view.setAudioMuted(mu
 app.on('show', (s) => {
   if (!s) return;
   mute = Boolean(s.mute);
-  const sig = JSON.stringify(s.splash); if (s.splash && sig !== splashSig) { splashSig = sig; Splash.draw($('splash').firstElementChild, s.splash); }
+  if (s.splash) words = s.splash;
+  if (s.live === 'splash' && asked === 'splash') drawSplash(true, live === 'splash' ? s.ms || 0 : 0);
   const want = new Map((s.want || []).map((w) => [w.id, w.url]));
   for (const [scene, g] of games) if (want.get(scene) !== g.url && !(scene === live && s.live !== scene)) { g.view.remove(); games.delete(scene); if (scene === live) live = null; }
   for (const [scene, url] of want) if (!games.has(scene)) makeView(scene, url);

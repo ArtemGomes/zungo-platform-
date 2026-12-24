@@ -2,7 +2,7 @@
 // На проєктор іде окреме вікно без кнопок. Кабінет (акаунт, клієнти, таймінг) це сайт funhost.app у своєму вікні.
 // Власної логіки ігор тут немає: пульт відкриває ті самі сторінки сайту.
 const path = require("path");
-const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, net, powerSaveBlocker, screen, session, shell, systemPreferences, webContents } = require("electron");
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeImage, nativeTheme, net, powerSaveBlocker, screen, session, shell, systemPreferences, webContents } = require("electron");
 const { useOwnFiles } = require("./ownFiles");
 const { kindOf, showUrl, sceneOf, guestDisplay, screenNames, isOn, nextDisplay } = require("./routes");
 
@@ -209,6 +209,14 @@ function listenToPages() {
   ipcMain.on("dj:mirror", fromPult(mirror));
 }
 
+// Те, на що пульт чекає відповіді.
+function answerPult() {
+  const asked = (run) => async (e, data) => { if (!pult || e.senderFrame !== pult.webContents.mainFrame) return null; try { return await run(data); } catch { return null; } };
+  ipcMain.handle("snap", asked(async (rect) => (await pult.webContents.capturePage(rect)).toJPEG(90)));
+  // Браузер не читає HEIC, а система вміє: беремо в неї готову картинку.
+  ipcMain.handle("heic", asked(async (file) => (/\.hei[cf]$/i.test(file) ? (await nativeImage.createThumbnailFromPath(file, { width: 3840, height: 3840 })).toJPEG(92) : null)));
+}
+
 // Гра або екран діджея, які відкрили на сайті: стають сценою в пульті.
 let pending = null, pultReady = false;
 function openScene(url) {
@@ -340,6 +348,7 @@ else {
     setupSession();
     setupMenu();
     listenToPages();
+    answerPult();
     openPult();
     // Системі потрібна мить, щоб розставити екрани.
     let moved;
