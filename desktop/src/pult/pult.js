@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const { h, key } = PULT;
 const SCENES = [['splash', 'Заставка'], ...['evening-quiz', 'catch-moment', 'loud-races', 'photo-tree', 'ceremony', 'greetings-wall', 'who-among-us'].map((g) => [g, PULT.games[g].name]), ['dj', 'Екран діджея']];
 const SHORT = { 'evening-quiz': 'Вікторина', ceremony: 'Нагородження' }; // щоб уміщалось під картинкою
-const NAME = Object.fromEntries(SCENES), isGame = (id) => Boolean(PULT.games[id]);
+const NAME = Object.fromEntries(SCENES), isGame = (id) => Boolean(PULT.games[id]), hasKeys = (id) => isGame(id) || id === 'dj';
 
 const keep = (k, v) => { try { localStorage.setItem('es_pult_' + k, JSON.stringify(v)); return true; } catch { return false; } };
 const kept = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem('es_pult_' + k)) }; } catch { return d; } };
@@ -34,7 +34,11 @@ function start(scene, url) {
   if (scene === 'splash') return;
   const old = runs.get(scene);
   if (old) { if (url && url !== old.url) { stop(scene); return start(scene, url); } return; }
-  if (scene === 'dj') runs.set(scene, { url, host: webview(scene, 'dj', url || location.origin + '/dj/screen.html') });
+  if (scene === 'dj') {
+    const r = { url, tab: 'style', host: webview(scene, 'dj', url || location.origin + '/dj/screen.html') };
+    r.host.addEventListener('did-finish-load', () => { r.look = null; DJ.tidy(r.host); lookAtDj(); });
+    runs.set(scene, r);
+  }
   else {
     const demo = url && new URL(url).pathname.startsWith('/demo/') || url && new URL(url).searchParams.has('demo');
     const r = { url, state: null, ui: {}, heard: 0, tab: '', auto: true, demo };
@@ -76,7 +80,7 @@ app.on('open', ({ scene, url }) => { if (!NAME[scene]) return; select(scene); st
 const ready = (id) => id === 'splash' || (runs.has(id) && (id === 'dj' || Boolean(runs.get(id).state)));
 
 function select(id) {
-  if (id !== live) { prev = id; focusOn = live && isGame(live) && !isGame(id) ? 'live' : 'prev'; } else focusOn = 'live';
+  if (id !== live) { prev = id; focusOn = hasKeys(live) && !hasKeys(id) ? 'live' : 'prev'; } else focusOn = 'live';
   paint();
 }
 
@@ -146,7 +150,7 @@ function paint(taken) {
   $('title').textContent = splash.title || 'Event Space';
   $('pName').textContent = NAME[prev]; $('lName').textContent = live ? NAME[live] : '';
   const r = runs.get(prev), setup = $('setup');
-  setup.hidden = !r; setup.textContent = prev === 'dj' ? 'Налаштувати екран' : 'Налаштувати гру';
+  setup.hidden = !r || prev === 'dj'; setup.textContent = 'Налаштувати гру';
   $('take').disabled = false;
   $('take').firstElementChild.textContent = prev === 'splash' || r ? 'Вивести' : prev === 'dj' ? 'Відкрити' : 'Запустити';
   $('take').lastElementChild.hidden = isGame(prev) && !r;
@@ -161,10 +165,10 @@ function paint(taken) {
   } })));
   empty($('pEmpty'), prev, false); empty($('lEmpty'), live, true);
   $('over').hidden = !over;
-  if (over) { $('oName').textContent = NAME[over]; $('oText').textContent = over === 'dj' && live === 'dj' ? 'Поки налаштовуєте, гості бачать стоп-кадр' : over === live ? 'Гості далі бачать гру без кнопок' : 'Гості цього не бачать'; }
+  if (over) { $('oName').textContent = NAME[over]; $('oText').textContent = over === live ? 'Гості далі бачать гру без кнопок' : 'Гості цього не бачать'; }
   paintScreens(); place(); sounds(); paintGame();
   app.send('show', {
-    live, black, mute, ms: opts.fade ? 500 : 0, splash, take: taken === true, djFrozen: over === 'dj',
+    live, black, mute, ms: opts.fade ? 500 : 0, splash, take: taken === true,
     want: [...runs].filter(([id, x]) => x.ch && x.showUrl && x.show && (id === live || id === prev)).map(([id, x]) => ({ id, url: x.showUrl })),
   });
 }
@@ -189,15 +193,14 @@ function place() {
   const put = (v, slot, full) => {
     v.classList.toggle('seen', Boolean(slot)); v.classList.toggle('full', Boolean(full)); v.classList.toggle('in-live', slot === $('lSlot'));
     let w = width, hh = height, t = '';
-    if (full && v.dataset.role === 'dj') { const s = Math.min(innerWidth / w, (innerHeight - 46) / hh); t = `translate(${(innerWidth - w * s) / 2}px,46px) scale(${s})`; }
-    else if (full || (!slot && v.dataset.role === 'host')) { w = Math.max(innerWidth, 1100); hh = Math.max(innerHeight - 46, 600); t = 'translate(0,46px)'; }
+    if (full || (!slot && v.dataset.role === 'host')) { w = Math.max(innerWidth, 1100); hh = Math.max(innerHeight - 46, 600); t = 'translate(0,46px)'; }
     else if (slot) { const r = slot.getBoundingClientRect(), s = r.width / w; t = `translate(${r.left}px,${r.top}px) scale(${s})`; }
     const css = { width: w + 'px', height: hh + 'px', transform: t }; for (const k in css) if (v.style[k] !== css[k]) v.style[k] = css[k];
   };
   const slotOf = (id) => (over ? null : id === live ? $('lSlot') : id === prev ? $('pSlot') : null);
   for (const [id, r] of runs) {
     if (r.ch) { put(r.host, null, over === id); if (r.show) put(r.show, r.state ? slotOf(id) : null); }
-    else { put(r.host, null, over === id); r.host.classList.toggle('under', over !== id); }
+    else { put(r.host, null); r.host.classList.add('under'); }
   }
   const dj = runs.has('dj') ? slotOf('dj') : null, v = $('djView');
   v.classList.toggle('seen', Boolean(dj)); v.classList.toggle('in-live', dj === $('lSlot'));
@@ -234,21 +237,25 @@ const here = (node) => { const w = document.createTreeWalker(node, NodeFilter.SH
 
 const send = (r, m) => r.ch.postMessage({ k: 'do', m });
 let busyUntil = 0, lastStep = '';
+function paintTabs(id, r, v) {
+  patch($('ptabs'), v.tabs.map((t) => ({ id: id + t.id, data: [t.name, t.n || 0, t.id === r.tab], build: () => { const b = h('button', '', t.name); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', t.id === r.tab); if (t.n) b.append(h('b', '', t.n)); b.onclick = () => { r.tab = t.id; paintGame(); }; return b; } })));
+}
 function paintGame(only) {
-  const choice = [live, prev].filter((id) => id && isGame(id));
+  const choice = [live, prev].filter(hasKeys);
   const id = focusOn === 'prev' && choice.includes(prev) ? prev : choice.includes(live) ? live : choice[0];
   if (only && only !== id) return;
   patch($('which'), choice.map((g) => ({ id: g, data: [g === id, g === live], build: () => { const b = h('button', g === live ? 'l' : ''); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', g === id); b.append(h('i'), NAME[g]); b.onclick = () => { focusOn = g === live ? 'live' : 'prev'; paintGame(); }; return b; } })));
   const r = runs.get(id), blank = (sig, text, ...buttons) => { patch($('ptabs'), []); patch($('pfoot'), []); patch($('pmain'), [{ id: 'blank' + sig, build: () => { const d = h('div', 'blank'); d.append(h('p', '', text), ...buttons); return d; } }]); };
   $('note').textContent = r && r.state && Date.now() - r.heard > 5000 ? 'Немає зв’язку з грою. Підключаюсь знову.' : r && r.state && typeof r.state.demoLeft === 'number' ? 'Демо: залишилось ' + Math.floor(r.state.demoLeft / 60) + ':' + String(r.state.demoLeft % 60).padStart(2, '0') : '';
   if (!id) return blank('none', 'Тут з’являться кнопки гри: старт, відповідь, рейтинг, гравці. Виберіть гру серед сцен.');
+  if (id === 'dj') return r ? paintDj(r) : blank('offdj', 'Відкрийте екран діджея, і тут з’являться стилі, кольори, логотип і джерело музики.', key('Відкрити', 'main', () => start('dj')));
   if (!r) return blank('off' + id, 'Гру ще не запущено. Клацніть «Запустити»: гості її не побачать, доки не натиснете «Вивести».');
   if (!r.state) return blank('set' + id, 'Гра чекає на ваші налаштування.', key('Налаштувати гру', 'main', () => open(id, true)));
   const x = { laptop: true, send: (m) => send(r, m), cmd: (what, more) => send(r, { t: 'cmd', do: what, ...more }), ask: async (text, fn) => { if (await ask(text)) fn(); }, paint: () => paintGame() };
   const look = () => PULT.games[id].view(r.state, r.ui || {}, x);
   let v; try { v = look(); } catch { return blank('own' + id, 'Керуйте цією грою на її сторінці.', key('Відкрити гру', 'main', () => open(id))); }
   if (!v.tabs.some((t) => t.id === r.tab)) r.tab = v.tabs[0].id;
-  patch($('ptabs'), v.tabs.map((t) => ({ id: id + t.id, data: [t.name, t.n || 0, t.id === r.tab], build: () => { const b = h('button', '', t.name); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', t.id === r.tab); if (t.n) b.append(h('b', '', t.n)); b.onclick = () => { r.tab = t.id; paintGame(); }; return b; } })));
+  paintTabs(id, r, v);
   patch($('pmain'), v.tabs.find((t) => t.id === r.tab).blocks.filter(Boolean).map((b) => ({ ...b, build: () => here(b.build()) })), id + r.tab + ':');
   const side = (v.side || []).filter(Boolean);
   side.push({ text: 'Усі кнопки гри', go: () => open(id) }, { text: 'Закрити гру', off: id === live, go: async () => { if (await ask('Закрити гру «' + NAME[id] + '»? Гостей у ній буде від’єднано.')) stop(id); } });
@@ -264,6 +271,23 @@ function paintGame(only) {
     side.forEach((b) => d.append(key(b.text, '', b.go, b.off))); return d;
   } }]);
 }
+
+// Екран діджея: ті самі налаштування, що на його сторінці, але гості їх не бачать.
+function paintDj(r) {
+  $('note').textContent = '';
+  if (!r.look) { patch($('ptabs'), []); patch($('pfoot'), []); return patch($('pmain'), [{ id: 'djwait', build: () => h('p', 'blank', 'Відкриваю екран діджея…') }]); }
+  const v = DJ.view(r.look, { run: async (code) => { try { await r.host.executeJavaScript(code, true); } catch { /* сторінка перезавантажується */ } lookAtDj(); }, site: (path) => app.send('site', path) });
+  if (!v.tabs.some((t) => t.id === r.tab)) r.tab = v.tabs[0].id;
+  paintTabs('dj', r, v);
+  patch($('pmain'), v.tabs.find((t) => t.id === r.tab).blocks, 'dj' + r.tab + ':');
+  patch($('pfoot'), live === 'dj' ? [] : [{ id: 'djfoot', build: () => { const d = h('div'); d.append(key('Закрити екран діджея', '', () => stop('dj'))); return d; } }]);
+}
+async function lookAtDj() {
+  const r = runs.get('dj'); if (!r || !r.host.ready) return;
+  let look = null; try { look = await r.host.executeJavaScript(DJ.LOOK); } catch { /* сторінка ще відкривається */ }
+  r.look = look; paintGame('dj');
+}
+setInterval(() => { if (runs.has('dj') && !over) lookAtDj(); }, 700);
 
 /* ---------- Верхня смуга ---------- */
 

@@ -62,7 +62,6 @@ app.on('show', (s) => {
   for (const [scene, g] of games) if (want.get(scene) !== g.url && !(scene === live && s.live !== scene)) { g.view.remove(); games.delete(scene); if (scene === live) live = null; }
   for (const [scene, url] of want) if (!games.has(scene)) makeView(scene, url);
   const black = $('black'); black.style.transitionDuration = (s.ms || 0) + 'ms'; black.classList.toggle('on', Boolean(s.black));
-  $('dj')[s.djFrozen ? 'pause' : 'play']()?.catch?.(() => {});
   if (s.live && s.live !== live && s.live !== asked || (s.live && !live)) go(s.live, s.ms || 0);
   sound();
 });
