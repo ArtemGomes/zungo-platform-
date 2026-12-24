@@ -7,6 +7,7 @@ const GAME_NAMES = {
   "catch-moment": "Лови мить",
   "photo-tree": "Ялинка гостей",
   "who-among-us": "Хто серед нас",
+  "yalynkobud": "Ялинкобуд",
 };
 
 module.exports = { GAME_NAMES };

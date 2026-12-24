@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Ялинкобуд</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Tiny5&family=Onest:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--asphalt:#1a1030;--lane:#2b1c4d;--line:#6a58a8;--yellow:#ffd23e;--text:#fff;--muted:#bcd0ff;--ink:#1a1030;--wood:#f0c27a;
+  --big:"Press Start 2P",monospace;--small:"Tiny5","Onest",sans-serif;--body:"Onest",system-ui,Arial,sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:#120c26;color:var(--text);overflow:hidden}
+/* сцена завжди 1920×1080 (480×270 пікселів по 4), скрипт підганяє її під вікно */
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden}
+#stage canvas{position:absolute;inset:0;width:1920px;height:1080px}
+#low{image-rendering:pixelated}
+.p{position:absolute;background:var(--lane);border:4px solid var(--wood);border-bottom-color:#a8713f;outline:4px solid var(--ink);box-shadow:inset 0 0 0 4px var(--ink);white-space:nowrap}
+.b{font:32px/1 var(--big)}.s{font:32px/1 var(--small);letter-spacing:0}
+#hud[hidden],#join[hidden],[hidden]{display:none!important}
+#time{left:24px;top:20px;width:432px;height:120px;padding:24px 28px}#time .s{color:var(--muted);margin-top:18px}
+#sum{right:24px;top:20px;width:432px;height:120px;padding:24px 28px}#sum .b{color:var(--yellow)}#sum .s{color:var(--muted);margin-top:18px}
+#bar{left:488px;top:20px;width:944px;height:120px;padding:20px 28px}
+#bar div{display:flex;justify-content:space-between}#bar .b+.b{color:var(--yellow)}
+#bar i,#ban i{display:block;height:36px;margin-top:10px;background:#14402f;border:4px solid var(--ink);position:relative;overflow:hidden}
+#bar i::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(14.2857% - 4px),var(--ink) calc(14.2857% - 4px) 14.2857%)}
+#bar b,#ban b{position:absolute;inset:0;background:linear-gradient(#8dea7a 0 8px,#2f9a55 8px 20px,#1f7a4a 20px);transform-origin:0 0}
+#ban{left:488px;top:20px;width:944px;text-align:center;padding:22px 28px 20px;background:var(--c);transform:translateY(-240px);transition:transform .35s steps(8)}
+#ban.on{transform:none}
+#ban .b{font-size:40px}#ban .s{font-size:40px;color:#ffe27a;margin-top:14px}#ban i{height:20px;background:var(--ink)}#ban b{background:#ffd23e}
+#best{left:24px;top:168px;width:360px;padding:20px 24px 14px}#best .s:first-child{color:var(--yellow);margin-bottom:10px}
+#best p{display:flex;justify-content:space-between;gap:12px;line-height:42px}#best span:first-child{overflow:hidden;text-overflow:clip}#best span:last-child{color:#8dea7a}
+#count{position:absolute;left:0;right:0;top:300px;text-align:center;font:240px/1 var(--big);text-shadow:12px 12px 0 var(--ink)}
+#count small{display:block;width:1240px;margin:48px auto 0;padding:26px;font:36px/1.2 var(--big);background:var(--lane);border:4px solid var(--wood);outline:4px solid var(--ink);text-shadow:none}
+/* вхід */
+h1{position:absolute;left:0;right:0;top:70px;text-align:center;font:112px/1 var(--big);color:var(--yellow);text-shadow:8px 8px 0 var(--ink)}
+#h2{position:absolute;left:0;right:0;top:204px;text-align:center;font:32px/1 var(--big);text-shadow:4px 4px 0 var(--ink)}
+#qrbox{left:750px;top:272px;width:420px;height:420px;background:#fff;padding:32px}#qr svg{width:340px;height:340px;display:block}
+#how{left:530px;top:716px;width:860px;padding:22px;text-align:center}#how .s{font-size:40px}#how b{color:var(--yellow);font-weight:400}#link{display:none}
+#len{position:absolute;left:0;right:0;top:848px;display:flex;justify-content:center;gap:16px;align-items:center}
+#len button{font:24px/1 var(--big);color:#fff;background:#4a3a8a;border:4px solid var(--ink);box-shadow:inset 0 4px 0 #8474c8,inset 0 -8px 0 #2f2460;padding:20px 22px 24px;cursor:pointer}
+#len button[aria-checked=true]{background:var(--yellow);color:var(--ink);box-shadow:inset 0 4px 0 #fff3c0,inset 0 -8px 0 #b98a2a}
+.go{position:absolute;left:50%;transform:translateX(-50%);top:944px;min-width:420px;padding:28px 48px 36px;border:4px solid var(--ink);background:#2f9a55;color:#fff;font:36px/1 var(--big);cursor:pointer;box-shadow:inset 0 6px 0 #8dea7a,inset 0 -12px 0 #1a5a38;white-space:nowrap;text-shadow:4px 4px 0 var(--ink)}
+.go:hover{filter:brightness(1.1)}.go:active{transform:translate(-50%,4px)}.go:disabled{background:#59618c;box-shadow:inset 0 6px 0 #8790bd,inset 0 -12px 0 #3a416a;cursor:not-allowed;font-size:26px}
+#num span{position:absolute;top:982px;width:60px;text-align:center;font:36px/1 var(--big);color:var(--ink)}
+button:focus-visible,a:focus-visible{outline:4px solid #fff;outline-offset:3px}
+.tools{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:8px;z-index:10;width:max-content;max-width:98vw}
+.tools button,.tools a{font:600 14px var(--body);color:var(--text);background:#2b1c4d;border:1px solid var(--line);border-radius:10px;padding:8px 14px;text-decoration:none;white-space:nowrap;cursor:pointer}
+.tools button:hover,.tools a:hover{border-color:var(--yellow)}.tools button:disabled{opacity:.45;cursor:not-allowed}
+#bGo.end{left:auto;right:20px;top:172px;transform:none;min-width:440px}
+/* екран для гостей на проєкторі: лише гра */
+.fh-show .tools,.fh-show .go,.fh-show #len{display:none}
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="low" width="480" height="270"></canvas>
+  <canvas id="top" width="1920" height="1080"></canvas>
+  <div id="hud" hidden>
+    <div class="p" id="time"><p class="b"></p><p class="s"></p></div>
+    <div class="p" id="bar"><div><span class="b">ЯЛИНКА</span><span class="b" id="pct"></span></div><i><b id="fill"></b></i></div>
+    <div class="p" id="sum"><p class="b"></p><p class="s"></p></div>
+    <div class="p" id="best"></div>
+    <div class="p" id="ban"><p class="b"></p><p class="s"></p><i><b></b></i></div>
+  </div>
+  <div id="num" hidden><span style="left:916px">1</span><span style="left:808px;top:1002px;font-size:26px">2</span><span style="left:1016px;top:1010px;font-size:24px">3</span></div>
+  <div id="count" hidden><span></span><small>Тапайте на телефоні щосили!</small></div>
+  <div id="join">
+    <h1>ЯЛИНКОБУД</h1><p id="h2">Збудуймо ялинку разом</p>
+    <div class="p" id="qrbox"><div id="qr"></div></div>
+    <div class="p" id="how"><p class="s">Наведіть камеру й оберіть чоловічка</p><p class="s">або код <b id="code"></b> на funhost.app/#join</p></div>
+    <span id="link"></span>
+    <div id="len" role="radiogroup" aria-label="Скільки триває гра"></div>
+  </div>
+  <button class="go" id="bGo">Почати</button>
+</main>
+<div class="tools">
+  <a href="/">← На головну</a>
+  <button id="bFull" title="На весь екран (F)">На весь екран</button>
+  <button id="bBot">+ 10 тестових гостей</button>
+  <button id="bNoBots">Прибрати тестових</button>
+  <button id="bNext">Далі</button>
+  <button id="bReset">Почати спочатку</button>
+  <button id="bClear">Прибрати всіх</button>
+</div>
+<script src="../_shared/qrcode.js"></script>
+<script src="../_shared/funhost-game.js"></script>
+<script src="../_shared/bar-toggle.js"></script>
+<script src="art.js"></script>
+<script src="scene.js"></script>
+<script>
+const $ = id => document.getElementById(id), q = s => document.querySelector(s);
+let S = null, scene = null;
+
+// Сцена займає місце над нижнім меню; коли меню сховано, увесь екран.
+function fit() {
+  const bar = q('.tools'), hidden = document.body.classList.contains('fh-nobar') || !bar.offsetHeight;
+  const h = innerHeight - (hidden ? 0 : bar.offsetHeight + 34), k = Math.min(innerWidth / 1920, h / 1080);
+  $('stage').style.transform = `translate(${(innerWidth - 1920 * k) / 2}px,${Math.max(0, (h - 1080 * k) / 2)}px) scale(${k})`;
+}
+addEventListener('resize', fit);
+FunHostBar({ el: '.tools', game: 'yalynkobud', onChange: fit });
+fit();
+
+// Піксельні шрифти потрібні й для імен на полотні, тож чекаємо їх (але недовго, якщо інтернет слабкий).
+Promise.all([ART.load(['bg', 'tree', 'site', 'men', 'items']), Promise.race([Promise.all(['32px "Press Start 2P"', '32px "Tiny5"'].map(f => document.fonts.load(f, 'Їжак+10'))).catch(() => {}), new Promise(r => setTimeout(r, 4000))])])
+  .then(() => { scene = YalynkaScene($('low'), $('top')); if (S) scene.state(S); });
+
+const game = FunHost.host({
+  game: 'yalynkobud', title: 'Ялинкобуд',
+  onRoom: m => { $('code').textContent = m.id.replace(/(\d{3})(\d{3})/, '$1 $2'); },
+  onState: s => { S = s; render(s); if (scene) scene.state(s); },
+});
+const send = game.send;
+
+const many = (n, a, b, c) => { const x = n % 10, y = n % 100; return n + ' ' + (x === 1 && y !== 11 ? a : x > 1 && x < 5 && (y < 12 || y > 14) ? b : c); };
+const time = n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+const set = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+const BAN = {
+  cat: ['КІТ НА ЯЛИНЦІ!', 'Трясіть телефони, струсіть кота!', '#8e1f3a'], toys: ['ІГРАШКИ ПАДАЮТЬ!', 'Ловіть їх пальцем на телефоні!', '#a5521c'], snow: ['ХУРТОВИНА!', 'Змітайте сніг з екрана телефона!', '#2f5fa8'],
+  garland: ['ГІРЛЯНДА!', 'Тапайте лампочку, що блимає', '#2f5fa8'], final: ['ЯЛИНКА ГОТОВА!', 'Побудували всі разом', '#2f6b42'],
+};
+const DONE = { cat: ['Кота струсили!', 'Кіт утік з іграшкою'], toys: ['Іграшки спіймано!', 'Кілька іграшок розбилося'], snow: ['Сніг зметено!', 'Гілки поламав сніг'] };
+let lastI = -1, noteUntil = 0;
+
+function banner(s) {
+  const el = $('ban'), id = s.ev ? s.ev.id : s.phase; let d = BAN[id], k = s.ev ? s.k : s.phase === 'garland' ? s.garland : null;
+  if (s.last && s.last.i !== lastI && s.phase === 'build') { lastI = s.last.i; noteUntil = performance.now() + 2600; }
+  if (s.phase === 'lobby') lastI = -1;
+  if (!d && performance.now() < noteUntil) d = [DONE[s.last.id][s.last.ok ? 0 : 1], s.last.ok ? 'Будуємо далі!' : 'Нічого, добудуємо!', s.last.ok ? '#2f6b42' : '#5a3f6a'];
+  el.classList.toggle('on', Boolean(d)); if (!d) return;
+  set(el.children[0], d[0]); set(el.children[1], d[1]); el.style.setProperty('--c', d[2]);
+  el.children[2].hidden = k === null; if (k !== null) el.querySelector('b').style.transform = `scaleX(${k})`;
+}
+function render(s) {
+  const lobby = s.phase === 'lobby', final = s.phase === 'final';
+  $('join').hidden = !lobby; $('hud').hidden = lobby || s.phase === 'intro'; $('count').hidden = s.phase !== 'intro'; $('num').hidden = !final;
+  if (s.phase === 'intro') set(q('#count span'), String(Math.max(1, Math.min(3, s.left))));
+  if (lobby) {
+    const key = s.min + '|' + s.lengths; if ($('len').dataset.k !== key) {
+      $('len').dataset.k = key; $('len').replaceChildren(...s.lengths.map(n => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(n === s.min)); b.textContent = n + ' хв'; b.onclick = () => send({ t: 'len', min: n }); return b; }));
+    }
+  } else {
+    set(q('#time .b'), s.ev || s.phase === 'garland' ? s.left + ' с' : final ? 'Ура!' : time(s.left));
+    set(q('#time .s'), s.phase === 'build' || s.phase === 'event' ? 'Ярус ' + Math.min(7, Math.floor(s.pct / 100 * 7) + 1) + ' із 7' : 'Усі яруси готові');
+    set($('pct'), Math.floor(s.pct) + '%'); $('fill').style.transform = `scaleX(${s.pct / 100})`;
+    set(q('#sum .b'), String(s.total).replace(/\B(?=(\d{3})+$)/g, ' ')); set(q('#sum .s'), many(s.count, 'будівельник', 'будівельники', 'будівельників'));
+    const best = s.players.slice().sort((a, b) => b.n - a.n).slice(0, 4), key = best.map(p => p.name + p.n).join('|');
+    if ($('best').dataset.k !== key) { $('best').dataset.k = key; const row = p => { const e = document.createElement('p'), a = document.createElement('span'), b = document.createElement('span'); e.className = 's'; a.textContent = p.name; b.textContent = p.n; e.append(a, b); return e; }, h = document.createElement('p'); h.className = 's'; h.textContent = 'Найкращі майстри'; $('best').replaceChildren(h, ...best.map(row)); }
+    banner(s);
+  }
+  const b = $('bGo'); b.hidden = !lobby && !final; b.disabled = lobby && !s.count; b.classList.toggle('end', final);
+  set(b, final ? 'Ще раз' : s.count ? 'Почати: ' + many(s.count, 'гість', 'гості', 'гостей') : 'Чекаємо гостей');
+  $('bNext').disabled = !['build', 'event', 'garland'].includes(s.phase); set($('bNext'), s.phase === 'garland' ? 'Показати фінал' : 'Одразу до гірлянди');
+  $('bNoBots').disabled = !lobby || !s.players.some(p => p.bot); $('bReset').disabled = lobby;
+}
+$('bGo').onclick = () => { if (S) send({ t: S.phase === 'lobby' ? 'start' : 'reset' }); };
+$('bBot').onclick = () => send({ t: 'bot', n: 10 });
+$('bNoBots').onclick = () => send({ t: 'nobots' });
+$('bNext').onclick = () => { if (confirm(S.phase === 'garland' ? 'Завершити гірлянду й показати фінал?' : 'Добудувати ялинку й перейти до гірлянди?')) send({ t: 'next' }); };
+$('bReset').onclick = () => { if (confirm('Зупинити гру й почати спочатку? Гості залишаться.')) send({ t: 'reset' }); };
+$('bClear').onclick = () => { if (confirm('Прибрати всіх гостей із гри?')) send({ t: 'clear' }); };
+$('bFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || /BUTTON|A/.test(e.target.tagName) && e.key === 'Enter') return;
+  const k = e.key.toLowerCase();
+  if (k === 'f' || k === 'а') $('bFull').click();
+  else if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && !$('bGo').hidden && !$('bGo').disabled) { e.preventDefault(); $('bGo').click(); }
+});
+</script>
+</body>
+</html>

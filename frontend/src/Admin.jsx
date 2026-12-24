@@ -104,7 +104,7 @@ function StatsPanel() {
 }
 
 
-const GAME_TITLES = { 'loud-races': 'Гучні перегони', 'evening-quiz': 'Вікторина вечора', 'greetings-wall': 'Стіна вітань', ceremony: 'Церемонія нагородження', 'catch-moment': 'Лови мить', 'photo-tree': 'Ялинка гостей', 'who-among-us': 'Хто серед нас' }
+const GAME_TITLES = { 'loud-races': 'Гучні перегони', 'evening-quiz': 'Вікторина вечора', 'greetings-wall': 'Стіна вітань', ceremony: 'Церемонія нагородження', 'catch-moment': 'Лови мить', 'photo-tree': 'Ялинка гостей', 'who-among-us': 'Хто серед нас', 'yalynkobud': 'Ялинкобуд' }
 const mb = (b) => `${Math.round(b / 1048576)} МБ`
 const upText = (sec) => { const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60); return d ? `${d} д ${h} год` : h ? `${h} год ${m} хв` : `${m} хв` }
 const level = (v, warn, bad) => (v == null ? '' : v >= bad ? 'bad' : v >= warn ? 'warn' : 'ok')
