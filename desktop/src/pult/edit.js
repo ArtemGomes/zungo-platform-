@@ -5,7 +5,7 @@ window.Edit = (function () {
   const KIND = { photo: 'Фото', video: 'Відео', show: 'Слайд-шоу' };
   let busy = '', msg = '';
 
-  const store = (s = splash) => { const { at, run, pause, ...rest } = s; keep(SPLASHES.find((id) => splashes[id] === s), rest); };
+  const store = (s = splash) => { if (!Object.values(splashes).includes(s)) return; const { at, run, pause, ...rest } = s; keep(SPLASHES.find((id) => splashes[id] === s), rest); };
   const save = () => { store(); paint(); };
   const item = () => Splash.itemOf(splash), spot = (s = splash) => Splash.slideOf(s);
 
@@ -51,6 +51,20 @@ window.Edit = (function () {
   }
   function removeSlide() { const it = item(), [gone] = it.slides.splice(splash.at, 1); splash.at = Math.max(0, Math.min(splash.at, it.slides.length - 1)); save(); forget([gone]); }
   function moveSlide(d) { const s = item().slides, a = splash.at, b = a + d; if (b < 0 || b >= s.length) return; [s[a], s[b]] = [s[b], s[a]]; splash.at = b; save(); }
+
+  // Нова сцена ведучого: те саме, що заставка, зі своїми фото, відео, написом і відліком.
+  function addScene() {
+    const id = 'splash' + Date.now(), names = SPLASHES.map((x) => splashes[x].name); let n = 1; while (names.includes('Сцена ' + n)) n++;
+    splashes[id] = loadSplash(id, 'Сцена ' + n); SPLASHES.push(id); keep('scenes', { ids: SPLASHES }); store(splashes[id]);
+    select(id); $('scenes').lastElementChild.scrollIntoView({ block: 'nearest' }); $('edit').parentElement.scrollTop = 0; $('sName').select();
+  }
+  async function removeScene() {
+    const s = splash, id = SPLASHES.find((x) => splashes[x] === s);
+    if (id === 'splash' || !await ask(`Видалити сцену «${s.name}» разом із її фото й відео?`) || live === id || !splashes[id]) return;
+    SPLASHES.splice(SPLASHES.indexOf(id), 1); delete splashes[id]; keep('scenes', { ids: SPLASHES }); localStorage.removeItem('es_pult_' + id);
+    if (splash === s) splash = splashes.splash; if (prev === id) prev = live === 'splash' ? 'evening-quiz' : 'splash';
+    paint(); forget(s.items.flatMap((i) => i.slides || [i]));
+  }
 
   /* ---------- Показ ---------- */
 
@@ -149,8 +163,9 @@ window.Edit = (function () {
   }
   function paintWords() {
     const s = splash, w = s.words, c = s.clock, id = SPLASHES.find((x) => splashes[x] === s);
-    $('wHead').textContent = 'Заставка «' + s.name + '»';
+    $('wHead').textContent = 'Налаштування сцени';
     patch($('edit'), [
+      { id: 'name', build: () => typed('Назва сцени', 'sName', () => s.name, (v) => { s.name = v || 'Сцена'; }, 20) },
       { id: 'text', build: () => { const d = h('div', 'fields'); d.append(typed('Напис', 'sTitle', () => s.title, (v) => { s.title = v; }, 60, 'Оля й Тарас'), typed('Підпис', 'sText', () => s.text, (v) => { s.text = v; }, 90, '24 грудня')); return d; } },
       { id: 'look', data: [w.show, w.pos, w.color, s.theme], build: () => {
         const g = h('div', 'pos'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', 'Місце напису');
@@ -172,7 +187,7 @@ window.Edit = (function () {
         return sec('До початку', row(on), l, typed('Текст над часом', 'cLabel', () => c.label, (v) => { c.label = v; }, 40), typed('Коли час вийде', 'cDone', () => c.done, (v) => { c.done = v; }, 40),
           live_() ? row(going && chip('−1 хв', null, () => more(-1)), going && chip('+1 хв', null, () => more(1)), chip('Спочатку', null, () => { startClock(s); save(); })) : h('p', 'hint', 'Відлік піде, коли виведете заставку гостям.'));
       } },
-      { id: 'name', build: () => typed('Назва сцени', 'sName', () => s.name, (v) => { s.name = v || 'Заставка'; }, 20) },
+      id !== 'splash' && { id: 'drop', data: live === id, build: () => { const b = chip('Видалити сцену', null, removeScene); b.disabled = live === id; if (b.disabled) b.title = 'Спершу виведіть гостям іншу сцену'; return row(b); } },
     ], id + ':');
     if (!document.activeElement?.closest?.('.rng')) sync();
   }
@@ -243,5 +258,5 @@ window.Edit = (function () {
     const s = splashes.splash, old = s.photo; delete s.photo; if (!old) return;
     try { const f = new File([await (await fetch(old)).blob()], 'photo.jpg', { type: 'image/jpeg' }); put({ id: crypto.randomUUID(), kind: 'photo', name: 'Фото', ...placed(await Files.photo(f), f) }, s); } catch { store(s); }
   }
-  return { paintDock, paintWords, paintSlots, press, fresh, save, migrate };
+  return { addScene, paintDock, paintWords, paintSlots, press, fresh, save, migrate };
 })();

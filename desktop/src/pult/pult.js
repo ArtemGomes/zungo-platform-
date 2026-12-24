@@ -3,18 +3,27 @@
 // і show (те, що бачать гості). Стан гри та команди йдуть через той самий канал, що й екран для гостей (funhost-game.js).
 const $ = (id) => document.getElementById(id);
 const { h, key } = PULT;
-const SPLASHES = ['splash', 'splash2', 'splash3'], isSplash = (id) => SPLASHES.includes(id);
-const SCENES = [...SPLASHES.map((id) => [id, '']), ...['evening-quiz', 'catch-moment', 'loud-races', 'photo-tree', 'ceremony', 'greetings-wall', 'who-among-us'].map((g) => [g, PULT.games[g].name]), ['dj', 'Екран діджея']];
+const FIXED = [...['evening-quiz', 'catch-moment', 'loud-races', 'photo-tree', 'ceremony', 'greetings-wall', 'who-among-us'].map((g) => [g, PULT.games[g].name]), ['dj', 'Екран діджея']];
 const SHORT = { 'evening-quiz': 'Вікторина', ceremony: 'Нагородження' }; // щоб уміщалось під картинкою
-const NAME = Object.fromEntries(SCENES), isGame = (id) => Boolean(PULT.games[id]);
+const NAME = Object.fromEntries(FIXED), isGame = (id) => Boolean(PULT.games[id]);
 
 const keep = (k, v) => { try { localStorage.setItem('es_pult_' + k, JSON.stringify(v)); return true; } catch { return false; } };
 const kept = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem('es_pult_' + k)) }; } catch { return d; } };
-// Заставки: що в них є, описано у splash.js. splash — та, яку зараз налаштовують.
-const splashes = Object.fromEntries(['Вітаємо', 'Перерва', 'Дякуємо'].map((name, i) => {
-  const s = kept(SPLASHES[i], { name, title: i ? name : '', text: '', theme: 'night', items: [], pick: '' });
-  return [SPLASHES[i], { ...s, words: { show: true, pos: 4, size: 1, color: '', ...s.words }, clock: { on: false, min: 10, label: 'Починаємо за', done: 'Починаємо!', end: 0, ...s.clock }, at: 0, run: 0, pause: false }];
-}));
+// Заставка й сцени, які додав ведучий: влаштовані однаково (див. splash.js). splash — та, яку зараз налаштовують.
+function loadSplash(id, name) {
+  const s = kept(id, { name, title: '', text: '', theme: 'night', items: [], pick: '' });
+  return { ...s, words: { show: true, pos: 4, size: 1, color: '', ...s.words }, clock: { on: false, min: 10, label: 'Починаємо за', done: 'Починаємо!', end: 0, ...s.clock }, at: 0, run: 0, pause: false };
+}
+const SPLASHES = kept('scenes', { ids: null }).ids || ['splash'], isSplash = (id) => SPLASHES.includes(id);
+const splashes = Object.fromEntries(SPLASHES.map((id) => [id, loadSplash(id, id === 'splash' ? 'Заставка' : 'Сцена')]));
+if (!localStorage.getItem('es_pult_scenes')) { // у beta.7 були готові «Вітаємо», «Перерва», «Дякуємо»: лишаємо тільки ті, які ведучий змінив
+  if (splashes.splash.name === 'Вітаємо') splashes.splash.name = 'Заставка';
+  for (const [id, name] of [['splash2', 'Перерва'], ['splash3', 'Дякуємо']]) if (localStorage.getItem('es_pult_' + id)) {
+    const s = loadSplash(id, name); if (s.items.length || s.text || s.clock.on || s.theme !== 'night' || !s.words.show || s.words.pos !== 4 || s.words.size !== 1 || s.words.color || s.title !== name || s.name !== name) { SPLASHES.push(id); splashes[id] = s; }
+  }
+  keep('scenes', { ids: SPLASHES });
+}
+const scenes = () => ['splash', ...FIXED.map(([id]) => id), ...SPLASHES.slice(1)];
 let splash = splashes.splash, back = null; // back — куди вертає повторне L
 const nameOf = (id) => (isSplash(id) ? splashes[id].name : NAME[id]);
 const opts = kept('opts', { ms: 500 });
@@ -129,9 +138,9 @@ $('ask').onclick = (e) => { if (e.target.value) $('ask').close(e.target.value); 
 // V лише виводить. Гру запускає тільки кнопка: зайве натискання V не має почати оплачений день.
 const takeByKey = () => { if (!isGame(prev) || runs.has(prev)) return take(); $('take').classList.remove('nudge'); void $('take').offsetWidth; $('take').classList.add('nudge'); };
 const KEYS = { KeyV: takeByKey, KeyB: toggleBlack, KeyL: toggleSplash, KeyM: toggleMute };
-// 1 вибирає заставку, а повторно — наступну; 2–8 ігри, 9 екран діджея.
+// 1 вибирає заставку, а повторно — наступну сцену ведучого; 2–8 ігри, 9 екран діджея.
 function pickByDigit(n) {
-  if (n > 1) return select(SCENES[n + SPLASHES.length - 2][0]);
+  if (n > 1) return select(FIXED[n - 2][0]);
   const now = focusOn === 'live' && live ? live : prev; select(isSplash(now) ? SPLASHES[(SPLASHES.indexOf(now) + 1) % SPLASHES.length] : lastSplash());
 }
 const STEP = { ' ': ' ', Enter: 'Enter', ArrowRight: 'ArrowRight', ArrowLeft: 'ArrowLeft', PageDown: 'PageDown', PageUp: 'PageUp' };
@@ -183,14 +192,14 @@ function paint(taken) {
   $('fade').value = opts.ms; document.documentElement.style.setProperty('--fade', opts.ms + 'ms');
   $('black').setAttribute('aria-pressed', black); $('black').disabled = !live;
   $('splash').setAttribute('aria-pressed', isSplash(live)); $('mute').setAttribute('aria-pressed', mute);
-  patch($('scenes'), SCENES.map(([id], i) => ({ id, data: [id === live, id === prev, runs.has(id), nameOf(id)], build: () => {
-    const name = nameOf(id), digit = isSplash(id) ? (i ? '' : 1) : i - SPLASHES.length + 2;
+  patch($('scenes'), scenes().map((id, i) => ({ id, data: [id === live, id === prev, runs.has(id), nameOf(id)], build: () => {
+    const name = nameOf(id), digit = i <= FIXED.length ? i + 1 : '';
     const b = h('button', id === live ? 'is-live' : id === prev ? 'is-prev' : ''); b.type = 'button'; b.title = name;
     let pic; if (isSplash(id)) { pic = h('div', 'pic'); pic.append(h('div')); } else if (id === 'dj') pic = h('div', 'pic dj', 'DJ'); else { pic = h('img', 'pic'); pic.alt = ''; pic.src = 'cover/' + id; }
     if (digit) b.append(h('kbd', '', digit)); b.append(pic, h('p', '', SHORT[id] || name)); if (runs.has(id)) b.append(h('span', 'run', 'відкрито'));
     b.setAttribute('aria-label', name + (id === live ? ', на екрані' : id === prev ? ', готую' : '')); b.onclick = () => select(id); return b;
   } })));
-  SPLASHES.forEach((id, i) => Splash.draw($('scenes').children[i].querySelector('.pic > div'), { ...splashes[id], at: 0, clock: { ...splashes[id].clock, end: 0 } }, { thumb: true }));
+  scenes().forEach((id, i) => isSplash(id) && Splash.draw($('scenes').children[i].querySelector('.pic > div'), { ...splashes[id], at: 0, clock: { ...splashes[id].clock, end: 0 } }, { thumb: true }));
   empty($('pEmpty'), prev, false); empty($('lEmpty'), live, true); Edit.paintSlots();
   $('over').hidden = !over;
   if (over) { $('oName').textContent = NAME[over]; $('oText').textContent = over === live ? 'Гості далі бачать гру без кнопок' : 'Гості цього не бачать'; }
@@ -349,6 +358,7 @@ document.body.classList.add(app.platform === 'darwin' ? 'mac' : app.platform);
 $('take').onclick = () => take(); $('black').onclick = toggleBlack; $('splash').onclick = toggleSplash; $('mute').onclick = toggleMute;
 $('fade').replaceChildren(...FADES.map((ms) => new Option(ms ? 'Плавно, ' + String(ms / 1000).replace('.', ',') + ' с' : 'Перехід одразу', ms)));
 $('fade').onchange = (e) => { opts.ms = Number(e.target.value); keep('opts', opts); e.target.blur(); paint(); };
+$('add').onclick = Edit.addScene;
 $('setup').onclick = () => open(prev); $('oDone').onclick = close;
 $('off').onclick = () => app.send(screens.on ? 'output:off' : 'output:on');
 $('screens').onchange = (e) => { app.send('screens:pick', Number(e.target.value)); e.target.blur(); };
