@@ -28,6 +28,7 @@ export async function api(path, { method = 'GET', body, retry = false } = {}) {
   for (const wait of retry ? [700, 2000, null] : [null]) {
     try {
       const response = await fetch(`${apiBase}${path}`, options)
+      if (wait !== null && response.status === 503) { await pause(wait); continue } // база ожила: наступна спроба вдасться
       const data = await response.json().catch(() => ({}))
       return { ok: response.ok, status: response.status, data }
     } catch {
