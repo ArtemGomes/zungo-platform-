@@ -140,6 +140,25 @@ test("register validates input and does not reveal existing accounts", async () 
     const second = await call("/auth/register", { name: "A", email: "a@b.com", password: "supersecret1" });
     assert.equal(first.status, 201);
     assert.deepEqual(second.json, first.json);
+    assert.equal(sent.length, 2, "пошту ще не підтверджено: лист надсилаємо знову");
+  } finally { close(); }
+});
+
+test("обірвана реєстрація: повторна спроба надсилає новий лист, а після підтвердження вже ні", async () => {
+  const { prisma, sent, call, close } = await start();
+  try {
+    const form = { name: "Таня", email: "t@example.com", password: "supersecret1" };
+    const create = prisma.emailToken.create;
+    prisma.emailToken.create = async () => { throw new Error("Query read timeout"); };
+    const cut = await call("/auth/register", form);
+    assert.equal(cut.status, 503, "база мовчить: відповідь тимчасова, а не «помилка сервера»");
+    assert.equal(sent.length, 0);
+    prisma.emailToken.create = create;
+    assert.equal((await call("/auth/register", form)).status, 201);
+    assert.equal(prisma.users.length, 1);
+    assert.equal(sent.length, 1);
+    assert.equal((await call("/auth/verify-email", { token: sent[0].token })).status, 200);
+    assert.equal((await call("/auth/register", form)).status, 201);
     assert.equal(sent.length, 1);
   } finally { close(); }
 });

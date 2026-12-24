@@ -10,6 +10,7 @@ const STEP_MS = 5000;
 const KEEP = 720;                       // 720 × 5 с = 1 година
 const VISITOR_WINDOW_MS = 5 * 60 * 1000;
 const DB_MIN_GAP_MS = 4000;
+const SLOW_MS = 5000;                   // довші запити потрапляють у журнал сервера
 
 // Гістограма міряє затримку таймера разом із його періодом (10 мс), тому період віднімаємо: у спокої лаг ≈ 0.
 const lagMs = (ns) => (Number.isFinite(ns) ? Math.max(0, Math.round((ns / 1e6 - 10) * 10) / 10) : 0);
@@ -54,6 +55,14 @@ function createMonitor({ prisma, getGameStats }) {
         const fp = crypto.createHash("sha1").update(salt + (req.ip || "") + (req.headers["user-agent"] || "")).digest("hex").slice(0, 10);
         visitors.set(fp, Date.now());
       }
+    });
+    // Повільні й кинуті запити: сторінка в пам'яті їх не зберігає, а в журналі Railway час і причину видно й після перезапуску.
+    // Пишемо лише розділ адреси: далі в ній бувають особисті коди.
+    res.on("close", () => {
+      const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+      if (ms < SLOW_MS || !req.originalUrl.startsWith("/api/")) return;
+      const where = req.originalUrl.split("?")[0].split("/").slice(0, 3).join("/");
+      console.error(`повільний запит: ${req.method} ${where}, ${Math.round(ms)} мс, ${res.writableFinished ? `відповідь ${res.statusCode}` : "людина не дочекалася відповіді"}`);
     });
     next();
   }
