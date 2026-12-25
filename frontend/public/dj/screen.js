@@ -12,39 +12,6 @@ vec3 mk(vec3 c){if(wm<.5)return c;vec2 p=gl_FragCoord.xy/R.y;p=vec2(p.x*.927+p.y
 void fin(vec3 c){vec2 q=gl_FragCoord.xy/R;c*=mix(.5,1.,pow(16.*q.x*q.y*(1.-q.x)*(1.-q.y),.28));c=1.-exp(-c*1.35);c+=(h2(gl_FragCoord.xy+fract(t)*91.)-.5)*.018;o=vec4(mk(c),1.);}
 `
 const SCENES={
-silk:HEAD+`
-float ht(vec2 p){for(float i=1.;i<6.;i++){p.x+=(.55+.16*B)/i*sin(i*1.25*p.y+T*.55+i*1.7);p.y+=(.5+.1*M)/i*cos(i*1.15*p.x+T*.42+i*2.3);}return sin(p.x*1.35+p.y*.9)+.35*sin(p.y*2.2-p.x);}
-void main(){vec2 p=(gl_FragCoord.xy*2.-R)/R.y*(.95-.05*K);float e=.012,h=ht(p);vec3 n=normalize(vec3(h-ht(p+vec2(e,0)),h-ht(p+vec2(0,e)),e*2.6));
-vec3 l=normalize(vec3(.6*sin(T*.2),.7,.75));float d=max(dot(n,l),0.),s=pow(max(dot(reflect(-l,n),vec3(0,0,1)),0.),22.),f=pow(1.-n.z,2.2);
-float m=.5+.5*sin(h*1.5+p.x*.6+T*.15);vec3 b=mix(c1,c2,smoothstep(.1,.9,m));b=mix(b,mix(c1,c3,.55),smoothstep(.8,1.,.5+.5*sin(h*2.1-p.y+T*.1))*.35);
-fin(c0*.15+b*(.04+.95*d*d)*(.75+.6*E+.25*K)+mix(c2,vec3(1),.55)*s*(.4+.8*H+.3*K)+c3*f*.28);}`,
-beams:HEAD+`
-void main(){vec2 p=(gl_FragCoord.xy*2.-R)/R.y;float ar=R.x/R.y;vec3 c=c0*(.22+.12*p.y);
-float hz=.35+.95*fb(p*1.5+vec2(T*.12,-t*.07));
-for(float i=0.;i<9.;i++){float u=(i+.5)/9.,x=(u*2.-1.)*ar*.95,v=sp(.04+u*.62);vec2 a=vec2(x,1.12),q=p-a;
-float an=(sin(T*.5+i*1.3)*.42+sin(T*.23+i*2.1)*.3)*(.7+.5*M);vec2 d=vec2(sin(an),-cos(an));float z=dot(q,d),w=abs(dot(q,vec2(d.y,-d.x)));
-float cone=exp(-pow(w/(.018+z*.085),2.))*step(0.,z)/(1.+z*.75),core=exp(-pow(w/(.006+z*.022),2.))*step(0.,z)/(1.+z);
-vec3 k=mod(i,3.)<1.?c1:mod(i,3.)<2.?c2:c3;float I=.22+1.7*v*v+.5*K*(mod(i+floor(T*.5),2.));
-c+=k*cone*hz*I*1.5+mix(k,vec3(1),.5)*core*I*.7;c+=mix(k,vec3(1),.6)*I*.012/(dot(q,q)+.006);
-float fl=(1.12+.93)/max(-d.y,.2);vec2 g=p-(a+d*fl);c+=k*I*.55*exp(-g.x*g.x*5.-g.y*g.y*38.);}
-for(float j=0.;j<2.;j++){vec2 g=p*(5.+j*5.)+vec2(T*.12*(j+1.),-t*.18);vec2 id=floor(g),f=fract(g)-.5;float r=h2(id+j*17.);f-=(vec2(r,h2(id+9.))-.5)*.7;c+=mix(c2,vec3(1),.6)*step(.62,r)*exp(-dot(f,f)*700.)*(.25+1.4*H)*(.5+.5*sin(t*2.+r*40.));}
-fin(c);}`,
-gold:HEAD+`
-void main(){vec2 p=(gl_FragCoord.xy*2.-R)/R.y;vec3 c=mix(c0*.2,c1*.32,smoothstep(1.3,-.9,p.y+.4*fb(p+T*.05)))+c2*.16*exp(-dot(p,p)*(.9-.35*B));
-for(float L=0.;L<6.;L++){float z=1.1+L*.62;vec2 g=p*z*(1.-.045*K*(6.-L)*.35)+vec2(sin(T*.09+L)*.5+L*3.7,-t*.05*(1.+L*.3)-T*.05);vec2 id=floor(g);
-for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){vec2 n=id+vec2(a,b);float r=h2(n+L*31.7);if(r<.42)continue;vec2 f=g-n-.5-(vec2(h2(n+3.1),h2(n+7.7))-.5)*.8;
-float d=length(f),v=sp(fract(r*7.3)*.7),rad=(L<3.?.13+.2*fract(r*13.):.03+.05*fract(r*13.))*(1.+.35*v+.12*K),sf=L<3.?.05:.02;
-float disc=L<3.?smoothstep(rad,rad-sf,d):exp(-d*d/(rad*rad)*3.),rim=L<3.?smoothstep(rad-sf*1.6,rad-sf*.6,d)*disc:0.;float I=(.38+2.6*v*v+.5*E+.35*K)*(.62+.38*sin(t*(.5+r)+r*50.));
-vec3 k=mix(c2,c3,fract(r*5.1));k=mix(k,c1*1.6,step(.86,fract(r*9.7)));c+=k*(disc*.34+rim*.3)*I*(L<3.?.75:1.9)+k*exp(-d*d/(rad*rad)*1.4)*I*.12;}}
-fin(c);}`,
-tunnel:HEAD+`
-void main(){vec2 p=(gl_FragCoord.xy*2.-R)/R.y;p+=vec2(sin(T*.21),cos(T*.17))*.2;float r=length(p)+1e-4,an=atan(p.y,p.x)+.3*sin(T*.13)+.12/r*sin(T*.1),z=.75/r+T*1.1;
-vec3 c=c0*.10*smoothstep(0.,1.4,r);float fog=smoothstep(.05,.9,r);
-float seg=24.,u=an/6.28318*seg,su=mod(floor(u),seg),ring=floor(z*1.5);vec2 f=vec2((fract(u)-.5)*r*6.28318/seg*3.2,(fract(z*1.5)-.5));
-float rn=h2(vec2(su,ring)),v=sp(.03+abs(su/seg*2.-1.)*.6);vec3 k=mix(c1,c2,.5+.5*sin(ring*.7+T*.2));k=mix(k,c3,step(.8,rn));
-vec2 q=abs(f)-vec2(.05*r+.012,.30);float d=length(max(q,0.))+min(max(q.x,q.y),0.);float I=(.08+1.9*v*v+.5*K*step(.55,rn))*step(.3,rn);
-c+=(mix(k,vec3(1),.55)*smoothstep(.02,-.015,d)*1.5+k*exp(-max(d,0.)*13.)*.7*smoothstep(.5,.33,abs(fract(u)-.5))*smoothstep(.5,.4,abs(f.y)))*I*fog;
-float rz=abs(fract(z*.375)-.5);c+=mix(c1,c2,.5+.5*sin(ring*.7+T*.2))*exp(-rz*26.)*(.15+.9*B)*fog*.8;c+=mix(c1,c2,.5+.5*sin(T*.3))*(.035+.10*B+.10*K)/(r*r*3.+.07);fin(c);}`,
 video:HEAD+`
 void main(){vec2 q=gl_FragCoord.xy/R;float s=R.x/R.y;vec2 u=q-.5;u*=s>A?vec2(1.,A/s):vec2(s/A,1.);u*=.97-.055*K-.02*B;float d=.0035*K+.0015*B;
 vec3 c=vec3(texture(V,u*(1.+d)+.5).r,texture(V,u+.5).g,texture(V,u*(1.-d)+.5).b);c=pow(c,vec3(1.08))*(.82+.3*E+.16*K);
@@ -54,9 +21,9 @@ c*=mix(.6,1.,pow(16.*q.x*q.y*(1.-q.x)*(1.-q.y),.25));o=vec4(mk(c),1.);}`}
 const $=s=>document.querySelector(s),cv=$('#c'),gl=cv.getContext('webgl2',{antialias:false,powerPreference:'high-performance'})
 const PAL={'Неон':['#120a2c','#7b2cff','#1deaea','#ff4fa3'],'Золото':['#1a0d08','#b4531c','#ffc45e','#ffe9bd'],'Троянда':['#22061a','#c2185b','#ff9fb8','#ffd9a8'],'Океан':['#041226','#1457c8','#3fd8d0','#d6f6ff'],
 'Чорне золото':['#0c0a08','#7a4b12','#f7bd4b','#ffffff'],'Кармін':['#0a0a0a','#8f1024','#f74b60','#efefef'],'Слива':['#0d060b','#470c35','#ff488b','#ffc2dc'],'Нічне небо':['#0a0d14','#123a78','#5ab9fc','#e9edf3'],'Ліс і лайм':['#0f1f10','#1f6b34','#c6fa94','#ffffff'],'Жар':['#18191b','#8e2a12','#ff6742','#ffd2a8'],'М’ята':['#161c1a','#0f6b57','#6ef8c4','#e3e2da'],'Мідь':['#111111','#7d3516','#f7954b','#f2f2f2']}
-const NAME={paint:'Фарба',magnet:'Магніт',sand:'Пісок',tiles:'Мозаїка',silk:'Шовк',beams:'Промені',gold:'Вогники',tunnel:'Тунель',video:'Своє відео'}
-const AUTO=['paint','magnet','sand','tiles','beams','silk','gold','tunnel']
-let scene='beams',prev=null,mix=1,pal='Неон',col,autoScene=true,lastSwitch=0
+const NAME={paint:'Фарба',magnet:'Магніт',sand:'Пісок',tiles:'Мозаїка',video:'Своє відео'}
+const AUTO=['paint','magnet','sand','tiles']
+let scene='magnet',prev=null,mix=1,pal='Неон',col,autoScene=true,lastSwitch=0
 const setPal=n=>{pal=n;to=PAL[n].map(hsv);from=(cur||to).map(c=>[...c]);cur=cur||to;prog_=0;if(!col)blend(1)}
 /* перехід іде по колірному колу, щоб колір не сірів посередині */
 let from,to,cur,prog_=1
@@ -108,7 +75,7 @@ function listen(dt,now){const on=an&&(src||demo);let b=0,m=0,h=0;if(on){an.getBy
   low+=(e-low)*Math.min(1,dt*2.5);pl=e}
  lv.K*=Math.exp(-dt*5.5);lv.N*=Math.exp(-dt*7);const f=(k,v,u,d)=>lv[k]+=(v-lv[k])*Math.min(1,dt*(v>lv[k]?u:d));f('B',b,16,5);f('M',m,12,4);f('H',h,16,6);f('E',(b+m+h)/3*1.9,5,2)}
 function beat(now){if(st.autoPal&&now-lastPal>9)nextPal(now);if(autoScene&&now-lastSwitch>24){const l=AUTO;go(l[(l.indexOf(scene)+1)%l.length],true)}}
-function go(s,auto){if(s===scene)return;scene=s;lastSwitch=performance.now()/1000;cv.style.opacity=0;setTimeout(()=>{shown=s;cv.style.opacity=1},350);if(!auto){autoScene=false}sync()}
+function go(s,auto){if(!NAME[s])s='magnet';if(s===scene)return;scene=s;lastSwitch=performance.now()/1000;cv.style.opacity=0;setTimeout(()=>{shown=s;cv.style.opacity=1},350);if(!auto){autoScene=false}sync()}
 let shown=scene,T=0,last=0,scale=.75,slowN=0,fastN=0;const vid=$('#v')
 function size(){const w=Math.round(innerWidth*scale),h=Math.round(innerHeight*scale);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}}
 function frame(ms){if(trial.over)return;requestAnimationFrame(frame);const now=ms/1000,raw=now-last,dt=Math.min(.05,raw);last=now;listen(dt,now);T+=dt*(.35+1.5*lv.E+1.1*lv.K);if(st.autoPal&&now-lastPal>14)nextPal(now);if(prog_<1)blend(Math.min(1,prog_+dt/(st.autoPal?4.5:.7)));
@@ -124,14 +91,14 @@ const pulse=()=>document.body.style.setProperty('--k',lv.K.toFixed(3))
 /* пробний перегляд без підписки: написи Event Space, без свого логотипа, відео й повного екрана, 5 хвилин на добу */
 const trial={paid:false,on:false,over:false,end:0,asked:false}
 const locked=what=>{if(trial.paid)return false;note(`${what}: відкриється з будь-яким тарифом.`,'Відкрити доступ','/#tariffs');return true}
-function startTrial(ms){if(trial.over)return;trial.end=performance.now()+ms;if(trial.on)return;trial.on=true;document.body.classList.add('trial');im.removeAttribute('src');drawLogo();if(document.fullscreenElement)document.exitFullscreen();if(scene==='video')go('beams');tickTrial()}
+function startTrial(ms){if(trial.over)return;trial.end=performance.now()+ms;if(trial.on)return;trial.on=true;document.body.classList.add('trial');im.removeAttribute('src');drawLogo();if(document.fullscreenElement)document.exitFullscreen();if(scene==='video')go('magnet');tickTrial()}
 function tickTrial(){if(!trial.on)return;const left=Math.ceil((trial.end-performance.now())/1000);if(left<=0)return endTrial();$('#left').textContent=`${left/60|0}:${String(left%60).padStart(2,'0')}`;setTimeout(tickTrial,500)}
 function endTrial(){trial.on=true;trial.over=true;stopSrc();mark('');vid.pause();cv.remove();document.body.classList.add('trial');$('#end').hidden=false;$('#end a').focus()}
 async function askTrial(){if(trial.asked)return;trial.asked=true;try{const r=await fetch('/api/dj/trial',{method:'POST',credentials:'same-origin'}),d=await r.json();if(r.ok)startTrial(d.leftMs);else if(d.code==='used')endTrial();else throw 0}catch{trial.asked=false;startTrial(300000)}}
 function unlock(){if(trial.paid)return;const was=trial.on;trial.paid=true;trial.on=false;document.body.classList.remove('trial');if(trial.over)return location.reload();if(was)note('');let u;try{u=localStorage.getItem(LKEY)}catch{}if(u)show(u).catch(()=>{});else drawLogo()}
 /* логотип */
-const PRESET=[['Клуб','beams','Неон'],['Весілля','gold','Золото'],['Глянець','silk','Кармін'],['Майбутнє','tunnel','Океан'],['Романтика','beams','Троянда'],['Вогонь','beams','Жар'],['Оксамит','silk','Слива'],['Гра','tunnel','М’ята'],['Преміум','silk','Чорне золото'],['Вулиця','beams','Ліс і лайм'],['Казка','gold','Нічне небо'],['Диско','gold','Слива']]
-const st={size:55,pos:'mid',glow:true,white:false,pal:'Неон',scene:'beams',own:null,autoPal:false}
+const PRESET=[['Клуб','magnet','Неон'],['Весілля','sand','Золото'],['Глянець','magnet','Кармін'],['Майбутнє','sand','Океан'],['Романтика','paint','Троянда'],['Вогонь','tiles','Жар'],['Оксамит','paint','Слива'],['Гра','tiles','М’ята'],['Преміум','sand','Чорне золото'],['Вулиця','tiles','Ліс і лайм'],['Казка','paint','Нічне небо'],['Диско','tiles','Слива']]
+const st={size:55,pos:'mid',glow:true,white:false,pal:'Неон',scene:'magnet',own:null,autoPal:false}
 const KEY='fh-ekran-2',LKEY='fh-logo';try{Object.assign(st,JSON.parse(localStorage.getItem(KEY))||{})}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}}
 const lg=$('#logo'),im=$('#logo img');let ratio=1
@@ -166,7 +133,7 @@ $('#size').value=st.size;$('#size').oninput=e=>{st.size=+e.target.value;drawLogo
 $('#pos').append(btn('По центру',()=>{st.pos='mid';drawLogo()},{o:'mid'}),btn('Угорі',()=>{st.pos='top';drawLogo()},{o:'top'}))
 $('#look').append(btn('Світіння',()=>{st.glow=!st.glow;drawLogo()},{l:'glow'}),btn('Зробити білим',()=>{st.white=!st.white;drawLogo()},{l:'white'}))
 $('#del').onclick=()=>{im.removeAttribute('src');try{localStorage.removeItem(LKEY)}catch{}drawLogo();say('Логотип прибрано.')}
-$('#scenes').append(btn('Міняти самі',()=>{autoScene=!autoScene;lastSwitch=performance.now()/1000;if(scene==='video')go('beams',true)},{auto:1}),...Object.keys(NAME).map(k=>btn(NAME[k],()=>{if(k==='video'){if(!locked('Своє відео'))$('#file').click()}else{go(k);st.scene=k;autoScene=false}},{s:k})))
+$('#scenes').append(btn('Міняти самі',()=>{autoScene=!autoScene;lastSwitch=performance.now()/1000;if(scene==='video')go('magnet',true)},{auto:1}),...Object.keys(NAME).map(k=>btn(NAME[k],()=>{if(k==='video'){if(!locked('Своє відео'))$('#file').click()}else{go(k);st.scene=k;autoScene=false}},{s:k})))
 $('#pals').append(btn('Авто',()=>{st.autoPal=!st.autoPal;if(st.autoPal)nextPal(performance.now()/1000)},{ap:1}),...Object.keys(PAL).map(k=>{const b=btn(k,()=>{setPal(k);st.pal=k;st.autoPal=false},{p:k}),i=document.createElement('i');i.style.background=`linear-gradient(90deg,${PAL[k][1]} 33%,${PAL[k][2]} 33% 66%,${PAL[k][3]} 66%)`;b.prepend(i);return b}))
 $('#rnd').onclick=()=>{randomPal();save();sync()}
 for(const i of[1,2,3])$('#own'+i).oninput=()=>{const v=[1,2,3].map(j=>$('#own'+j).value);own([dark(v[0]),...v]);save();sync()}
@@ -193,4 +160,4 @@ const note=(t,a='',u='/#dj')=>{const n=$('#note'),l=n.querySelector('a');n.hidde
 drawQr(location.origin);caption();poll()
 $('#fs').onclick=()=>locked('Повний екран')?0:document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>say('На цьому пристрої повний екран недоступний.'))
 let hide;const wake=()=>{document.body.classList.remove('idle');clearTimeout(hide);hide=setTimeout(()=>{if(!$('#panel').matches(':hover')&&!(trial.on&&innerWidth>=1000))document.body.classList.add('idle')},src||demo?3500:7000)};['pointermove','pointerdown','keydown'].forEach(e=>addEventListener(e,wake));wake()
-if(st.own){const x=st.autoPal;own(st.own);st.autoPal=x}{const p=JSON.parse((()=>{try{return localStorage.getItem(KEY)}catch{}})()||'{}').pal;st.pal=PAL[p]?p:'Неон'}setPal(st.pal);if(NAME[st.scene])scene=shown=st.scene;drawLogo();sync();if(gl)requestAnimationFrame(frame)
+if(st.own){const x=st.autoPal;own(st.own);st.autoPal=x}{const p=JSON.parse((()=>{try{return localStorage.getItem(KEY)}catch{}})()||'{}').pal;st.pal=PAL[p]?p:'Неон'}setPal(st.pal);if(NAME[st.scene])scene=shown=st.scene;else st.scene=scene;drawLogo();sync();if(gl)requestAnimationFrame(frame)
