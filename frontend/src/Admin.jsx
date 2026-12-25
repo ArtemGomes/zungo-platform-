@@ -4,6 +4,7 @@ import { ChannelPanel } from './Channel'
 import { PartnersPanel } from './Referrals'
 import { PromosPanel } from './Promo'
 import { NewsPanel } from './News'
+import { GamesPanel } from './Games'
 import './Channel.css'
 
 const kinds = [['DAY', 'День'], ['WEEK', 'Тиждень'], ['MONTH', 'Місяць']]
@@ -104,7 +105,7 @@ function StatsPanel() {
 }
 
 
-const GAME_TITLES = { 'loud-races': 'Гучні перегони', 'evening-quiz': 'Вікторина вечора', 'greetings-wall': 'Стіна вітань', ceremony: 'Церемонія нагородження', 'catch-moment': 'Лови мить', 'photo-tree': 'Ялинка гостей', 'who-among-us': 'Хто серед нас', 'yalynkobud': 'Ялинкобуд' }
+const GAME_TITLES = { 'loud-races': 'Гучні перегони', 'evening-quiz': 'Вікторина вечора', 'greetings-wall': 'Стіна вітань', ceremony: 'Церемонія нагородження', 'catch-moment': 'Лови мить', 'photo-tree': 'Ялинка гостей', 'who-among-us': 'Хто серед нас', 'yalynkobud': 'Ялинкобуд', 'random-number': 'Генератор чисел' }
 const mb = (b) => `${Math.round(b / 1048576)} МБ`
 const upText = (sec) => { const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60); return d ? `${d} д ${h} год` : h ? `${h} год ${m} хв` : `${m} хв` }
 const level = (v, warn, bad) => (v == null ? '' : v >= bad ? 'bad' : v >= warn ? 'warn' : 'ok')
@@ -255,6 +256,7 @@ export function AdminPage() {
       <div className="filters admin-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === 'access'} aria-pressed={tab === 'access'} onClick={() => setTab('access')}>Доступ</button>
         <button type="button" role="tab" aria-selected={tab === 'stats'} aria-pressed={tab === 'stats'} onClick={() => setTab('stats')}>Статистика</button>
+        <button type="button" role="tab" aria-selected={tab === 'games'} aria-pressed={tab === 'games'} onClick={() => setTab('games')}>Ігри</button>
         <button type="button" role="tab" aria-selected={tab === 'partners'} aria-pressed={tab === 'partners'} onClick={() => setTab('partners')}>Партнери</button>
         <button type="button" role="tab" aria-selected={tab === 'promos'} aria-pressed={tab === 'promos'} onClick={() => setTab('promos')}>Промокоди</button>
         <button type="button" role="tab" aria-selected={tab === 'news'} aria-pressed={tab === 'news'} onClick={() => setTab('news')}>Новини</button>
@@ -262,7 +264,7 @@ export function AdminPage() {
         <button type="button" role="tab" aria-selected={tab === 'theme'} aria-pressed={tab === 'theme'} onClick={() => setTab('theme')}>Тема сайту</button>
         <button type="button" role="tab" aria-selected={tab === 'channel'} aria-pressed={tab === 'channel'} onClick={() => setTab('channel')}>Телеграм-канал</button>
       </div>
-      {tab === 'channel' ? <ChannelPanel /> : tab === 'partners' ? <PartnersPanel /> : tab === 'promos' ? <PromosPanel /> : tab === 'news' ? <NewsPanel /> : tab === 'server' ? <><h1>Сервер</h1><MonitorPanel /></> : tab === 'theme' ? <SiteThemePanel /> : tab === 'stats' ? <><h1>Статистика</h1><StatsPanel /></> : <>
+      {tab === 'channel' ? <ChannelPanel /> : tab === 'partners' ? <PartnersPanel /> : tab === 'promos' ? <PromosPanel /> : tab === 'news' ? <NewsPanel /> : tab === 'games' ? <GamesPanel titles={GAME_TITLES} /> : tab === 'server' ? <><h1>Сервер</h1><MonitorPanel /></> : tab === 'theme' ? <SiteThemePanel /> : tab === 'stats' ? <><h1>Статистика</h1><StatsPanel /></> : <>
       <h1>Доступ користувачів</h1>
       <p className="page-intro">Знайдіть акаунт за поштою й видайте доступ після оплати. «День» починається з першого запуску гри.</p>
       <form className="admin-search" onSubmit={(event) => { event.preventDefault(); load() }}>

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Генератор чисел</title>
+<style>
+@font-face{font-family:Fira;font-weight:500;src:url(/fonts/fira-sans-500-2.woff2);unicode-range:U+0301,U+0400-045F,U+0490-0491,U+2116}
+@font-face{font-family:Fira;font-weight:500;src:url(/fonts/fira-sans-500-3.woff2);unicode-range:U+0000-00FF,U+02BC,U+2000-206F,U+2190-2193}
+@font-face{font-family:Fira;font-weight:700;src:url(/fonts/fira-sans-700-2.woff2);unicode-range:U+0301,U+0400-045F,U+0490-0491,U+2116}
+@font-face{font-family:Fira;font-weight:700;src:url(/fonts/fira-sans-700-3.woff2);unicode-range:U+0000-00FF,U+02BC,U+2000-206F,U+2190-2193}
+@font-face{font-family:Dela;src:url(digits.woff2)}
+:root{color-scheme:dark;--asphalt:#171626;--lane:#2c2a42;--line:#4b4869;--yellow:#ffd54a;--text:#fff;--muted:#cfcce2;--body:Fira,system-ui,Arial,sans-serif;--ac:#ffd54a;--on:#171626}
+*{box-sizing:border-box;min-width:0;margin:0}
+html,body{height:100%}
+body{display:flex;flex-direction:column;height:100dvh;background:var(--asphalt);color:var(--text);font:500 16px/1.35 var(--body);overflow:hidden}
+#stage{position:relative;flex:1;min-height:0;cursor:pointer;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#panel{background:var(--asphalt);padding:14px 18px 16px;display:grid;gap:12px;z-index:10}
+.row{display:flex;gap:10px 22px;align-items:center;flex-wrap:wrap}
+button,input{font:inherit;color:inherit}
+button,.home{border:0;cursor:pointer;min-height:44px;border-radius:10px;padding:0 16px;background:var(--lane);white-space:nowrap;color:inherit;text-decoration:none;display:flex;align-items:center;gap:8px}
+button:hover,.home:hover{background:#3a3756}
+#fhBarTog{display:block;min-height:0}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#looks,#pals{display:flex;gap:6px;align-items:center}
+#looks button[aria-pressed=true],#rnd[aria-pressed=true]{background:#fff;color:var(--asphalt);font-weight:700}
+.nums{display:flex;gap:8px;align-items:center}
+.nums input{width:84px;height:44px;border-radius:10px;border:2px solid var(--line);background:#0f0e1a;text-align:center;font-weight:700;font-size:18px;font-variant-numeric:tabular-nums;appearance:textfield;-moz-appearance:textfield}
+.nums input::-webkit-inner-spin-button{appearance:none}
+.nums input[aria-invalid=true]{border-color:#ff8080}
+#pals .p{padding:0;width:52px;overflow:hidden;display:grid;grid-template-columns:repeat(4,1fr);gap:0;align-items:end;border:3px solid var(--asphalt)}
+#pals .p i{height:16px}
+#pals .p[aria-pressed=true]{box-shadow:0 0 0 2px #fff}
+label.chk{display:flex;gap:9px;align-items:center;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:#fff}
+.end{margin-left:auto}
+#go{background:var(--ac);color:var(--on);font-weight:700;font-size:20px;min-height:54px;padding:0 30px;margin-left:auto}
+#go:hover:enabled{filter:brightness(1.08)}
+#msg{color:var(--muted);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[hidden]{display:none!important}
+#fh-status{right:18px!important;bottom:2px!important}
+body.fh-nobar #panel{position:fixed;left:0;right:0;bottom:0}
+body.fh-nobar #fh-status{display:none}
+/* екран для гостей на проєкторі: лише число */
+.fh-show #panel,.fh-show #fhBarTog,.fh-show #fh-status{display:none}
+@media(max-width:760px){
+ #panel{padding:10px 12px 14px;gap:10px}.row{gap:8px 10px}
+ #looks,#pals{width:100%}#looks button{flex:1;justify-content:center;padding:0 4px;font-size:15px}
+ #pals .p{flex:1}#rnd span{display:none}.nums input{width:66px}
+ #go{width:100%;margin:0;justify-content:center}#msg{flex:none;width:100%;order:9}#bFull{display:none}.chk{font-size:15px}
+}
+</style>
+</head>
+<body>
+<main id="stage"><canvas id="cv" role="img" aria-label="Число на екрані"></canvas></main>
+<div id="panel">
+  <div class="row">
+    <div id="looks" role="group" aria-label="Вигляд"><button data-v="rubber">Гумові цифри</button><button data-v="claw">Автомат</button></div>
+    <div id="pals" role="group" aria-label="Кольори"></div>
+    <button id="bFull" class="end" title="На весь екран (F)">На весь екран</button>
+    <a class="home" href="/">← На головну</a>
+  </div>
+  <div class="row">
+    <div class="nums"><label for="from">від</label><input id="from" type="number" inputmode="numeric" min="0" max="9999"><label for="to">до</label><input id="to" type="number" inputmode="numeric" min="0" max="9999"></div>
+    <label class="chk"><input id="uniq" type="checkbox">без повторів</label>
+    <button id="bReset">Почати спочатку</button>
+    <div id="msg" role="status"></div>
+    <button id="go" title="Пробіл" disabled>Обрати число</button>
+  </div>
+</div>
+<script src="../_shared/funhost-game.js"></script>
+<script src="../_shared/bar-toggle.js"></script>
+<script src="colors.js"></script>
+<script src="claw.js"></script>
+<script src="rubber.js"></script>
+<script>
+const $ = id => document.getElementById(id), KEY = 'funhost_numbers';
+const { PALS, random, contrast } = NumberColors;
+let S = null, scene = null, look = '', palKey = '', sizeKey = '', shown = -1, busy = false, ready = false, editing = false;
+const made = {}, make = { rubber: Rubber, claw: Claw };
+
+const game = FunHost.host({
+  game: 'random-number', title: 'Генератор чисел',
+  onState: s => { S = s; if (ready) render(); },
+  onCmd: m => { if (m.do === 'draw') draw(); if (m.do === 'colors') set({ pal: 'random', colors: random() }); },
+});
+const set = settings => { game.send({ t: 'settings', settings }); };
+const draw = () => { if (S && !busy && S.left > 0 && S.draw === shown) game.send({ t: 'draw' }); };
+const setBusy = v => { busy = v; game.ui({ busy: v }); };
+
+function size() {
+  const w = $('stage').clientWidth, h = $('stage').clientHeight, k = w + 'x' + h; if (!scene || !w || !h || k === sizeKey) return;
+  sizeKey = k; scene.resize(w, h, Math.min(devicePixelRatio || 1, 2));
+}
+const showNow = () => scene.show(S.last, [S.min, S.max]);
+
+function render() {
+  const s = S;
+  if (s.fresh) { // нова кімната: повертаємо налаштування з минулого разу
+    let was = null; try { was = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* немає сховища */ }
+    if (was) { S.fresh = false; set(was); return; }
+  } else try { localStorage.setItem(KEY, JSON.stringify({ min: s.min, max: s.max, unique: s.unique, look: s.look, pal: s.pal, colors: s.colors })); } catch (e) { /* немає сховища */ }
+
+  // кольори
+  const pal = s.pal === 'random' ? s.colors : PALS.find(p => p.id === s.pal), pk = JSON.stringify(pal), newPal = pk !== palKey;
+  if (newPal) {
+    palKey = pk; $('stage').style.background = pal.bg;
+    const ac = [pal.bg, ...pal.c].reduce((a, b) => contrast(b, '#171626') > contrast(a, '#171626') && contrast(b, '#ffffff') > 1.25 ? b : a, pal.bg);
+    document.documentElement.style.setProperty('--ac', ac); document.documentElement.style.setProperty('--on', contrast(ac, '#171626') > 4 ? '#171626' : '#fff');
+    $('pals').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === s.pal)));
+  }
+  // вигляд: посеред анімації не перемикаємо
+  if (!busy && s.look !== look) {
+    look = s.look; scene = made[look] || (made[look] = new make[look]($('cv'))); sizeKey = ''; scene.setPal(pal); size(); shown = -1;
+    $('looks').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === look)));
+  } else if (newPal) scene.setPal(pal);
+  // число: draw зріс, поки сторінка дивилась, — показуємо анімацію; інакше просто стан
+  if (!busy) {
+    if (shown >= 0 && s.draw === shown + 1) { shown = s.draw; setBusy(true); scene.spin(s.last, () => { setBusy(false); render(); }, [s.min, s.max]); }
+    else if (shown !== s.draw || scene.last !== s.last || (s.last === null && scene.max !== s.max)) { shown = s.draw; showNow(); }
+    scene.last = s.last; scene.max = s.max;
+  }
+  // панель
+  if (!editing) { $('from').value = s.min; $('to').value = s.max; }
+  $('uniq').checked = s.unique;
+  const out = s.left < 1, before = busy ? s.recent.slice(1) : s.recent;
+  $('go').disabled = busy || out; $('bReset').disabled = busy || !s.total; $('looks').querySelectorAll('button').forEach(b => { b.disabled = busy; });
+  if (!editing) $('msg').textContent = out && !busy ? 'Усі числа вже випали' : before.length ? 'Випали: ' + before.join(', ') : '';
+  $('cv').setAttribute('aria-label', busy ? 'Обираємо число' : s.last === null ? 'Числа ще не обирали' : 'Випало число ' + s.last);
+}
+
+$('pals').innerHTML = PALS.map(p => `<button class="p" data-id="${p.id}" title="${p.name}" aria-label="Кольори: ${p.name}" style="background:${p.bg}">${p.c.map(c => `<i style="background:${c}"></i>`).join('')}</button>`).join('') +
+  '<button id="rnd" data-id="random" aria-label="Випадкові кольори" title="Щоразу нові кольори"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3c5 0 7 10 12 10h3M18 14l3 3-3 3M3 17h3c2 0 3.4-1.6 4.6-3.5M14 9.2C15.2 7.9 16.4 7 18 7h3M18 4l3 3-3 3"/></svg><span>Випадкові</span></button>';
+$('pals').onclick = e => { const b = e.target.closest('button'); if (b) set(b.dataset.id === 'random' ? { pal: 'random', colors: random() } : { pal: b.dataset.id }); };
+$('looks').onclick = e => { if (e.target.dataset.v) set({ look: e.target.dataset.v }); };
+$('uniq').onchange = () => set({ unique: $('uniq').checked });
+$('bReset').onclick = () => { if (confirm('Забути числа, які вже випали, і почати спочатку?')) game.send({ t: 'reset' }); };
+$('go').onclick = draw; $('stage').onclick = draw;
+
+// діапазон надсилаємо, щойно обидва числа правильні; поки поле в руках, сервер його не переписує
+function readRange() {
+  const min = $('from').valueAsNumber, max = $('to').valueAsNumber, ok = Number.isInteger(min) && Number.isInteger(max) && min >= 0 && max <= 9999 && min < max;
+  ['from', 'to'].forEach(i => $(i).setAttribute('aria-invalid', String(!ok)));
+  $('msg').textContent = ok ? '' : 'Вкажіть числа від 0 до 9999, перше менше за друге';
+  if (ok) set({ min, max });
+}
+['from', 'to'].forEach(i => {
+  $(i).oninput = readRange;
+  $(i).onfocus = () => { editing = true; $(i).select(); };
+  $(i).onblur = () => { editing = false; ['from', 'to'].forEach(k => $(k).removeAttribute('aria-invalid')); if (S) setTimeout(() => { if (!editing) render(); }, 300); };
+});
+
+FunHostBar({ el: '#panel', game: 'numbers', onChange: size });
+const barHidden = () => document.body.classList.contains('fh-nobar');
+let hidByFull = false;
+$('bFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+document.addEventListener('fullscreenchange', () => { // на весь екран показуємо саме число, а після виходу повертаємо панель
+  const on = Boolean(document.fullscreenElement);
+  if (on && !barHidden()) { hidByFull = true; $('fhBarTog').click(); } else if (!on && hidByFull) { hidByFull = false; if (barHidden()) $('fhBarTog').click(); }
+});
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  const tag = e.target.tagName, k = e.key.toLowerCase();
+  if (tag === 'INPUT' && e.target.type === 'number') { if (e.key === 'Enter') e.target.blur(); return; }
+  if (k === 'f' || k === 'а') $('bFull').click();
+  else if (e.key === ' ' && !/BUTTON|A|INPUT/.test(tag)) { e.preventDefault(); draw(); }
+});
+new ResizeObserver(() => { const was = sizeKey; size(); if (scene && was !== sizeKey && !busy) showNow(); }).observe($('stage'));
+
+let last = 0;
+const loop = t => { if (scene) scene.frame(Math.min(.04, (t - last) / 1000)); last = t; requestAnimationFrame(loop); };
+document.fonts.load('100px Dela', '0').catch(() => {}).finally(() => { ready = true; game.ui({ busy: false }); if (S) render(); requestAnimationFrame(loop); });
+</script>
+</body>
+</html>

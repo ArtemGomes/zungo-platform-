@@ -134,6 +134,8 @@ module.exports = {
   hasExample: (r, id) => r.rp.list.includes(id),
   createState: (extra) => { const settings = (extra && extra.settings) || cleanSettings(); return { settings, cap: settings.maxPlayers, phase: "lobby", round: 0, endAt: 0, trig: null, out: new Set(), lastOut: [], shots: [], seq: 0, fav: null, rp: repeat.createState(extra) }; },
   createPlayer: (r) => ({ alive: r.phase === "lobby", shot: null, result: "", note: "", noteUntil: 0 }),
+  stage: (r) => (r.phase === "lobby" ? "wait" : r.phase === "final" ? "end" : "play"),
+  guestOver: (r, p) => !isPhoto(r) && !p.alive,   // вибув: далі лише дивиться
   joinedInfo: (r) => ({ phase: r.phase }),
 
   onPlayerMessage(r, p, m) {

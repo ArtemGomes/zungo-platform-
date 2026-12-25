@@ -2,7 +2,7 @@
 const { attachGame } = require("./engine");
 const { createHandoff } = require("./handoff");
 
-const games = [require("./loud-races/game"), require("./evening-quiz/game"), require("./greetings-wall/game"), require("./ceremony/game"), require("./catch-moment/game"), require("./photo-tree/game"), require("./who-among-us/game"), require("./yalynkobud/game")];
+const games = [require("./loud-races/game"), require("./evening-quiz/game"), require("./greetings-wall/game"), require("./ceremony/game"), require("./catch-moment/game"), require("./photo-tree/game"), require("./who-among-us/game"), require("./yalynkobud/game"), require("./random-number/game")];
 
 // Підключає всі ігри до HTTP-сервера. onEvent отримує { game, type, userId, ... } для статистики.
 function attachGames(server, opts) {
@@ -25,8 +25,10 @@ function attachGames(server, opts) {
       for (const h of handles) { const x = h.stats(); byGame[h.gameId] = x; total.rooms += x.rooms; total.hosts += x.hosts; total.players += x.players; total.sockets += x.hosts + x.players; }
       return { total, byGame };
     },
-    // Повертає id гри, у якої зараз відкрита кімната з таким кодом (або null).
-    findRoom(code) { const h = handles.find((x) => x.hasRoom(code)); return h ? h.gameId : null; },
+    openReports: () => handles.flatMap((h) => h.openReports()),
+    sampleReports(s, stepSec) { handles.forEach((h) => h.sampleReports(s, stepSec)); },
+    // Повертає id гри, у якої зараз відкрита кімната з таким кодом (або null). Помічники без гостей (noGuests) не рахуємо.
+    findRoom(code) { const h = handles.find((x) => x.hasRoom(code) && !games.find((g) => g.id === x.gameId).noGuests); return h ? h.gameId : null; },
     // Усі кімнати акаунта для пульта: спершу ті, де відкрито сторінку ведучого, потім найсвіжіші.
     roomsOf(userId) { return handles.flatMap((h) => h.roomsOf(userId)).sort((a, b) => b.laptop - a.laptop || b.touched - a.touched); },
     dropRemotes(userId) { handles.forEach((h) => h.dropRemotes(userId)); },
