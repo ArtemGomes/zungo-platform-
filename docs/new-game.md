@@ -6,7 +6,8 @@
 1. Скопіюйте `backend/src/games/_template/` у `backend/src/games/<id>/` і назвіть файл `game.js`. Заповніть методи за коментарями в шаблоні.
 2. Додайте модуль у `backend/src/games/registry.js`: `const games = [require("./loud-races/game"), require("./<id>/game")];`
 3. Додайте гру в каталог: `backend/src/modules/catalog/games.json` (id, name, category, color, symbol, description). При деплої `db:seed` перенесе її в базу.
-4. Тести: `npm test` у `backend/` перевіряє, що модуль має всі потрібні методи і є в каталозі. Для самої логіки допишіть тест за зразком `backend/test/engine.test.js`.
+4. Метод `stage(room)`: рушій за ним рахує, хто дограв, а хто вийшов посеред гри (адмінка, вкладка «Ігри»). Поверніть `"wait"`, `"play"` або `"end"`. Без нього вважається, що гра йде весь час, поки відкрита.
+5. Тести: `npm test` у `backend/` перевіряє, що модуль має всі потрібні методи і є в каталозі. Для самої логіки допишіть тест за зразком `backend/test/engine.test.js`.
 
 ## 2. Сторінки гри (`frontend/public/games/<id>/`)
 - `host.html`: екран ведучого (велика сцена). Підключіть `../_shared/qrcode.js` і `../_shared/funhost-game.js`, потім:

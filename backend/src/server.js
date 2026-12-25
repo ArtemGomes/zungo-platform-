@@ -6,6 +6,7 @@ const prisma = require("./config/prisma");
 const { attachGames } = require("./games/registry");
 const { adminEmails, isAdmin, ensureHostAccess, claimDemo } = require("./lib/access");
 const { createLogins } = require("./lib/logins");
+const { createGameReports } = require("./lib/gameReports");
 const { createBot, renameBot } = require("./lib/telegram");
 const { createRemoteUser, pultUrl } = require("./lib/telegramApp");
 
@@ -50,7 +51,9 @@ const server = app.listen(PORT, (err) => {
 
 // Гра «Гучні перегони» працює на тому ж сервері (вебсокет /ws/loud-races).
 // Запускати гру може лише користувач з підтвердженою поштою та активним акаунтом.
+const reports = createGameReports({ prisma, monitor: app.locals.monitor });
 const gameHub = attachGames(server, {
+  onReport: reports.save,
   jwtSecret,
   services: { prisma },
   remoteUser: createRemoteUser({ prisma, jwtSecret }),
@@ -86,6 +89,7 @@ app.locals.findRoom = gameHub.findRoom;
 app.locals.gameStats = gameHub.stats;
 app.locals.gameHub = gameHub;
 gameHub.handoff.start();
+reports.start(gameHub);
 
 // Оновлення сайту: Railway запускає новий сервер, а цьому надсилає SIGTERM. Передаємо ігри й лише тоді зупиняємось.
 const drainMs = (Number(process.env.RAILWAY_DEPLOYMENT_DRAINING_SECONDS) || 10) * 1000;
@@ -94,7 +98,9 @@ process.on("SIGTERM", async () => {
   if (stopping) return;
   stopping = true;
   setTimeout(() => process.exit(0), drainMs * 0.95);
+  reports.stop();
   await gameHub.handoff.leave(drainMs);
+  await Promise.race([reports.flush(), new Promise((r) => setTimeout(r, 2000))]); // ігри, які закрили щойно
   server.close(() => process.exit(0)); // запити, які вже почалися, доробляємо
   server.closeIdleConnections();
   setTimeout(() => process.exit(0), 3000);

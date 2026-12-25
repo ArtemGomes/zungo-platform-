@@ -24,6 +24,7 @@ module.exports = {
 
   createState: () => ({ phase: "lobby", cdEnd: 0, raceStart: 0, sec: 0, winner: null, ranking: [] }),
   createPlayer: () => ({ level: 0, sm: 0, pos: 0 }),
+  stage: (r) => (r.phase === "lobby" ? "wait" : r.phase === "done" ? "end" : "play"),
   joinedInfo: (r) => ({ phase: r.phase }),
 
   onPlayerMessage(r, p, m) {

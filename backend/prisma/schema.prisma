@@ -90,6 +90,7 @@ model User {
   creditTransactions CreditTransaction[]
   trialUsage         TrialUsage?
   gameSessions       GameSession[]
+  gameReports        GameReport[]
   auditLogs          AuditLog[]
   emailTokens        EmailToken[]
   quizzes            Quiz[]
@@ -646,6 +647,33 @@ model SiteNews {
   updatedAt   DateTime  @updatedAt
 
   @@index([publishedAt])
+}
+
+// Журнал проведених ігор для адміністратора (src/games/report.js, src/lib/gameReports.js). Лише лічильники, без імен гостей.
+model GameReport {
+  id         String    @id
+  game       String // id гри з каталогу
+  room       String    @default("")
+  userId     String? // ведучий; null: демо без акаунта
+  demo       Boolean   @default(false)
+  full       Boolean   @default(true) // false: гру зіграли до появи звітів, відомо лише те, що було в AuditLog
+  startedAt  DateTime // ведучий відкрив гру
+  playedAt   DateTime? // почався перший раунд
+  endedAt    DateTime?
+  guests     Int?
+  peak       Int? // найбільше гостей одночасно
+  finished   Int?
+  leftMid    Int?
+  returned   Int? // зникали посеред гри й повернулися
+  rounds     Int?
+  roundsDone Int?
+  server     Json? // навантаження сервера під час гри
+  updatedAt  DateTime  @updatedAt
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([startedAt])
+  @@index([userId, startedAt])
 }
 
 // Кімнати ігор у дорозі зі старого сервера на новий під час оновлення сайту (src/games/handoff.js).

@@ -37,6 +37,7 @@ function createMonitor({ prisma, getGameStats }) {
   const lim = limits();
   const lag = monitorEventLoopDelay({ resolution: 10 }); lag.enable();
   const samples = [];
+  const watchers = new Set();           // кому віддавати кожну вибірку (звіти про ігри)
   const visitors = new Map();           // відбиток -> час останнього запиту
   const salt = crypto.randomBytes(8).toString("hex");
   let win = { req: 0, err: 0, ms: 0, maxMs: 0 };
@@ -106,6 +107,7 @@ function createMonitor({ prisma, getGameStats }) {
     };
     lag.reset(); win = { req: 0, err: 0, ms: 0, maxMs: 0 };
     samples.push(s); if (samples.length > KEEP) samples.shift();
+    for (const fn of watchers) try { fn({ ...s, memPct: s.mem / lim.memBytes * 100 }, STEP_MS / 1000); } catch { /* моніторинг не має ламатися через слухача */ }
     return s;
   }
 
@@ -138,6 +140,7 @@ function createMonitor({ prisma, getGameStats }) {
 
   return {
     middleware, snapshot, sample, pingDb,
+    onSample(fn) { watchers.add(fn); return () => watchers.delete(fn); },
     start() { if (!timer) { timer = setInterval(sample, STEP_MS); timer.unref(); } },
     stop() { if (timer) clearInterval(timer); timer = null; lag.disable(); },
   };

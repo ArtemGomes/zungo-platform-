@@ -81,6 +81,7 @@ module.exports = {
     p.look = look(m.look, p.look);
     if (!String(m.name || "").trim()) p.name = "Майстер";
   },
+  stage: (r) => (r.phase === "lobby" ? "wait" : r.phase === "final" ? "end" : "play"),
   joinedInfo: (r) => ({ phase: r.phase }),
 
   onPlayerMessage(r, p, m) {
