@@ -647,3 +647,16 @@ model SiteNews {
 
   @@index([publishedAt])
 }
+
+// Кімнати ігор у дорозі зі старого сервера на новий під час оновлення сайту (src/games/handoff.js).
+// Рядки живуть кілька секунд. part 0: стан кімнати (ready: можна забирати), далі: фото. data зашифровано.
+model GameTransfer {
+  room      String
+  part      Int
+  game      String
+  ready     Boolean  @default(false)
+  data      Bytes?
+  createdAt DateTime @default(now())
+
+  @@id([room, part])
+}

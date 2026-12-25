@@ -42,13 +42,14 @@ function savePhoto(r, dataUrl, bigUrl) {
   if (!buf) return null;
   const id = crypto.randomBytes(6).toString("hex"), key = r.id + "/" + id;
   photos.set(key, { buf, at: Date.now() });
-  const big = bigUrl ? readJpeg(bigUrl, BIG_MAX_B64) : null;
-  if (big) {
-    bigs.set(key, big); bigBytes += big.length;
-    // Пам'ять скінчилась: найстаріші великі фото вже показано, для них лишається мале.
-    for (const [k, b] of bigs) { if (bigBytes <= BIG_TOTAL) break; bigs.delete(k); bigBytes -= b.length; }
-  }
+  addBig(key, bigUrl ? readJpeg(bigUrl, BIG_MAX_B64) : null);
   return id;
+}
+function addBig(key, big) {
+  if (!big) return;
+  bigs.set(key, big); bigBytes += big.length;
+  // Пам'ять скінчилась: найстаріші великі фото вже показано, для них лишається мале.
+  for (const [k, b] of bigs) { if (bigBytes <= BIG_TOTAL) break; bigs.delete(k); bigBytes -= b.length; }
 }
 // big: велике фото, а якщо його немає (стара сторінка гостя або забракло пам'яті), то мале.
 function getPhoto(room, id, big) {
@@ -159,6 +160,10 @@ module.exports = {
       pending: pend.map(view),
     };
   },
+
+  // Переїзд кімнати під час оновлення сайту (../handoff.js).
+  pack: (copy) => [...photos].filter(([k]) => k.startsWith(copy.id + "/")).map(([k, v]) => [k, v.buf, bigs.get(k) || null]),
+  unpack(r, list) { for (const [k, buf, big] of list) { dropKey(k); photos.set(k, { buf, at: Date.now() }); addBig(k, big); } },
 
   playerState(r, p) {
     if (p.mod) {

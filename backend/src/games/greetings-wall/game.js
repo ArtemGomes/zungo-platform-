@@ -172,6 +172,10 @@ module.exports = {
     };
   },
 
+  // Переїзд кімнати під час оновлення сайту (../handoff.js).
+  pack: (copy) => [...photos].filter(([k]) => k.startsWith(copy.id + "/")).map(([k, v]) => [k, v.buf]),
+  unpack(r, list) { for (const [k, buf] of list) photos.set(k, { buf, at: Date.now() }); },
+
   playerState(r, p, now) {
     if (p.mod) {
       const s = this.hostState(r, now);

@@ -1,5 +1,6 @@
 // Список ігор платформи. Щоб додати гру: створіть модуль і додайте його сюди (див. docs/new-game.md).
 const { attachGame } = require("./engine");
+const { createHandoff } = require("./handoff");
 
 const games = [require("./loud-races/game"), require("./evening-quiz/game"), require("./greetings-wall/game"), require("./ceremony/game"), require("./catch-moment/game"), require("./photo-tree/game"), require("./who-among-us/game"), require("./yalynkobud/game")];
 
@@ -10,9 +11,14 @@ function attachGames(server, opts) {
   const codeTaken = (code) => handles.some((h) => h.hasRoom(code));
   // Сторінки ведучого цього акаунта на інших компʼютерах, у будь-якій грі: вести можна лише з одного.
   const elsewhere = (userId, login) => handles.flatMap((h) => h.elsewhere(userId, login));
-  for (const game of games) handles.push(attachGame(server, { game, codeTaken, elsewhere, ...opts }));
+  // Переїзд кімнат зі старого сервера на новий під час оновлення сайту.
+  const prisma = opts.services && opts.services.prisma;
+  const handoff = prisma && prisma.gameTransfer ? createHandoff({ prisma, handles, secret: opts.jwtSecret }) : null;
+  const awaitRoom = handoff ? handoff.awaitRoom : undefined;
+  for (const game of games) handles.push(attachGame(server, { game, codeTaken, elsewhere, awaitRoom, ...opts }));
   return {
-    close() { handles.forEach((h) => h.close()); },
+    handoff,
+    close() { if (handoff) handoff.stop(); handles.forEach((h) => h.close()); },
     // Лічильники по іграх і разом (для моніторингу в адмінці).
     stats() {
       const byGame = {}, total = { rooms: 0, hosts: 0, players: 0, sockets: 0 };

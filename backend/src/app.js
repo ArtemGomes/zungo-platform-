@@ -105,8 +105,10 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   });
 
   // Приєднання за кодом: який грі належить відкрита кімната (без жодних даних про гравців).
-  app.get("/api/rooms/:code", (req, res) => {
+  app.get("/api/rooms/:code", async (req, res) => {
     const code = String(req.params.code || "").replace(/\D/g, "");
+    // Одразу після оновлення сайту кімната може ще переїжджати на цей сервер.
+    if (code.length === 6) await app.locals.gameHub?.handoff?.awaitRoom(code, () => app.locals.findRoom(code));
     const game = code.length === 6 && app.locals.findRoom ? app.locals.findRoom(code) : null;
     if (!game) return res.status(404).json({ error: "Гру з таким кодом не знайдено" });
     const info = require("./games/registry").games.find((g) => g.id === game)?.publicInfo;
