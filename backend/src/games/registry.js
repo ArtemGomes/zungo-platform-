@@ -25,6 +25,8 @@ function attachGames(server, opts) {
       for (const h of handles) { const x = h.stats(); byGame[h.gameId] = x; total.rooms += x.rooms; total.hosts += x.hosts; total.players += x.players; total.sockets += x.hosts + x.players; }
       return { total, byGame };
     },
+    openReports: () => handles.flatMap((h) => h.openReports()),
+    sampleReports(s, stepSec) { handles.forEach((h) => h.sampleReports(s, stepSec)); },
     // Повертає id гри, у якої зараз відкрита кімната з таким кодом (або null).
     findRoom(code) { const h = handles.find((x) => x.hasRoom(code)); return h ? h.gameId : null; },
     // Усі кімнати акаунта для пульта: спершу ті, де відкрито сторінку ведучого, потім найсвіжіші.

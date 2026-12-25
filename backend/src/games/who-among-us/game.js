@@ -141,6 +141,7 @@ module.exports = {
   prepareDemo: () => ({}),
   createState: (extra) => ({ eventId: (extra && extra.eventId) || null, title: (extra && extra.title) || "", phase: "lobby", round: 0, hidden: null, fact: "", q: "", asked: 0, done: [], alive: new Set(), wall: [], used: new Set(), endAt: 0, extended: false, stat: null, result: null, note: "", bots: 0, hiddenOff: 0 }),
   createPlayer: () => ({ key: null, card: null, score: 0, won: 0, ans: null, bet: null, list: false }),
+  stage: (r) => (r.phase === "lobby" ? "wait" : r.phase === "reveal" || r.phase === "board" ? "end" : "play"),
   joinedInfo: (r) => ({ phase: r.phase, event: Boolean(r.eventId) }),
 
   onJoin(r, p, m) {
