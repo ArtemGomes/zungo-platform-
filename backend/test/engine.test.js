@@ -143,7 +143,7 @@ test("every registered game implements the module contract", () => {
   for (const g of games) {
     for (const key of required) assert.ok(key in g, `${g.id} має містити ${key}`);
     assert.match(g.id, /^[a-z0-9-]+$/);
-    assert.ok(catalog.includes(g.id), `${g.id} має бути в каталозі games.json`);
+    assert.equal(catalog.includes(g.id), !g.noGuests, `${g.id} має бути в каталозі games.json, а помічник без гостей ні`);
   }
   assert.equal(new Set(games.map((g) => g.id)).size, games.length, "id ігор мають бути унікальні");
 });

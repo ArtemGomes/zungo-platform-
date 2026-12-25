@@ -8,7 +8,7 @@ const { attachGame } = require("../src/games/engine");
 const { games } = require("../src/games/registry");
 const { createGameReports, listReports } = require("../src/lib/gameReports");
 
-const FREE = ["greetings-wall", "photo-tree", "ceremony"]; // ігри без раундів
+const FREE = ["greetings-wall", "photo-tree", "ceremony", "random-number"]; // ігри без раундів
 const SECRET = "x".repeat(40);
 const cookie = `funhost_token=${jwt.sign({ sub: "u1", jti: "laptop" }, SECRET)}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
