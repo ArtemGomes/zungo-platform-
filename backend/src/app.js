@@ -76,6 +76,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   const gameHubProxy = {
     get: (id) => (app.locals.gameHub ? app.locals.gameHub.get(id) : undefined),
     roomsOf: (userId) => (app.locals.gameHub ? app.locals.gameHub.roomsOf(userId) : []),
+    openReports: () => (app.locals.gameHub ? app.locals.gameHub.openReports() : []),
     dropRemotes: (userId) => { if (app.locals.gameHub) app.locals.gameHub.dropRemotes(userId); },
   };
 

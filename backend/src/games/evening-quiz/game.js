@@ -110,6 +110,7 @@ module.exports = {
   createState: (extra) => ({ phase: "lobby", qi: -1, qStart: 0, qEnd: 0, revealAt: 0, counts: [0, 0, 0, 0], quiz: extra.quiz, settings: extra.settings || cleanSettings({}) }),
   createPlayer: (r, m) => ({ score: 0, answer: -1, gain: 0, at: 0, av: m && m.av ? cleanAvatar(m.av) : { e: Math.floor(Math.random() * AVATARS), c: Math.floor(Math.random() * 360) } }),
   onJoin(r, p, m) { if (m.av) p.av = cleanAvatar(m.av); },
+  stage: (r) => (r.phase === "lobby" ? "wait" : r.phase === "podium" ? "end" : "play"),
   joinedInfo: (r) => ({ phase: r.phase, settings: r.settings, theme: r.quiz.theme, style: r.quiz.style || {}, title: r.quiz.caption || r.quiz.title }),
 
   onPlayerMessage(r, p, m) {

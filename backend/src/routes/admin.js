@@ -6,6 +6,7 @@ const { SITE_THEMES, getSiteTheme, setSiteTheme } = require("../lib/siteTheme");
 const { countLogins, listLogins } = require("../lib/logins");
 const { PLANS, isAdmin, listSubscriptions, summarize, grant, revoke } = require("../lib/access");
 
+const { listReports } = require("../lib/gameReports");
 const { GAME_NAMES } = require("../lib/gameNames");
 
 const grantSchema = z.object({ kind: z.enum(Object.keys(PLANS)) });
@@ -47,6 +48,14 @@ function createAdminRouter({ prisma, jwtSecret, admins, monitor, gameHub }) {
 
   router.get("/stats", async (req, res) => {
     res.json(await collectStats(prisma));
+  });
+
+  // Журнал усіх проведених ігор, від найновіших. before: id останньої показаної гри.
+  router.get("/games", async (req, res) => {
+    const before = req.query.before ? String(req.query.before).slice(0, 60) : null;
+    const game = GAME_NAMES[req.query.game] ? req.query.game : null;
+    res.set("Cache-Control", "no-store");
+    res.json(await listReports(prisma, { before, game, q: String(req.query.q || "").trim().slice(0, 100), guests: req.query.guests === "1" }, gameHub.openReports()));
   });
 
   // Модерація бібліотеки: зняти вікторину з публікації (вона лишається в автора як приватна).
