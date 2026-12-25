@@ -221,6 +221,16 @@ module.exports = {
     return st;
   },
 
+  // Переїзд кімнати під час оновлення сайту (../handoff.js).
+  pack(copy) {
+    copy.rp = { ...copy.rp, load: null };
+    return [...[...photos].filter(([k]) => k.startsWith(copy.id + "/")).map(([k, v]) => ["s", k, v.buf]), ...repeat.packPhotos(copy.id).map(([k, buf]) => ["r", k, buf])];
+  },
+  async unpack(r, list, services) {
+    for (const [kind, k, buf] of list) if (kind === "r") repeat.addPhoto(k, buf); else photos.set(k, { buf, at: Date.now() });
+    if (services && services.prisma && r.hostUserId) r.rp.load = () => listExamples(services.prisma, r.hostUserId);
+  },
+
   playerState(r, p, now) {
     if (isPhoto(r)) return repeat.playerState(r, p, now);
     const mine = p.shot && p.shot.round === r.round ? p.shot : null;

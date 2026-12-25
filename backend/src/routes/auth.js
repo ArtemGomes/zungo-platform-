@@ -1,5 +1,6 @@
 const express = require("express");
-const bcrypt = require("bcryptjs");
+// Рахує паролі поза головним потоком: бібліотека на чистому JS на чверть секунди спиняла всі ігри на кожному вході.
+const bcrypt = require("@node-rs/bcrypt");
 const jwt = require("jsonwebtoken");
 const { rateLimit } = require("express-rate-limit");
 const { z } = require("zod");
@@ -13,7 +14,7 @@ const { MAX_DEVICES, SESSION_TTL_MS, createLogins } = require("../lib/logins");
 
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TTL_MS = 60 * 60 * 1000;
-const BCRYPT_COST = 12;
+const BCRYPT = { cost: 12 };
 
 const email = z.string().trim().toLowerCase().email("Некоректна електронна пошта").max(254);
 const password = z.string().min(8, "Пароль має містити щонайменше 8 символів").max(72, "Пароль занадто довгий");
@@ -50,7 +51,7 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
   const logins = createLogins({ prisma });
   const requireAuth = createRequireAuth({ prisma, jwtSecret, logins });
   // Hash used to keep login timing similar when the user does not exist.
-  const dummyHash = bcrypt.hashSync("funhost-dummy-password", BCRYPT_COST);
+  const dummyHash = bcrypt.hashSync("funhost-dummy-password", BCRYPT);
 
   // Ліміт стримує перебір паролів і розсилку листів. Читання (GET, зокрема /me на кожній сторінці сайту) не рахуємо:
   // інакше люди в спільному Wi-Fi чи мобільній мережі вичерпують його, і ведучий не може увійти.
@@ -102,7 +103,7 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
     if (promoCheck?.error) return res.status(400).json({ code: "PROMO", error: promoCheck.error });
     const existing = await prisma.user.findUnique({ where: { email: data.email } });
     if (!existing) {
-      const passwordHash = await bcrypt.hash(data.password, BCRYPT_COST);
+      const passwordHash = await bcrypt.hash(data.password, BCRYPT);
       // Посилання записуємо в акаунт одразу: лист із підтвердженням часто відкривають на іншому пристрої.
       const referralLinkId = await referralForSignup(prisma, req, data.email);
       const user = await prisma.user.create({ data: { name: data.name, email: data.email, passwordHash, ...(referralLinkId && { referralLinkId }), ...(promoCheck && { signupPromo: promoCheck.promo.code }) } });
@@ -245,7 +246,7 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
     if (!data) return;
     if (!(await bcrypt.compare(data.currentPassword, req.user.passwordHash))) return res.status(400).json({ error: "Поточний пароль невірний" });
     if (data.currentPassword === data.newPassword) return res.status(400).json({ error: "Новий пароль має відрізнятися від поточного" });
-    await prisma.user.update({ where: { id: req.user.id }, data: { passwordHash: await bcrypt.hash(data.newPassword, BCRYPT_COST) } });
+    await prisma.user.update({ where: { id: req.user.id }, data: { passwordHash: await bcrypt.hash(data.newPassword, BCRYPT) } });
     await logins.endOthers(req.user.id, req.cookies[COOKIE_NAME]);
     try { await mailer.sendPasswordChanged(req.user.email, req.user.name || "друже"); } catch { /* лист-сповіщення не блокує зміну */ }
     res.json({ message: "Пароль змінено. На інших пристроях виконано вихід." });
@@ -297,7 +298,7 @@ function createAuthRouter({ prisma, mailer, jwtSecret, isProduction = false, adm
     if (!data) return;
     const row = await consumeToken(data.token, "RESET_PASSWORD");
     if (!row) return res.status(400).json({ error: "Посилання недійсне або застаріло" });
-    const passwordHash = await bcrypt.hash(data.password, BCRYPT_COST);
+    const passwordHash = await bcrypt.hash(data.password, BCRYPT);
     // A reset link proves access to the mailbox, so the email counts as verified too.
     const user = await prisma.user.update({ where: { id: row.userId }, data: { passwordHash, emailVerifiedAt: new Date() } });
     await logins.endOthers(row.userId, null);

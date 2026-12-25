@@ -26,6 +26,13 @@ const hash = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
 const line = (s, max) => String(s ?? "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
 const profile = (g) => ({ gid: g.id, name: g.name, fact: g.fact, canPick: g.canPick, hidden: g.hidden, photo: `${g.id}.${g.photoRev}`, secretHash: g.secretHash });
 
+async function loadGuests(prisma, eventId) {
+  const list = await prisma.eventGuest.findMany({ where: { timingId: eventId }, select: { id: true, name: true, fact: true, canPick: true, hidden: true, photoRev: true, secretHash: true } });
+  // Якщо свято вже відкрите в іншій кімнаті, оновлюємо ту саму мапу, щоб обидві бачили зміни.
+  if (!events.has(eventId)) events.set(eventId, new Map());
+  list.forEach((g) => syncGuest(eventId, g));
+  return events.get(eventId);
+}
 // Анкету змінили або додали під час гри.
 function syncGuest(eventId, g) {
   const list = events.get(eventId); if (!list) return;
@@ -112,15 +119,23 @@ module.exports = {
   maxPayload: 65000,        // селфі у швидкій грі приходить повідомленням
   getPhoto, cachePhoto, syncGuest, dropGuest,
 
+  // Переїзд кімнати під час оновлення сайту (../handoff.js): фото швидкої гри живуть у пам'яті, анкети свята беремо з бази.
+  pack(copy) {
+    const keys = new Set([...copy.players.values()].map((p) => p.card).concat(copy.wall, copy.result || []).map((x) => x && x.photo).filter(Boolean));
+    return [...keys].filter((k) => photos.has(k)).map((k) => [k, photos.get(k).buf]);
+  },
+  async unpack(r, list, { prisma }) {
+    for (const [k, buf] of list) cachePhoto(k, buf);
+    if (!r.eventId) return;
+    const map = await loadGuests(prisma, r.eventId);
+    for (const p of r.players.values()) if (p.card && p.card.gid) { const g = map.get(p.card.gid); if (g) p.card = g; else p.card.gone = true; }
+  },
+
   async prepare(m, userId, { prisma }) {
     if (!m.event) return {};
     const t = await prisma.timing.findFirst({ where: { id: String(m.event), userId } });
     if (!t) return { error: "Свято не знайдено. Поверніться до списку й оберіть інше." };
-    const list = await prisma.eventGuest.findMany({ where: { timingId: t.id }, select: { id: true, name: true, fact: true, canPick: true, hidden: true, photoRev: true, secretHash: true } });
-    // Якщо свято вже відкрите в іншій кімнаті, оновлюємо ту саму мапу, щоб обидві бачили зміни.
-    const map = events.get(t.id) || new Map();
-    if (!events.has(t.id)) events.set(t.id, map);
-    list.forEach((g) => syncGuest(t.id, g));
+    await loadGuests(prisma, t.id);
     return { eventId: t.id, title: t.title };
   },
   prepareDemo: () => ({}),

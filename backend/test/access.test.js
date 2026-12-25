@@ -197,7 +197,7 @@ test("admin monitor: admins only, no personal data, counts requests and games", 
 test("admin sees active logins: each sign-in counts, sign-out and expiry remove it", async () => {
   const { prisma, base, boss, user, call, close } = await start();
   try {
-    user.passwordHash = require("bcryptjs").hashSync("supersecret1", 4);
+    user.passwordHash = require("@node-rs/bcrypt").hashSync("supersecret1", { cost: 4 });
     const login = async (userAgent, cookie = "") => {
       const res = await fetch(`${base}/auth/login`, { method: "POST", headers: { "content-type": "application/json", "user-agent": userAgent, cookie }, body: JSON.stringify({ email: user.email, password: "supersecret1" }) });
       assert.equal(res.status, 200);
