@@ -5,8 +5,8 @@ const $ = (id) => document.getElementById(id);
 const { h, key } = PULT;
 const game = (id) => [id, PULT.games[id].name];
 // Порядок сцен — це порядок клавіш 2–9 і 0. Нові сцени додаємо в кінець, щоб звичні клавіші не змінювались.
-const FIXED = [...['evening-quiz', 'catch-moment', 'loud-races', 'photo-tree', 'ceremony', 'greetings-wall', 'who-among-us'].map(game), ['dj', 'Екран діджея'], game('yalynkobud')];
-const SHORT = { 'evening-quiz': 'Вікторина', ceremony: 'Нагородження' }; // щоб уміщалось під картинкою
+const FIXED = [...['evening-quiz', 'catch-moment', 'loud-races', 'photo-tree', 'ceremony', 'greetings-wall', 'who-among-us'].map(game), ['dj', 'Екран діджея'], game('yalynkobud'), game('random-number')];
+const SHORT = { 'evening-quiz': 'Вікторина', ceremony: 'Нагородження', 'random-number': 'Генератор' }; // щоб уміщалось під картинкою
 const fromSite = new Set(); // ігри, яких у цій версії застосунку ще немає (див. findNew)
 const NAME = Object.fromEntries(FIXED), isGame = (id) => Boolean(PULT.games[id]);
 
@@ -199,7 +199,7 @@ function paint(taken) {
   patch($('scenes'), scenes().map((id, i) => ({ id, data: [id === live, id === prev, runs.has(id), nameOf(id)], build: () => {
     const name = nameOf(id), digit = i <= Math.min(FIXED.length, 9) ? String((i + 1) % 10) : ''; // на десятій сцені клавіша 0, далі без клавіші
     const b = h('button', id === live ? 'is-live' : id === prev ? 'is-prev' : ''); b.type = 'button'; b.title = name;
-    let pic; if (isSplash(id)) { pic = h('div', 'pic'); pic.append(h('div')); } else if (id === 'dj') pic = h('div', 'pic dj', 'DJ'); else { pic = h('img', 'pic'); pic.alt = ''; pic.src = cover(id); }
+    let pic; if (isSplash(id)) { pic = h('div', 'pic'); pic.append(h('div')); } else if (id === 'dj') pic = h('div', 'pic dj', 'DJ'); else { pic = h('img', 'pic'); pic.alt = ''; pic.src = cover(id); pic.onerror = () => pic.replaceWith(h('div', 'pic dj', name[0])); }
     if (digit) b.append(h('kbd', '', digit)); b.append(pic, h('p', '', SHORT[id] || name)); if (runs.has(id)) b.append(h('span', 'run', 'відкрито'));
     b.setAttribute('aria-label', name + (id === live ? ', на екрані' : id === prev ? ', готую' : '')); b.onclick = () => select(id); return b;
   } })));
@@ -304,7 +304,7 @@ function paintGame(only) {
   paintTabs(id, r, v);
   patch($('pmain'), v.tabs.find((t) => t.id === r.tab).blocks.filter(Boolean).map((b) => ({ ...b, build: () => here(b.build()) })), id + r.tab + ':');
   const side = (v.side || []).filter(Boolean);
-  side.push({ text: 'Усі кнопки гри', go: () => open(id) }, { text: 'Закрити гру', off: id === live, go: async () => { if (await ask('Закрити гру «' + NAME[id] + '»? Гостей у ній буде від’єднано.')) stop(id); } });
+  side.push({ text: 'Усі кнопки гри', go: () => open(id) }, { text: 'Закрити гру', off: id === live, go: async () => { if (await ask(id === 'random-number' ? 'Закрити генератор чисел?' : 'Закрити гру «' + NAME[id] + '»? Гостей у ній буде від’єднано.')) stop(id); } });
   patch($('pfoot'), [{ id: 'foot', data: [id, id === live, v.main && [v.main.text, v.main.off], side.map((b) => [b.text, b.off])], build: () => {
     const d = h('div');
     if (v.main) {

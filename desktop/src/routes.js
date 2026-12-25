@@ -27,7 +27,7 @@ function showUrl(url, origin) {
 function ownGameFile(url, origin) {
   let u;
   try { u = new URL(url); } catch { return null; }
-  const m = u.origin === origin && /^\/games\/([a-z0-9-]+\/host\.html|_shared\/funhost-game\.js|catch-moment\/repeat-host\.js)$/.exec(u.pathname);
+  const m = u.origin === origin && /^\/games\/([a-z0-9-]+\/host\.html|_shared\/funhost-game\.js|catch-moment\/repeat-host\.js|random-number\/claw\.js)$/.exec(u.pathname);
   return m ? m[1] : null;
 }
 
@@ -38,6 +38,7 @@ function appFile(url, origin) {
   try { u = new URL(url); } catch { return null; }
   const name = u.origin === origin && u.pathname.startsWith("/_app/") ? u.pathname.slice(6) : "";
   if (Object.hasOwn(FROM_SITE, name)) return { from: "site", path: FROM_SITE[name] };
+  if (name === "cover/random-number") return { from: "site", path: "games/random-number/claw.jpg" }; // помічник ведучого, окремої обкладинки немає
   if (/^cover\/[a-z0-9-]+$/.test(name)) return { from: "site", path: `games/${name.slice(6)}/cover.jpg` };
   if (/^fonts\/[a-z0-9-]+\.woff2$/.test(name)) return { from: "app", path: name };
   if (/^[a-z]+\.(html|js|css)$/.test(name)) return { from: "app", path: `pult/${name}` };

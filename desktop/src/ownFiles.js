@@ -10,7 +10,7 @@ const { ownGameFile, appFile } = require("./routes");
 
 const SITE_FILES = app.isPackaged ? path.join(__dirname, "..", "site") : path.join(__dirname, "..", "..", "frontend", "public");
 // Чи вміє файл на сайті те, що потрібно пульту. Якщо так, лишаємо його, інакше віддаємо свій.
-const MARKS = { "_shared/funhost-game.js": "k === 'panel'", "catch-moment/repeat-host.js": "function follow" };
+const MARKS = { "_shared/funhost-game.js": "k === 'panel'", "catch-moment/repeat-host.js": "function follow", "random-number/claw.js": "this.slip = n * 7" };
 const PAGE_MARK = "fh-show"; // є в усіх сторінках, які вміють показувати екран для гостей
 const STALE = /^(content-type|content-length|content-encoding|transfer-encoding|etag|last-modified|cache-control)$/i;
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".jpg": "image/jpeg" };

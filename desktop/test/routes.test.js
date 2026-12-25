@@ -69,6 +69,7 @@ test("файли пульта: лише перелічені, вийти за м
   assert.deepEqual(file("pult.html"), { from: "app", path: "pult/pult.html" });
   assert.deepEqual(file("games.js"), { from: "site", path: "tg/games.js" });
   assert.deepEqual(file("cover/loud-races"), { from: "site", path: "games/loud-races/cover.jpg" });
+  assert.deepEqual(file("cover/random-number"), { from: "site", path: "games/random-number/claw.jpg" });
   assert.deepEqual(file("fonts/fira-sans-400-2.woff2"), { from: "app", path: "fonts/fira-sans-400-2.woff2" });
   for (const p of ["../main.js", "%2e%2e/main.js", "cover/../../x", "main.txt", "constructor", ""]) assert.equal(file(p), null, p);
   assert.equal(appFile("https://evil.com/_app/pult.html", SITE), null);
