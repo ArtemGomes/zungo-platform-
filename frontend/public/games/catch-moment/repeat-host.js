@@ -128,6 +128,7 @@ window.Repeat = (function () {
     if (k !== key) { key = k; draw(m); }
     for (const t of document.querySelectorAll('.rtime')) { t.textContent = m.left == null ? '' : Math.floor(m.left / 60) + ':' + String(m.left % 60).padStart(2, '0'); t.classList.toggle('low', m.left != null && m.left <= 10); }
     const dk = JSON.stringify([m.phase, m.cur, m.opened, m.pending]); if (dk !== drawerKey) { drawerKey = dk; repaint(); }
+    if (FunHost.show) follow(want);
     if (!pair && queue.length) openPair(queue.shift(), false);
     bar(m);
   }
@@ -138,12 +139,12 @@ window.Repeat = (function () {
       const l = el('div', 'l'), q = el('div', 'qrbox'); q.innerHTML = '<div id="qr"></div>'; l.append(q, el('div', 'code', m.room), el('div', 'hint')); l.lastChild.id = 'link';
       const r = el('div', 'r'), ul = el('ul', 'steps'); r.append(el('h1', '', name()));
       ['Наведи камеру на QR-код і підпишися: ім’я, стіл або будь-що', 'Подивися на фото-приклад', 'Збери компанію, зніми таке саме й надішли на екран'].forEach((t, i) => { const li = el('li'); li.append(el('b', '', String(i + 1)), el('span', '', t)); ul.append(li); });
-      r.append(ul); if (!m.list.length) r.append(el('div', 'target', 'Додайте хоча б одне фото-приклад у налаштуваннях'));
+      r.append(ul); if (!m.list.length) r.append(el('div', 'target hostonly', 'Додайте хоча б одне фото-приклад у налаштуваннях'));
       const live = m.guests.filter((g) => g.on); r.append(el('div', 'sub', live.length ? 'Уже з нами: ' + live.length : 'Чекаємо перших гостей')); r.append(chips(m.guests.slice(0, 40)));
       box.append(l, r); v.append(box); paintQr(); return;
     }
     if (m.phase === 'final') {
-      const f = el('div'); f.id = 'final'; f.classList.add('rfinal'); f.append(el('h1', '', name()));
+      const f = el('div'); f.id = 'final'; f.classList.add('rfinal'); shareScroll(f); f.append(el('h1', '', name()));
       if (!m.gallery.length) f.append(el('div', 'sub', 'Цього разу фото немає'));
       m.gallery.forEach((g) => { const row = el('div', 'rrow'), e = el('div', 'rex'); e.append(img(exUrl(g.ex), 'Приклад')); const list = el('div', 'rlist'); g.shots.slice().sort((a, b) => (m.best[g.ex] === b.id) - (m.best[g.ex] === a.id)).forEach((s) => list.append(card(s, m.best[g.ex] === s.id))); row.append(e, list); f.append(row); });
       v.append(f); return;
@@ -160,7 +161,7 @@ window.Repeat = (function () {
 
   /* ---- пара «приклад і фото гостя» ---- */
   function openPair(s, manual) {
-    closePair();
+    drop();
     const best = S.best[s.ex] === s.id, o = el('div', 'rpair' + (best ? ' best' : '')), two = el('div', 'rtwo');
     const side = (src, text, cls) => { const f = el('figure', cls); f.append(img(src, text), el('figcaption', '', text)); return f; };
     two.append(side(exUrl(s.ex), 'Приклад', 'a'), side(shotUrl(s), s.name, 'b')); o.append(two);
@@ -170,9 +171,21 @@ window.Repeat = (function () {
       k.append(btn(best ? 'Скасувати вибір' : 'Найкраще фото', best ? '' : 'gold', () => { host.send({ t: 'best', id: s.id }); }), btn('Прибрати', '', () => { if (confirm('Прибрати це фото з гри?')) host.send({ t: 'remove', id: s.id }); }), btn('Закрити', '', closePair)); o.append(k);
       o.onclick = (e) => { if (e.target === o) closePair(); };
     } else { o.append(el('div', 'rtime')); shutter(); timer = setTimeout(closePair, queue.length > 2 ? 2200 : 4500); o.onclick = closePair; }
-    pair = { id: s.id, shot: s, manual, node: o }; document.body.append(o);
+    pair = { id: s.id, shot: s, manual, node: o }; document.body.append(o); tell();
   }
-  function closePair() { clearTimeout(timer); if (!pair) return false; const n = pair.node; pair = null; n.remove(); return true; }
+  function drop() { clearTimeout(timer); if (!pair) return false; const n = pair.node; pair = null; n.remove(); return true; }
+  function closePair() { const was = drop(); if (was) tell(); return was; }
+  // Фото, яке відкрив ведучий, бачать і гості, і пульт. Те, що саме злітає на екран, кожне вікно показує й ховає без підказки.
+  let told = null;
+  function tell() { const id = pair && pair.manual ? pair.id : null; if (FunHost.show || id === told) return; told = id; FunHost.share({ pair: id }); host.ui({ pair: id }); }
+  const find = (id) => (S && S.mode === 'photo' ? (S.gallery ? S.gallery.flatMap((g) => g.shots) : S.shots).find((s) => s.id === id) : null);
+  function show(id) { const s = find(id); if (s) openPair(s, true); else closePair(); }
+  let want = null, followed = null;
+  function follow(id) {
+    want = id || null; const s = find(want); if (want === followed || (want && !s)) return; // стан гри ще не прийшов: спробуємо, коли прийде
+    followed = want; const open = pair && pair.manual;
+    if (!want) { if (open) drop(); } else if (!open || pair.id !== want) openPair(s, true);
+  }
 
   function bar(m) {
     const acts = $('acts'), n = m.pending.length, k = 'r' + JSON.stringify([m.phase, m.next, m.list.length, n, m.cur, saving]);
@@ -228,5 +241,5 @@ window.Repeat = (function () {
 
   function off() { if (!on) return; on = false; document.body.classList.remove('rmode'); $('bSet').textContent = setText; setText = null; closePair(); key = ''; seen = null; seenEx = null; queue = []; nodes.clear(); }
   addEventListener('resize', () => { key = ''; });
-  return { state, off, drawer, closePair, save };
+  return { state, off, drawer, closePair, save, show, follow };
 })();

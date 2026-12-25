@@ -1,6 +1,7 @@
 // Екрани пульта для кожної гри. view(s, ui, x) повертає, що показати просто зараз:
 //   s — стан ведучого з сервера (hostState гри), ui — те, що живе лише на сторінці на ноутбуці (звук, тема, слайд);
 //   x.s — той самий стан, але на мить натискання: з нього беріть списки, які дія змінює лише частково (блок не перемальовується, поки в ньому набирають текст);
+//   x.page(що) — лише в застосунку: відкрити сторінку гри на потрібному місці;
 //   x.send — команда грі, x.cmd — команда сторінці на ноутбуці, x.ask — дія з підтвердженням, x.laptop — чи відкрито ту сторінку.
 //   Результат: { main: велика кнопка внизу, side: кнопки над нею, tabs: [{ id, name, n, blocks: [{ id, data, build }] }] }.
 //   Блок перемальовується лише тоді, коли змінились його data: кладіть туди все, що він показує, а лічильники часу тримайте окремо від кнопок.
@@ -183,23 +184,24 @@ window.PULT = (function () {
   const repeat = (s, ui, x) => {
     const st = s.settings, set = (o) => x.send({ t: 'settings', settings: o }), src = (p) => '/api/moment-photo/' + s.room + '/' + p.id, ex = (id) => '/api/moment-example/' + s.room + '/' + id;
     const no = (id) => 'Приклад ' + (s.list.indexOf(id) + 1), time = s.left == null ? '' : ' Лишилось ' + Math.floor(s.left / 60) + ':' + String(s.left % 60).padStart(2, '0') + '.';
-    const top = { lobby: s.list.length ? ['Гостей: ' + s.count, 'Коли готові, покажіть перше фото.'] : ['Немає фото-прикладів', 'Додайте їх на ноутбуці, у налаштуваннях гри.'], round: ['Знімаємо', no(s.cur) + ' з ' + s.list.length + '. Фото на екрані: ' + s.shots.length + '.' + time],
+    const top = { lobby: s.list.length ? ['Гостей: ' + s.count, 'Коли готові, покажіть перше фото.'] : ['Немає фото-прикладів', x.page ? 'Додайте свої фото, які повторюватимуть гості.' : 'Додайте їх на ноутбуці, у налаштуваннях гри.'], round: ['Знімаємо', no(s.cur) + ' з ' + s.list.length + '. Фото на екрані: ' + s.shots.length + '.' + time],
       pick: ['Оберіть найкраще', 'Торкніться фото, і зал побачить його великим.'], final: ['Галерея на екрані', 'Можна зберегти всі фото на ноутбук.'] }[s.phase];
     const show = (id) => x.send(id ? { t: 'show', ex: id } : { t: 'show' }), finish = () => x.send({ t: 'finish' });
     const main = { lobby: { text: 'Показати перше фото', off: !s.list.length, go: () => show() }, round: { text: 'Закінчити зйомку', go: () => x.send({ t: 'stop' }) }, pick: s.next ? { text: 'Наступне фото', go: () => show() } : { text: 'Показати галерею', go: finish },
-      final: { text: 'Грати ще раз', go: () => x.ask('Почати спочатку? Фото гостей буде видалено, ваші приклади лишаться.', () => x.send({ t: 'restart' })) } }[s.phase];
+      final: { text: 'Грати ще раз', skip: true, go: () => x.ask('Почати спочатку? Фото гостей буде видалено, ваші приклади лишаться.', () => x.send({ t: 'restart' })) } }[s.phase];
     const drop = (p) => key('Прибрати', '', () => x.ask('Прибрати фото «' + p.name + '» з гри?', () => x.send({ t: 'remove', id: p.id })));
-    const tile = (p, best) => { const d = h('div', 'shot'), b = h('button', 'shot fav'); b.type = 'button'; b.setAttribute('aria-pressed', String(best)); b.append(photo(src(p), p.name, ''), h('span', '', p.name), h('small', '', best ? 'Найкраще' : 'Обрати')); b.onclick = () => x.send({ t: 'best', id: p.id }); d.append(b, drop(p)); return d; };
+    const tile = (p, best) => { const d = h('div', 'shot'), b = h('button', 'shot fav'); b.type = 'button'; b.setAttribute('aria-pressed', String(best)); b.append(photo(src(p), p.name, ''), h('span', '', p.name), h('small', '', best ? 'Найкраще' : 'Обрати')); b.onclick = () => x.send({ t: 'best', id: p.id }); d.append(b); if (x.laptop) d.append(key('Збільшити', '', () => x.cmd('pair', { v: p.id }))); d.append(drop(p)); return d; };
     const shots = s.gallery ? s.gallery.flatMap((g) => g.shots) : s.shots;
     return {
       main,
-      side: [s.phase === 'pick' && s.cur && { text: 'Зняти ще', go: () => x.send({ t: 'more' }) }, (s.phase === 'round' || (s.phase === 'pick' && s.next)) && { text: 'Завершити гру', go: () => x.ask('Завершити гру й показати галерею?', finish) }],
+      side: [x.laptop && ui.pair && shots.some((p) => p.id === ui.pair) && { text: 'Закрити велике фото', go: () => x.cmd('pair', { v: null }) }, s.phase === 'pick' && s.cur && { text: 'Зняти ще', go: () => x.send({ t: 'more' }) }, (s.phase === 'round' || (s.phase === 'pick' && s.next)) && { text: 'Завершити гру', go: () => x.ask('Завершити гру й показати галерею?', finish) }],
       tabs: [
         { id: 'game', name: 'Гра', blocks: [now(top[0], top[1]),
           s.phase === 'final' && button('save', 'Зберегти всі фото', () => x.cmd('save'), !x.laptop || !shots.length), s.phase === 'final' && hint('saveh', 'Архів збережеться на ноутбуці.'),
-          shots.length > 0 && { id: 'shots', data: [shots.map((p) => [p.id, p.name]), s.best], build: () => { const g = h('div', 'grid'); shots.forEach((p) => g.append(tile(p, s.best[p.ex] === p.id))); return sec('Фото гостей', g); } },
+          shots.length > 0 && { id: 'shots', data: [shots.map((p) => [p.id, p.name]), s.best, x.laptop], build: () => { const g = h('div', 'grid'); shots.forEach((p) => g.append(tile(p, s.best[p.ex] === p.id))); return sec('Фото гостей', g); } },
           s.phase !== 'final' && s.list.length > 0 && { id: 'ex', data: [s.list, s.opened, s.cur, s.phase], build: () => { const g = h('div', 'grid small'); s.list.forEach((id, i) => { const b = h('button', 'shot fav'), on = id === s.cur && s.phase === 'round'; b.type = 'button'; b.disabled = on; b.setAttribute('aria-pressed', String(on)); b.append(photo(ex(id), String(i + 1), ''), h('small', '', on ? 'На екрані' : s.opened.includes(id) ? 'Ще раз' : 'Показати')); b.onclick = () => show(id); g.append(b); }); return sec('Ваші приклади', g); } },
-          s.phase !== 'final' && s.list.length > 0 && hint('exh', 'Торкніться прикладу, щоб показати його не за чергою. Додавати й переставляти фото можна на ноутбуці.')] },
+          s.phase !== 'final' && s.list.length > 0 && hint('exh', 'Торкніться прикладу, щоб показати його не за чергою.' + (x.page ? '' : ' Додавати й переставляти фото можна на ноутбуці.')),
+          x.page && s.phase !== 'final' && button('exset', s.list.length ? 'Додати чи переставити приклади' : 'Додати фото-приклади', () => x.page('examples'))] },
         { id: 'check', name: 'Перевірка', n: s.pending.length, blocks: [
           !s.pending.length && now(st.check ? 'Нових фото немає' : 'Перевірку вимкнено', st.check ? 'Нові фото з’являться тут.' : 'Фото гостей одразу йдуть на екран.'),
           s.pending.length > 1 && button('all', 'Показати всі: ' + s.pending.length, () => x.send({ t: 'approveall' })),
@@ -296,8 +298,8 @@ window.PULT = (function () {
     const EV = { cat: ['Кіт на ялинці', 'Гості трусять телефони.'], toys: ['Падають іграшки', 'Гості ловлять їх на телефонах.'], snow: ['Хуртовина', 'Гості змітають сніг з екранів.'] };
     const top = { lobby: n ? ['Гостей: ' + n, 'Коли всі зайдуть, натисніть «Почати гру».'] : ['Чекаємо гостей', 'Гості сканують QR-код на екрані.'], intro: ['Старт за ' + s.left, ''],
       build: ['Ялинка ' + Math.floor(s.pct) + '%', 'Лишилося приблизно ' + clock(s.left) + ' будівництва.'], event: s.ev ? EV[s.ev.id] : ['', ''], garland: ['Гірлянда ' + Math.floor(s.garland * 100) + '%', 'Гості засвічують лампочки.'], final: ['Ялинка готова', 'Разом набрали ' + s.total + ' балів.'] }[s.phase];
-    const main = { lobby: { text: 'Почати гру', off: !n, go: () => x.send({ t: 'start' }) }, final: { text: 'Зіграти ще раз', go: () => x.send({ t: 'reset' }) }, garland: { text: 'Показати фінал', go: () => x.ask('Завершити гірлянду й показати фінал?', () => x.send({ t: 'next' })) } }[s.phase]
-      || (s.phase === 'intro' ? null : { text: 'Одразу до гірлянди', go: () => x.ask('Добудувати ялинку й перейти до гірлянди?', () => x.send({ t: 'next' })) });
+    const main = { lobby: { text: 'Почати гру', off: !n, go: () => x.send({ t: 'start' }) }, final: { text: 'Зіграти ще раз', go: () => x.send({ t: 'reset' }) }, garland: { text: 'Показати фінал', skip: true, go: () => x.ask('Завершити гірлянду й показати фінал?', () => x.send({ t: 'next' })) } }[s.phase]
+      || (s.phase === 'intro' ? null : { text: 'Одразу до гірлянди', skip: true, go: () => x.ask('Добудувати ялинку й перейти до гірлянди?', () => x.send({ t: 'next' })) });
     const best = s.players.filter((p) => p.n > 0).sort((a, b) => b.n - a.n).slice(0, 5).map((p) => [p.name, p.n]);
     return {
       main,

@@ -1,0 +1,6 @@
+@font-face { font-family: 'Fira Sans'; font-weight: 400; src: url(fonts/fira-sans-400-2.woff2); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+@font-face { font-family: 'Fira Sans'; font-weight: 400; src: url(fonts/fira-sans-400-3.woff2); unicode-range: U+0000-00FF,U+2000-206F; }
+@font-face { font-family: 'Fira Sans'; font-weight: 600; src: url(fonts/fira-sans-600-2.woff2); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+@font-face { font-family: 'Fira Sans'; font-weight: 600; src: url(fonts/fira-sans-600-3.woff2); unicode-range: U+0000-00FF,U+2000-206F; }
+@font-face { font-family: 'Fira Sans Extra Condensed'; font-weight: 800; src: url(fonts/fira-sans-extra-condensed-800-2.woff2); unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+@font-face { font-family: 'Fira Sans Extra Condensed'; font-weight: 800; src: url(fonts/fira-sans-extra-condensed-800-3.woff2); unicode-range: U+0000-00FF,U+2000-206F; }

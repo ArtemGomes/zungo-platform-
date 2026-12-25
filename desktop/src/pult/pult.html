@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="uk"><head><meta charset="utf-8"><title>Event Space</title>
+<link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="panel.css"><link rel="stylesheet" href="pult.css"></head>
+<body>
+<header class="top">
+  <div class="left"><b id="title"></b></div>
+  <time id="clock"></time>
+  <div class="right">
+    <span id="net" class="lamp" role="status"></span>
+    <label class="lamp" id="scr"><span></span><select id="screens" aria-label="Екран для гостей"></select></label>
+    <button type="button" class="k" id="site">Кабінет</button>
+  </div>
+</header>
+<section class="stage" aria-label="Екрани">
+  <div class="mon"><header><b><span class="tag">Готую</span><span id="pName"></span></b><button type="button" class="k" id="setup"></button></header><div class="scr" id="pSlot"><div class="empty" id="pEmpty"></div><div id="pSplash" hidden></div></div></div>
+  <div class="mid">
+    <button type="button" class="k go" id="take"><span>Вивести</span><kbd>V</kbd></button>
+    <select class="k" id="fade" aria-label="Перехід між сценами"></select>
+    <button type="button" class="k" id="black" aria-pressed="false">Чорний <kbd>B</kbd></button>
+    <button type="button" class="k" id="splash" aria-pressed="false">Заставка <kbd>L</kbd></button>
+    <button type="button" class="k" id="mute" aria-pressed="false">Без звуку <kbd>M</kbd></button>
+  </div>
+  <div class="mon live"><header><b><span class="tag">На екрані</span><span id="lName"></span></b><button type="button" class="k" id="off"></button></header><div class="scr" id="lSlot"><div class="empty" id="lEmpty"></div><div id="lSplash" hidden></div><div id="lBlack">Чорний екран</div></div></div>
+</section>
+<div class="docks">
+  <section class="dock"><h2>Сцени <button type="button" class="k" id="add">+ Додати сцену</button></h2><div class="sc" id="scenes"></div></section>
+  <section class="dock game"><div class="which" id="which" role="tablist" aria-label="Чим керувати"></div><div id="note" role="status"></div><nav id="ptabs" role="tablist" aria-label="Розділи"></nav><div id="pmain"></div><div id="pfoot"></div></section>
+  <section class="dock"><h2 id="wHead"></h2><div id="edit"></div></section>
+</div>
+<div id="views"><video id="djView" muted playsinline></video></div>
+<div id="over" hidden><b id="oName"></b><span id="oText"></span><button type="button" class="k go" id="oDone">Готово</button></div>
+<dialog id="ask"><p></p><div><button type="button" class="k" value="no">Скасувати</button><button type="button" class="k go" value="yes">Так</button></div></dialog>
+<script src="defaults.js"></script><script src="games.js"></script><script src="files.js"></script><script src="splash.js"></script><script src="dj.js"></script><script src="edit.js"></script><script src="pult.js"></script>
+</body></html>
