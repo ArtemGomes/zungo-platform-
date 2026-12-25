@@ -195,7 +195,7 @@ function Cabinet({ name, email, access, discount, onNameChange, onAccessChange, 
       <div className="cabinet-heading">
         <span className="eyebrow">Ваш простір</span>
         <h1>Особистий кабінет</h1>
-        <p>Доступ, покупки, історія ваших ігор і профіль. <a className="text-button" href="#my-page">Моя сторінка для замовників →</a> <a className="text-button" href="#timings">Мої таймінги →</a> <a className="text-button" href="#dj">Для діджея →</a></p>
+        <p>Доступ, покупки, історія ваших ігор і профіль. <a className="text-button" href="#my-page">Моя сторінка для замовників →</a> <a className="text-button" href="#timings">Мої таймінги →</a> <a className="text-button" href="/games/random-number/host.html">Генератор чисел →</a> <a className="text-button" href="#dj">Для діджея →</a></p>
       </div>
       {tgLinked === false && <div className="telegram-reminder" role="alert">
         <span>📲 Привʼяжіть Telegram, щоб вести ігри з телефона: пульт приходитиме в бот щоразу, коли ви запускаєте гру.</span>

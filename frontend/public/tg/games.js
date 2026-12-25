@@ -315,8 +315,29 @@ window.PULT = (function () {
     };
   };
 
+  /* ======== Генератор чисел ======== */
+  const NUM_PALS = [['melon', 'Кавун'], ['pool', 'Басейн'], ['orange', 'Апельсин'], ['mint', 'М’ята'], ['disco', 'Дискотека'], ['newyear', 'Новий рік']];
+  const numbers = (s, ui, x) => {
+    const set = (o) => x.send({ t: 'settings', settings: o }), busy = Boolean(ui.busy), recent = busy ? s.recent.slice(1) : s.recent;
+    const top = !x.laptop ? ['Чекаємо на ноутбук', 'Відкрийте генератор на ноутбуці.'] : busy ? ['Обираємо число', 'Дивіться на екран.'] : s.last === null ? ['Готово до старту', 'Числа від ' + s.min + ' до ' + s.max + '.'] : [String(s.last), s.left ? (s.unique ? 'Лишилося чисел: ' + s.left + '.' : '') : 'Усі числа вже випали.'];
+    return {
+      main: s.left ? { text: 'Обрати число', off: !x.laptop || busy, go: () => x.cmd('draw') } : { text: 'Почати спочатку', off: busy, go: () => x.send({ t: 'reset' }) },
+      tabs: [
+        { id: 'game', name: 'Числа', blocks: [now(top[0], top[1]),
+          recent.length > 0 && { id: 'recent', data: recent, build: () => sec('Вже випали', h('p', 'hint', recent.join(', '))) },
+          recent.length > 0 && danger('reset', 'Почати спочатку', x, 'Забути числа, які вже випали?', () => x.send({ t: 'reset' }), busy)] },
+        { id: 'set', name: 'Налаштування', blocks: [
+          number('min', 'Від', s.min, 0, s.max - 1, (v) => set({ min: v })), number('max', 'До', s.max, s.min + 1, 9999, (v) => set({ max: v })),
+          toggle('uniq', 'Без повторів', s.unique, (v) => set({ unique: v }), false, 'Число, яке вже випало, більше не випаде.'),
+          pick('look', 'Вигляд', [['rubber', 'Гумові цифри'], ['claw', 'Автомат із клешнею']], s.look, (v) => set({ look: v }), busy),
+          pick('pal', 'Кольори', NUM_PALS, s.pal, (v) => set({ pal: v })),
+          button('rnd', 'Випадкові кольори', () => x.cmd('colors'), !x.laptop), !x.laptop && hint('lap', 'Працює, коли генератор відкрито на ноутбуці.')] },
+      ],
+    };
+  };
+
   return { h, icon, key, ui: { sec, now, hint, pick, danger }, games: {
     'loud-races': { name: 'Гучні перегони', view: races }, 'evening-quiz': { name: 'Вікторина вечора', view: quiz }, 'greetings-wall': { name: 'Стіна вітань', view: wall }, 'photo-tree': { name: 'Ялинка гостей', view: tree },
-    ceremony: { name: 'Церемонія нагородження', view: ceremony }, 'catch-moment': { name: 'Лови мить', view: moment }, 'who-among-us': { name: 'Хто серед нас', view: who }, yalynkobud: { name: 'Ялинкобуд', view: builders },
+    ceremony: { name: 'Церемонія нагородження', view: ceremony }, 'catch-moment': { name: 'Лови мить', view: moment }, 'who-among-us': { name: 'Хто серед нас', view: who }, yalynkobud: { name: 'Ялинкобуд', view: builders }, 'random-number': { name: 'Генератор чисел', view: numbers },
   } };
 })();

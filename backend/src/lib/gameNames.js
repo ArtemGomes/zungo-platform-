@@ -8,6 +8,7 @@ const GAME_NAMES = {
   "photo-tree": "Ялинка гостей",
   "who-among-us": "Хто серед нас",
   "yalynkobud": "Ялинкобуд",
+  "random-number": "Генератор чисел",
 };
 
 module.exports = { GAME_NAMES };
