@@ -81,10 +81,12 @@ module.exports = {
     };
   },
 
-  playerState(r, p, now) {
-    const order = r.phase === "done" ? r.ranking : rank(r);
+  // Місця рахуємо один раз на розсилку, а не окремо для кожного гостя.
+  shared: (r) => new Map((r.phase === "done" ? r.ranking : rank(r)).map((id, i) => [id, i + 1])),
+
+  playerState(r, p, now, places = this.shared(r)) {
     return { phase: r.phase, cd: Math.max(0, Math.ceil((r.cdEnd - now) / 1000)),
-      pos: +p.pos.toFixed(3), place: order.indexOf(p.id) + 1, n: r.players.size,
+      pos: +p.pos.toFixed(3), place: places.get(p.id) || 0, n: r.players.size,
       win: r.winner === p.id, lvl: +p.sm.toFixed(2) };
   },
 };

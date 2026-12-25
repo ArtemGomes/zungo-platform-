@@ -16,7 +16,8 @@ const pub = (p) => ({ id: p.id, name: p.name, hue: p.hue, av: p.av });
 
 function correctSet(q) { return q.allCorrect ? q.options.map((_, i) => i) : [q.correct]; }
 function onlinePlayers(r) { return [...r.players.values()].filter((p) => p.bot || p.ws); }
-function ranking(r) { return [...r.players.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)); }
+const byName = new Intl.Collator();
+function ranking(r) { return [...r.players.values()].sort((a, b) => b.score - a.score || byName.compare(a.name, b.name)); }
 
 function resetScores(r) {
   r.phase = "lobby"; r.qi = -1;
@@ -184,11 +185,13 @@ module.exports = {
     return state;
   },
 
-  playerState(r, p, now) {
+  // Місця рахуємо один раз на розсилку, а не окремо для кожного гостя.
+  shared: (r) => new Map(ranking(r).map((p, i) => [p.id, i + 1])),
+
+  playerState(r, p, now, places = this.shared(r)) {
     const q = r.qi >= 0 ? r.quiz.questions[r.qi] : null;
-    const order = ranking(r);
     const st = { av: p.av, phase: r.phase, qi: r.qi, total: r.quiz.questions.length, score: p.score, gain: p.gain,
-      place: order.findIndex((x) => x.id === p.id) + 1, n: r.players.size, answer: p.answer, timeTotal: r.quiz.answerSeconds, avatars: r.settings.avatars };
+      place: places.get(p.id) || 0, n: r.players.size, answer: p.answer, timeTotal: r.quiz.answerSeconds, avatars: r.settings.avatars };
     if (q && (r.phase === "question" || r.phase === "reveal")) { st.opts = q.options; if (r.settings.showQuestion) st.qtext = q.text; }
     if (r.phase === "countdown") st.cdLeft = Math.max(0, Math.ceil((r.cdEnd - now) / 1000));
     if (r.phase === "question") st.timeLeft = Math.max(0, Math.ceil((r.qEnd - now) / 1000));

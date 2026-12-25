@@ -17,12 +17,38 @@ const PLAYER_EVERY = 5;   // стан гравцям: кожен 5-й тік
 const IDLE_ROOM_MS = 6 * 3600 * 1000;
 const REMOTE_EVERY = 5;    // стан пульту в телефоні: кожен 5-й тік і лише якщо щось змінилось
 const UI_MAX = 24000;      // скільки символів може зайняти стан сторінки ведучого (див. повідомлення ui)
+const SAME_EVERY_MS = 1000;   // стан гостя, у якому нічого не змінилося, повторюємо лише раз на секунду: телефон бачить, що зв'язок живий
+const HOST_SAME_MS = 500;     // те саме для сторінки ведучого
+const SLOW_PLAYER = 64 * 1024, SLOW_HOST = 1024 * 1024; // стільки байтів чекає у слабкому зв'язку, після чого нові стани пропускаємо
+const PING_MS = 25 * 1000;    // двічі без відповіді — з'єднання мертве
+const HOLD_MS = 15000;        // скільки щонайбільше гра після оновлення сайту чекає, поки всі підключаться знову
+const HOLD_HOST_MS = 4000;    // а якщо ведучий уже тут, решту гостей чекаємо лише стільки
 const HOST_GONE_MS = 20 * 1000; // скільки чекати після закриття сторінки ведучого, перш ніж вважати гру завершеною
 
 // Код кімнати: 6 цифр (як PIN), легко вписати з телефона на сторінці «Приєднатися».
 const GUEST_DEMO_END = "Демо на 5 хвилин завершено. Сподобалась гра? Скажіть про це своєму ведучому.";
 const rid = () => String(Math.floor(100000 + Math.random() * 900000));
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+
+// Стан можна пропустити: слідом прийде новіший. Однаковий стан не повторюємо частіше, ніж раз на keepMs.
+function sendState(ws, o, now, keepMs) {
+  const s = JSON.stringify(o);
+  if (ws.lastState === s && now - ws.lastStateAt < keepMs) return;
+  ws.lastState = s; ws.lastStateAt = now; ws.send(s);
+}
+const canSend = (ws, limit) => ws && ws.readyState === 1 && ws.bufferedAmount <= limit;
+
+// Зсуває всі моменти часу в стані кімнати (кінець таймера, початок раунду) на delta: пауза не з'їдає час гри.
+function shiftTimes(o, delta, now = Date.now(), seen = new Set()) {
+  if (!o || typeof o !== "object" || seen.has(o) || Buffer.isBuffer(o)) return;
+  seen.add(o);
+  const isTime = (v) => typeof v === "number" && Math.abs(v - now) < 2 * 86400 * 1000;
+  const entries = o instanceof Map ? [...o] : o instanceof Set ? [...o].map((v) => [null, v]) : Object.entries(o);
+  for (const [k, v] of entries) {
+    if (v && typeof v === "object") shiftTimes(v, delta, now, seen);
+    else if (isTime(v) && !(o instanceof Set)) { if (o instanceof Map) o.set(k, v + delta); else o[k] = v + delta; }
+  }
+}
 
 function readCookie(header, name) {
   for (const part of String(header || "").split(";")) {
@@ -49,17 +75,25 @@ function readCookie(header, name) {
  *   onHostMessage(room, m, api)
  *   tick(room, now, dt, api) — повертає true, якщо кімнату треба пропустити в цьому тіку
  *   hostState(room, now)    — об'єкт для ведучого (поле t: "state" додає рушій)
- *   playerState(room, player, now) — об'єкт для гравця (поле t: "me" додає рушій)
+ *   playerState(room, player, now, shared) — об'єкт для гравця (поле t: "me" додає рушій)
+ *   shared(room, now)       — (необов'язково) спільне для всіх гостей (наприклад, таблиця місць): рахується один раз на розсилку
+ *   pack(copy) / unpack(room, photos, services) — (необов'язково) переїзд кімнати під час оновлення сайту: які фото взяти з собою
+ *     і як їх повернути. Стан кімнати переїжджає сам; функції в ньому треба прибрати в pack і відновити в unpack.
  * Пульт у телефоні (Telegram, frontend/public/tg): повідомлення «remote» з ключем пульта. Він бачить hostState
  *   і може все, що й ведучий (onHostMessage). Те, що живе лише на сторінці ведучого (звук, тема, слайд), сторінка
  *   сама надсилає повідомленням ui, а команди cmd від пульта рушій передає їй.
  * api: { send, kick(pid, msg), clearPlayers(msg), emit(event) }
  */
-function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, services, codeTaken, remoteUser, loginActive, elsewhere, hostGoneMs = HOST_GONE_MS }) {
+function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, services, codeTaken, remoteUser, loginActive, elsewhere, awaitRoom, hostGoneMs = HOST_GONE_MS, pingMs = PING_MS }) {
   const wsPath = `/ws/${game.id}`;
   const wss = new WebSocketServer({ noServer: true, maxPayload: game.maxPayload || 2048 });
   const rooms = new Map();
   const allowedOrigin = String(frontendUrl || "").replace(/\/$/, "");
+  // Помилка в одній кімнаті не має зупиняти інші ігри. Пишемо в журнал не частіше разу на хвилину.
+  let failedAt = 0, draining = false, slots = 0;
+  const failed = (e, r) => { if (Date.now() - failedAt > 60000) { failedAt = Date.now(); console.error(`гра ${game.id}, кімната ${r ? r.id : "?"}:`, e); } };
+  // Після оновлення сайту кімната може ще переїжджати зі старого сервера: трохи чекаємо на неї.
+  const arrive = async (ws, code) => { if (awaitRoom && code && !rooms.has(String(code))) await awaitRoom(String(code), () => rooms.has(String(code)) || ws.readyState !== 1); };
   const emit = (event) => {
     try { Promise.resolve(onEvent && onEvent({ game: game.id, ...event })).catch(() => {}); } catch { /* статистика не має ламати гру */ }
   };
@@ -81,6 +115,10 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
     if (pathname !== wsPath) return;
     if (!originAllowed(req)) {
       socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+      return socket.destroy();
+    }
+    if (draining) { // цей сервер уже зупиняється: браузер спробує ще раз і потрапить на новий
+      socket.write("HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n");
       return socket.destroy();
     }
     const userId = userIdFrom(req);
@@ -120,6 +158,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
       if (!guest && !ws.userId) {
         return send(ws, { t: "err", code: "auth", msg: "Щоб запустити гру, увійдіть у свій акаунт Event Space." });
       }
+      await arrive(ws, m.room);
       const own = () => { const x = m.room && rooms.get(String(m.room)); return x && x.key === m.key ? x : null; };
       // Вхід завершили з іншого пристрою. Гру, яка вже йде, це не обриває: її сторінка підключається далі.
       if (!guest && !own() && loginActive && !(await loginActive(ws.token))) {
@@ -152,7 +191,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
       if (!r) {
         let id; do { id = rid(); } while (rooms.has(id) || (codeTaken && codeTaken(id)));
         r = { id, key: crypto.randomBytes(8).toString("hex"), host: null, players: new Map(), touched: Date.now(),
-          remotes: new Set(), ui: null, rset: 0, hostLogin: null,
+          remotes: new Set(), slot: slots++, ui: null, rset: 0, hostLogin: null,
           hostUserId: guest ? null : ws.userId, guest, demoUntil: 0, ...game.createState(extra) };
         rooms.set(id, r);
         emit({ type: "room_created", userId: guest ? null : ws.userId, room: id, demo: Boolean(allowed && allowed.demoUntil) });
@@ -164,6 +203,8 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
     }
 
     if (m.t === "join") {
+      await arrive(ws, String(m.room || "").toUpperCase());
+      if (ws.readyState !== 1) return;
       const r = rooms.get(String(m.room || "").toUpperCase());
       if (!r) return send(ws, { t: "err", msg: "Кімнату не знайдено. Скануй QR-код ще раз." });
       let p = m.pid && r.players.get(m.pid);
@@ -184,6 +225,7 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
       let userId = null;
       try { userId = remoteUser ? await remoteUser(m.token) : null; } catch { /* вважаємо, що ключ не підходить */ }
       if (!userId) return send(ws, { t: "err", code: "auth", msg: "Пульт треба відкрити ще раз." });
+      await arrive(ws, m.room);
       const r = roomOf(m.room, userId);
       if (!r) return send(ws, { t: "err", code: "gone", msg: "Цю гру вже закрито." });
       if (ws.readyState !== 1) return;
@@ -211,8 +253,9 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
   }
 
   wss.on("connection", (ws) => {
-    ws.ctx = null;
-    ws.on("message", (raw) => { onMessage(ws, raw).catch(() => {}); });
+    ws.ctx = null; ws.silent = 0;
+    ws.on("pong", () => { ws.silent = 0; });
+    ws.on("message", (raw) => { ws.silent = 0; onMessage(ws, raw).catch((e) => failed(e, ws.ctx && rooms.get(ws.ctx.room))); });
     ws.on("close", () => {
       const c = ws.ctx; if (!c) return;
       const r = rooms.get(c.room); if (!r) return;
@@ -222,6 +265,24 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
     });
     ws.on("error", () => {});
   });
+
+  // Телефон зник без прощання (сіла батарея, вимкнули Wi-Fi): без перевірки він годинами рахувався б «у грі».
+  const pinger = setInterval(() => {
+    for (const ws of wss.clients) { if (ws.silent >= 2) ws.terminate(); else { ws.silent++; try { ws.ping(); } catch { /* вже закрито */ } } }
+  }, pingMs);
+
+  // Кімната щойно переїхала: гра стоїть, поки ведучий і гості підключаться знову. Повертає true, коли можна грати далі.
+  function settled(r, now) {
+    const h = r.hold;
+    if (r.host && !h.hostAt) h.hostAt = now;
+    let back = 0;
+    for (const id of h.online) { const p = r.players.get(id); if (p && p.ws) back++; }
+    const ready = (r.host || !h.host) && (back >= h.online.length * 0.9 || now - (h.hostAt || h.at) >= HOLD_HOST_MS);
+    if (!ready && now - h.at < HOLD_MS) return false;
+    r.hold = null;
+    shiftTimes(r, now - h.at, now);
+    return true;
+  }
 
   let tick = 0, last = Date.now();
   const timer = setInterval(() => {
@@ -234,7 +295,8 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
         r.hostLeftAt = null;
       }
     }
-    for (const r of rooms.values()) {
+    if (draining) return;
+    for (const r of rooms.values()) try {
       if (r.demoUntil && now >= r.demoUntil) {
         if (r.host) send(r.host, { t: "err", code: "demo_end", msg: r.guest ? GUEST_DEMO_END : "Демо на 5 хвилин завершено. Щоб продовжити, відкрийте доступ — тарифи на головній сторінці." });
         for (const p of r.players.values()) if (p.ws) send(p.ws, { t: "err", msg: "Демо-гру завершено ведучим." });
@@ -242,20 +304,22 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
         rooms.delete(r.id);
         continue;
       }
-      if (game.tick(r, now, dt, roomApi(r), tick)) continue;
-      if (tick % HOST_EVERY === 0 && r.host) {
-        send(r.host, { t: "state", ...game.hostState(r, now), rset: r.rset,
-          demoLeft: r.demoUntil ? Math.max(0, Math.ceil((r.demoUntil - now) / 1000)) : null });
+      if ((!r.hold || settled(r, now)) && game.tick(r, now, dt, roomApi(r), tick)) continue;
+      const turn = tick + r.slot; // кімнати розсилають стан по черзі, а не всі в одну мить
+      if (turn % HOST_EVERY === 0 && canSend(r.host, SLOW_HOST)) {
+        sendState(r.host, { t: "state", ...game.hostState(r, now), rset: r.rset,
+          demoLeft: r.demoUntil ? Math.max(0, Math.ceil((r.demoUntil - now) / 1000)) : null }, now, HOST_SAME_MS);
       }
-      if (tick % REMOTE_EVERY === 0 && r.remotes.size) {
+      if (turn % REMOTE_EVERY === 0 && r.remotes.size) {
         const s = JSON.stringify({ t: "state", game: game.id, room: r.id, laptop: Boolean(r.host), ui: r.ui, s: game.hostState(r, now),
           demoLeft: r.demoUntil ? Math.max(0, Math.ceil((r.demoUntil - now) / 1000)) : null });
-        for (const w of r.remotes) if (w.readyState === 1 && w.ctx.last !== s) { w.ctx.last = s; w.send(s); }
+        for (const w of r.remotes) if (canSend(w, SLOW_HOST) && w.ctx.last !== s) { w.ctx.last = s; w.send(s); }
       }
-      if (tick % PLAYER_EVERY === 0) {
-        for (const p of r.players.values()) if (p.ws) send(p.ws, { t: "me", ...game.playerState(r, p, now) });
+      if (turn % PLAYER_EVERY === 0 && r.players.size) {
+        const shared = game.shared ? game.shared(r, now) : undefined;
+        for (const p of r.players.values()) if (canSend(p.ws, SLOW_PLAYER)) sendState(p.ws, { t: "me", ...game.playerState(r, p, now, shared) }, now, SAME_EVERY_MS);
       }
-    }
+    } catch (e) { failed(e, r); }
     if (tick % 600 === 0) for (const [id, r] of rooms) if (now - r.touched > IDLE_ROOM_MS) { endRemotes(r, "Цю гру вже закрито."); rooms.delete(id); }
   }, TICK_MS);
 
@@ -340,8 +404,31 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
       game.onPlayerMessage(r, modOf(r), message, roomApi(r));
       return true;
     },
+    // Переїзд на новий сервер під час оновлення сайту (./handoff.js).
+    codes: () => [...rooms.values()].filter((r) => r.host || Date.now() - r.touched < 30 * 60 * 1000).map((r) => r.id),
+    // Гра завмирає: далі її веде новий сервер.
+    freeze() { draining = true; },
+    // Копія кімнати без з'єднань і фото, які поїдуть разом із нею.
+    packRoom(id) {
+      const r = rooms.get(id); if (!r) return null;
+      const online = [...r.players.values()].filter((p) => p.ws).map((p) => p.id);
+      const copy = { ...r, host: null, remotes: null, hold: null, players: new Map([...r.players].map(([k, p]) => [k, { ...p, ws: null }])) };
+      const photos = game.pack ? game.pack(copy) : [];
+      return { room: { room: copy, online, host: Boolean(r.host), at: Date.now() }, photos };
+    },
+    async unpackRoom({ room: r, online, host, at }, photos) {
+      const now = Date.now(), here = new Set(online);
+      shiftTimes(r, now - at, now);
+      Object.assign(r, { remotes: new Set(), slot: slots++, touched: now, hostLeftAt: host ? now : null, hold: { at: now, hostAt: 0, host, online } });
+      for (const p of r.players.values()) if (here.has(p.id)) p.off = now;
+      if (game.unpack) await game.unpack(r, photos, services || {});
+      r.hold.at = Date.now();
+      if (!rooms.has(r.id)) rooms.set(r.id, r);
+    },
+    // 1012 — «сервер перезапускається»: сторінки підключаються знову самі.
+    disconnect() { for (const ws of wss.clients) ws.close(1012); },
     close() {
-      clearInterval(timer);
+      clearInterval(timer); clearInterval(pinger);
       for (const client of wss.clients) client.terminate();
       wss.close();
     },
@@ -349,4 +436,4 @@ function attachGame(server, { game, jwtSecret, frontendUrl, canHost, onEvent, se
   return handle;
 }
 
-module.exports = { attachGame };
+module.exports = { attachGame, shiftTimes };

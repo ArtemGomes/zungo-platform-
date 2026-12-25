@@ -25,6 +25,11 @@ function readJpeg(dataUrl) {
   const buf = Buffer.from(m[1], "base64");
   return buf.length < 100 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff ? null : buf;
 }
+function addPhoto(k, buf) {
+  drop(k); photos.set(k, { buf, at: Date.now() }); total += buf.length;
+  for (const old of photos.keys()) { if (total <= TOTAL_MAX) break; drop(old); }
+}
+const packPhotos = (room) => [...photos].filter(([k]) => k.startsWith(room + "/")).map(([k, v]) => [k, v.buf]);
 function getPhoto(room, id) {
   const v = photos.get(String(room) + "/" + String(id));
   return v && Date.now() - v.at <= PHOTO_TTL_MS ? v.buf : null;
@@ -74,8 +79,7 @@ function onPlayerMessage(r, p, m) {
   p.shotAt = now;
   if (old) remove(r, old);                      // гість перезняв: лишається останнє фото
   const id = crypto.randomBytes(6).toString("hex");
-  photos.set(r.id + "/" + id, { buf, at: now }); total += buf.length;
-  for (const k of photos.keys()) { if (total <= TOTAL_MAX) break; drop(k); }
+  addPhoto(r.id + "/" + id, buf);
   rp.shots.push({ id, pid: p.id, name: p.name, ex: rp.cur, n: ++rp.seq, status: r.settings.check ? "pending" : "shown" });
 }
 
@@ -132,4 +136,4 @@ function playerState(r, p, now) {
   };
 }
 
-module.exports = { PHOTO_SECS, TITLE_MAX, PHOTO_MAX_B64, createState, reset, getPhoto, onPlayerMessage, onHostMessage, tick, hostState, playerState };
+module.exports = { PHOTO_SECS, TITLE_MAX, PHOTO_MAX_B64, createState, reset, getPhoto, addPhoto, packPhotos, onPlayerMessage, onHostMessage, tick, hostState, playerState };

@@ -39,7 +39,12 @@ const app = createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction, ad
 
 const PORT = process.env.PORT || 3000;
 
-const server = app.listen(PORT, () => {
+const server = app.listen(PORT, (err) => {
+  if (err) throw err;
+  // Непередбачена помилка в одному місці не має зупиняти сервер: разом із ним зникли б усі ігри, які зараз ідуть.
+  // Лише після запуску: сервер, який не зміг стартувати, має впасти, щоб хостинг лишив попередню версію.
+  process.on("uncaughtException", (e) => console.error("непередбачена помилка:", e));
+  process.on("unhandledRejection", (e) => console.error("непередбачена помилка:", e));
   console.log(`Event Space API running on http://localhost:${PORT}`);
 });
 
@@ -80,6 +85,20 @@ const gameHub = attachGames(server, {
 app.locals.findRoom = gameHub.findRoom;
 app.locals.gameStats = gameHub.stats;
 app.locals.gameHub = gameHub;
+gameHub.handoff.start();
+
+// Оновлення сайту: Railway запускає новий сервер, а цьому надсилає SIGTERM. Передаємо ігри й лише тоді зупиняємось.
+const drainMs = (Number(process.env.RAILWAY_DEPLOYMENT_DRAINING_SECONDS) || 10) * 1000;
+let stopping = false;
+process.on("SIGTERM", async () => {
+  if (stopping) return;
+  stopping = true;
+  setTimeout(() => process.exit(0), drainMs * 0.95);
+  await gameHub.handoff.leave(drainMs);
+  server.close(() => process.exit(0)); // запити, які вже почалися, доробляємо
+  server.closeIdleConnections();
+  setTimeout(() => process.exit(0), 3000);
+});
 app.locals.monitor.start();
 require("./lib/eventGuests").startPurge(prisma);
 require("./lib/dj").startPurge(prisma);

@@ -189,7 +189,7 @@
         }
         if (m.t === 'err') { link.post('wait'); showGate(m); }
       };
-      ws.onclose = function () { if (noReconnect || me !== ws) return; status.textContent = 'зв’язок втрачено, підключаюсь…'; setTimeout(function () { if (me === ws && !noReconnect) connect(); }, 1500); };
+      ws.onclose = function () { if (noReconnect || me !== ws) return; status.textContent = 'зв’язок втрачено, підключаюсь…'; setTimeout(function () { if (me === ws && !noReconnect) connect(); }, 1000); };
     }
     var send = function (o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
     var ui = function (o) { uiNow = Object.assign({}, uiNow, o); link.ui(uiNow); send({ t: 'ui', ui: uiNow }); };
@@ -226,7 +226,7 @@
         }
         if (m.t === 'me' && opts.onMe) opts.onMe(m);
       };
-      ws.onclose = function () { if (me === ws) setTimeout(function () { if (me === ws) connect(); }, 1200); };
+      ws.onclose = function () { if (me === ws) setTimeout(function () { if (me === ws) connect(); }, 800 + Math.random() * 1200); }; // не всі телефони в одну мить
     }
     connect();
     setInterval(function () { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping' })); }, 30000);

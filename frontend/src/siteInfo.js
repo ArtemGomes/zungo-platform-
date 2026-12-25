@@ -5,5 +5,5 @@ export const siteInfo = {
   supportEmail: 'support@funhost.app',
   telegram: 'rishnyak', // нік у Telegram без @
   // Продавця (ФОП) тут немає: його дані сервер бере зі змінних SELLER_* (див. docs/payments.md).
-  updated: '2026-12-23',
+  updated: '2026-12-25',
 }
