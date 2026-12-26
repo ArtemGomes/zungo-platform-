@@ -12,7 +12,7 @@ const { GAME_NAMES } = require("../lib/gameNames");
 const CODE_TTL_MS = 10 * 60 * 1000;
 const code = () => crypto.randomBytes(4).toString("hex"); // 8 символів, зручно набрати/вставити
 
-function createTelegramRouter({ prisma, jwtSecret, bot, botToken, gameHub, frontendUrl, webhookSecret, admins = [], channel }) {
+function createTelegramRouter({ prisma, jwtSecret, bot, botToken, gameHub, frontendUrl, webhookSecret, admins = [], channels = [] }) {
   const router = express.Router();
   const requireAuth = createRequireAuth({ prisma, jwtSecret });
   const codes = new Map(); // code -> { userId, expires }
@@ -27,14 +27,17 @@ function createTelegramRouter({ prisma, jwtSecret, bot, botToken, gameHub, front
   const cleanup = setInterval(() => { const now = Date.now(); for (const [c, v] of codes) if (v.expires < now) codes.delete(c); }, 60 * 1000);
   if (cleanup.unref) cleanup.unref();
 
-  // Адміністратор Event Space додав бота в канал: підключаємо його в адмінці самі. Лише якщо жоден канал
-  // ще не підключено, щоб випадкове додавання бота в інший канал нічого не змінило.
+  // Адміністратор Event Space додав бота в канал: підключаємо його в адмінці самі, на перше вільне місце.
+  // Уже підключені канали не чіпаємо. Саме підключення нічого в канал не публікує.
   async function onBotAdded(m) {
-    if (!channel || m.chat?.type !== "channel" || m.new_chat_member?.status !== "administrator" || !m.from) return;
+    if (!channels.length || m.chat?.type !== "channel" || m.new_chat_member?.status !== "administrator" || !m.from) return;
     const user = await prisma.user.findUnique({ where: { telegramChatId: String(m.from.id) } });
-    if (!isAdmin(user, admins) || await channel.isConnected()) return;
-    await channel.connect(String(m.chat.id));
-    await bot.sendMessage(String(m.from.id), "✅ Канал підключено. Пости й кнопки навігації: на сайті, «Адмін → Телеграм-канал».");
+    if (!isAdmin(user, admins)) return;
+    const chatId = String(m.chat.id), taken = await Promise.all(channels.map((c) => c.chatId()));
+    const free = channels.find((c, i) => !taken[i]);
+    if (!free || taken.includes(chatId)) return;
+    await free.connect(chatId);
+    await bot.sendMessage(String(m.from.id), "✅ Канал підключено. Пости й кнопки навігації: на сайті, «Адмін → Телеграм-канали».");
   }
 
   router.get("/status", requireAuth, (req, res) => {
