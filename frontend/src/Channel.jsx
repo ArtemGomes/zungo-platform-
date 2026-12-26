@@ -57,7 +57,10 @@ function Connect({ data, run, busy }) {
   const [ref, setRef] = useState('')
   const [open, setOpen] = useState(false)
   if (!data.botEnabled) return <p className="form-message error">Бота не налаштовано на цьому сервері (немає TELEGRAM_BOT_TOKEN), тож публікація недоступна. Тексти можна редагувати.</p>
-  if (data.channel && !open) return <p className="ch-connected">✓ Підключено: <strong>{data.channel.title}</strong> <button type="button" className="text-button" onClick={() => setOpen(true)}>Змінити канал</button></p>
+  if (data.channel && !open) return <p className="ch-connected">✓ Підключено: <strong>{data.channel.title}</strong> <button type="button" className="text-button" onClick={() => setOpen(true)}>Змінити канал</button>
+    {data.invite === 'ready' && <><br />✓ Після прив’язки Telegram бот запрошує людей у цей канал кнопкою «Підписатися». Кнопка з’являється, коли навігацію опубліковано.</>}
+    {data.invite === 'missing' && <><br /><span className="ch-invite">Бот ще не може запрошувати людей у цей канал. Дайте йому в Telegram право «Додавати підписників» і натисніть </span><button type="button" className="text-button" disabled={busy} onClick={() => run('/invite', { method: 'POST', body: {} }, 'Готово: бот запрошуватиме людей у канал.')}>Увімкнути запрошення</button></>}
+  </p>
   return (
     <form className="q-card" onSubmit={async (e) => {
       e.preventDefault()

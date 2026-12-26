@@ -40,6 +40,14 @@ function createTelegramRouter({ prisma, jwtSecret, bot, botToken, gameHub, front
     await bot.sendMessage(String(m.from.id), "✅ Канал підключено. Пости й кнопки навігації: на сайті, «Адмін → Телеграм-канали».");
   }
 
+  // Запрошення в канал — додаток до прив'язки: якщо щось не так, повідомлення йде без кнопки.
+  async function channelInvite(telegramId) {
+    try {
+      for (const c of channels) { const invite = await c.inviteFor(telegramId); if (invite) return invite; }
+    } catch (e) { console.error("telegram invite", e.message); }
+    return null;
+  }
+
   router.get("/status", requireAuth, (req, res) => {
     res.json({ linked: Boolean(req.user.telegramChatId), botUsername });
   });
@@ -90,7 +98,10 @@ function createTelegramRouter({ prisma, jwtSecret, bot, botToken, gameHub, front
           await prisma.user.updateMany({ where: { telegramChatId: chatId }, data: { telegramChatId: null } });
           if (before) gameHub.dropRemotes(before);
           await prisma.user.update({ where: { id: entry.userId }, data: { telegramChatId: chatId } });
-          await bot.sendMessage(chatId, "✅ Акаунт Event Space привʼязано. Коли запустиш гру на ноутбуці, сюди прийде повідомлення з кнопкою «Відкрити пульт».");
+          const invite = await channelInvite(chatId);
+          await bot.sendMessage(chatId, "✅ Акаунт Event Space привʼязано. Коли запустиш гру на ноутбуці, сюди прийде повідомлення з кнопкою «Відкрити пульт»."
+            + (invite ? "\n\n📣 А ще підпишись на наш канал: там гайди й відповіді на часті питання." : ""),
+          invite ? { reply_markup: { inline_keyboard: [[{ text: "📣 Підписатися", url: invite.url }]] } } : undefined);
         } else {
           await bot.sendMessage(chatId, "Привіт! Щоб привʼязати акаунт Event Space, зайди на сайті в «Акаунт → Telegram», отримай код і надішли його сюди командою: /start КОД");
         }

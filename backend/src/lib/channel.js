@@ -185,6 +185,24 @@ function createChannel({ prisma, bot, key: ID, inTurn }) {
     if (!post || post.channelId !== ID) throw new ChannelError("Пост не знайдено", 404);
     return post;
   }
+  // Запрошення для людей, які щойно прив'язали Telegram. Кличемо лише в канал із SEEDS.invites, коли в ньому вже є навігація.
+  const inviteUrl = (channel) => (channel.username ? `https://t.me/${channel.username}` : channel.inviteUrl);
+  async function createInvite() {
+    const channel = await connected();
+    if (!seed.invites || inviteUrl(channel)) return;
+    const r = await bot.request("createChatInviteLink", { chat_id: channel.chatId, name: "Event Space: бот" });
+    if (!r.ok) throw /not enough rights|CHAT_ADMIN_REQUIRED|administrator/i.test(r.description || "") ? new ChannelError("Боту бракує права «Додавати підписників». Увімкніть його в Telegram: канал → Адміністратори → наш бот.", 409) : fail(r);
+    await prisma.telegramChannel.update({ where: { id: ID }, data: { inviteUrl: r.result.invite_link } });
+  }
+  async function inviteFor(userId) {
+    if (!seed.invites) return null;
+    let channel = await load();
+    if (!channel.chatId || !channel.navMessageId) return null;
+    const member = await bot.request("getChatMember", { chat_id: channel.chatId, user_id: Number(userId) });
+    if (member.ok && member.result.status !== "left") return null; // уже підписаний (або його вилучили)
+    if (!inviteUrl(channel)) { await createInvite(); channel = await load(); }
+    return { title: channel.title, url: inviteUrl(channel) };
+  }
   const navSig = (channel, posts) => sha(JSON.stringify([channel.navText, navKeyboard(channel, posts)]));
 
   async function snapshot() {
@@ -192,6 +210,7 @@ function createChannel({ prisma, bot, key: ID, inTurn }) {
     return {
       botEnabled: bot.enabled,
       channel: channel.chatId ? { title: channel.title, username: channel.username } : null,
+      invite: !seed.invites || !channel.chatId ? null : inviteUrl(channel) ? "ready" : "missing",
       navText: channel.navText, nav: channel.nav,
       navState: !channel.navMessageId ? "draft" : channel.navSig === navSig(channel, posts) ? "published" : "changed",
       navUrl: postUrl(channel, channel.navMessageId),
@@ -232,10 +251,12 @@ function createChannel({ prisma, bot, key: ID, inTurn }) {
       const data = { chatId, title: chat.result.title || "", username: chat.result.username || "" };
       if (old.chatId && old.chatId !== chatId) {
         // Інший канал: старі повідомлення лишаються в старому, тут усе публікуємо заново.
-        Object.assign(data, { navMessageId: null, navSig: "" });
+        Object.assign(data, { navMessageId: null, navSig: "", inviteUrl: "" });
         await prisma.channelPost.updateMany({ where: { channelId: ID }, data: { messageId: null, publishedSig: "", publishedImage: "" } });
       }
       await prisma.telegramChannel.update({ where: { id: ID }, data });
+      // Без права запрошувати канал усе одно працює; в адмінці буде підказка.
+      try { await createInvite(); } catch (e) { console.error("telegram invite", e.message); }
     });
   }
 
@@ -371,7 +392,7 @@ function createChannel({ prisma, bot, key: ID, inTurn }) {
 
   const getPhoto = async (id) => (await findPost(id)).photo || null;
 
-  return { snapshot, connect, chatId: async () => (await load()).chatId, publishNav, publishPost, savePost, deletePost, saveNav, getPhoto };
+  return { snapshot, connect, createInvite, inviteFor, chatId: async () => (await load()).chatId, publishNav, publishPost, savePost, deletePost, saveNav, getPhoto };
 }
 
 module.exports = { NAV_CALLBACK, createChannels, postKeyboard, ChannelError, postSchema, navSchema, toHtml, plainLength, navKeyboard, parseChannelRef };
