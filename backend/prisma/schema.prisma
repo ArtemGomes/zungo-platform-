@@ -532,6 +532,7 @@ model TelegramChannel {
   chatId       String?
   title        String   @default("")
   username     String   @default("")
+  inviteUrl    String   @default("") // запрошення в закритий канал, створене ботом
   navText      String
   nav          Json
   navMessageId Int?

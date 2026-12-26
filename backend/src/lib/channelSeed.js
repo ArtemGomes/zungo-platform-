@@ -161,7 +161,7 @@ const RACES_POSTS = [
 const RACES_HEADERS = [["games", "🎮 ГРА"], ["guides", "⚙️ ЗАПУСК І ГАЙДИ"], ["buy", "💳 ДОСТУП"]];
 const RACES_NAV = withHeaders([...RACES_POSTS.map((p) => ({ ...postButton(p), half: false })), { id: "nav-site", label: "🌐 Відкрити сайт", postId: null, url: SITE, half: false }], (id) => RACES_POSTS.find((p) => p.id === id)?.section, RACES_HEADERS);
 const RACES_NAV_TEXT = post("📌 **НАВІГАЦІЯ EVENTSPACE 2.0**", "Натисніть кнопку, і канал перекине вас на потрібний пост.");
-const SEEDS = { main: { posts: POSTS, navText: NAV_TEXT, nav: NAV }, races: { posts: RACES_POSTS, navText: RACES_NAV_TEXT, nav: RACES_NAV } };
+const SEEDS = { main: { posts: POSTS, navText: NAV_TEXT, nav: NAV }, races: { posts: RACES_POSTS, navText: RACES_NAV_TEXT, nav: RACES_NAV, invites: true } };
 
 // Стара назва платформи в уже збережених текстах. Адреси funhost.app пишуться малими літерами, тож лишаються робочими.
 const renameBrand = (text) => text.replace(/FUN ?HOST/g, "EVENT SPACE").replace(/Fun ?Host/g, "Event Space");

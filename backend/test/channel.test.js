@@ -16,7 +16,9 @@ function fakePrisma(seed = {}) {
   let posts = (seed.posts || []).map((p) => ({ channelId: "main", ...p })), n = 0;
   const inChannel = (where) => (p) => p.channelId === where.channelId;
   return {
-    user: { findUnique: async ({ where }) => users.find((u) => Object.entries(where).every(([k, v]) => u[k] === v)) ?? null },
+    user: { findUnique: async ({ where }) => users.find((u) => Object.entries(where).every(([k, v]) => u[k] === v)) ?? null,
+      updateMany: async ({ where, data }) => users.filter((u) => u.telegramChatId === where.telegramChatId).forEach((u) => Object.assign(u, data)),
+      update: async ({ where, data }) => Object.assign(users.find((u) => u.id === where.id), data) },
     telegramChannel: {
       findUnique: async ({ where }) => structuredClone(channels.get(where.id) ?? null),
       findFirst: async ({ where }) => structuredClone([...channels.values()].find((c) => c.chatId === where.chatId && c.id !== where.id.not) ?? null),
@@ -51,10 +53,11 @@ async function fakeTelegram() {
     if (state.next) { const f = state.next; state.next = null; return no(...f); }
     if (method === "getMe") return ok({ id: 5, username: "funhost_bot" });
     if (method === "getChat") return String(p.chat_id) === "-1002222222222" ? ok({ id: -1002222222222, type: "channel", title: "Гучні перегони" }) : ok({ id: -1001234567890, type: "channel", title: "Event Space ігри" });
-    if (method === "getChatMember") return ok(state.rights);
+    if (method === "getChatMember") return ok(p.user_id === 5 ? state.rights : { status: state.member || "left" });
     if (/^send/.test(method)) { messages.set(++id, p); return ok({ message_id: id }); }
     if (/^edit/.test(method)) { if (!messages.has(Number(p.message_id))) return no("Bad Request: message to edit not found"); messages.set(Number(p.message_id), p); return ok({ message_id: Number(p.message_id) }); }
     if (method === "deleteMessage") messages.delete(p.message_id);
+    if (method === "createChatInviteLink") return state.invites ? ok({ invite_link: "https://t.me/+Secret" }) : no("Bad Request: not enough rights to manage chat invite link");
     ok(true);
   });
   await new Promise((r) => server.listen(0, r));
@@ -305,5 +308,37 @@ test("second channel: only loud races, separate from the first one", async () =>
     for (const [path, method] of [["/posts/races-buy/publish", "POST"], ["/posts/races-buy", "DELETE"], ["/races/posts/buy/publish", "POST"], ["/races/posts/buy", "DELETE"], ["/races/posts/buy/photo", "GET"]]) assert.equal((await call(path, method, method === "POST" ? {} : null)).status, 404, path);
     r = await call("/races/posts", "POST", { section: "other", title: "Новина", text: "Текст", image: "" });
     assert.equal(r.json.posts.length, 5); assert.equal((await call("/")).json.posts.length, 16);
+  } finally { s.close(); }
+});
+
+test("linking Telegram invites to the second channel, and only when that works", async () => {
+  const s = await start();
+  const { tg, call } = s;
+  const link = async () => {
+    const { json } = await call("/api/telegram/code", "POST", {}, cookie("guest"));
+    const seen = tg.calls.length;
+    await call("/api/telegram/webhook", "POST", { message: { text: `/start ${json.code}`, chat: { id: 888 } } }, "", { "x-telegram-bot-api-secret-token": "hook" });
+    for (let i = 0; i < 100; i++) { const m = tg.calls.slice(seen).find((c) => c[0] === "sendMessage"); if (m) return m[1]; await new Promise((r) => setTimeout(r, 20)); }
+    throw new Error("немає повідомлення");
+  };
+  const plain = async (why) => { const m = await link(); assert.match(m.text, /привʼязано/); assert.equal(m.reply_markup, undefined, why); assert.doesNotMatch(m.text, /канал/); };
+  try {
+    await plain("канал не підключено");
+    let r = await call("/races/connect", "POST", { ref: "-1002222222222" });
+    assert.equal(r.status, 200); assert.equal(r.json.invite, "missing", "без права запрошувати канал однаково підключається");
+    await plain("у каналі ще порожньо");
+    await call("/races/nav/publish", "POST", {});
+    await plain("бот не має права запрошувати");
+    r = await call("/races/invite", "POST", {});
+    assert.equal(r.status, 409); assert.match(r.json.error, /Додавати підписників/);
+
+    tg.state.invites = true;
+    r = await call("/races/invite", "POST", {});
+    assert.equal(r.json.invite, "ready");
+    for (let i = 0; i < 2; i++) assert.deepEqual((await link()).reply_markup.inline_keyboard, [[{ text: "📣 Підписатися", url: "https://t.me/+Secret" }]]);
+    assert.equal(tg.calls.filter((c) => c[0] === "createChatInviteLink").length, 4, "готове посилання не створюється знову");
+    tg.state.member = "member";
+    await plain("уже підписаний");
+    assert.equal((await call("/")).json.invite, null, "перший канал нікого не запрошує");
   } finally { s.close(); }
 });
