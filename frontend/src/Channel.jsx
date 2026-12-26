@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 
 // Два канали з окремими постами; порядок вкладок той самий, що й тут.
-const CHANNELS = [['/api/admin/channel/races', 'Гучні перегони'], ['/api/admin/channel', 'Event Space']]
+const CHANNELS = [['/api/admin/channel/races', 'EventSpace 2.0'], ['/api/admin/channel', 'Event Space']]
 const SECTIONS = [['games', 'Ігри'], ['helpers', 'Помічники ведучого'], ['dj', 'Для діджея'], ['guides', 'Запуск і гайди'], ['buy', 'Як купити'], ['other', 'Інше']]
 const GAMES = [['loud-races', 'Гучні перегони'], ['evening-quiz', 'Вікторина вечора'], ['catch-moment', 'Лови мить'], ['greetings-wall', 'Стіна вітань'], ['who-among-us', 'Хто серед нас'], ['yalynkobud', 'Ялинкобуд'], ['ceremony', 'Церемонія нагородження'], ['photo-tree', 'Ялинка гостей']]
 const PICTURES = [['offer', 'Комерційна пропозиція'], ['timing', 'Програма свята'], ['dj-songs', 'Замовлення пісень'], ['dj-timing', 'Програма для діджея'], ['dj-remote', 'Пульт для діджея'], ['start', 'Перша гра'], ['screen', 'Великий екран'], ['faq', 'Часті питання'], ['buy', 'Як купити'], ['buy-races', 'Як купити (Гучні перегони)']]
@@ -290,7 +290,8 @@ function OneChannel({ base }) {
       // Навігація перша: кнопка «Навігація» під кожним постом веде на неї. Наприкінці додаємо в неї нові пости.
       const first = await step('/nav/publish', { method: 'POST', body: {} })
       const warnings = first.warning ? [first.warning] : []
-      const list = first.posts.filter((p) => p.state !== 'published')
+      // «Як купити» завжди йде останнім, щоб лишитися найнижчим постом у каналі.
+      const list = first.posts.filter((p) => p.state !== 'published').sort((a, b) => (a.section === 'buy') - (b.section === 'buy'))
       for (const [i, p] of list.entries()) {
         setMessage({ kind: 'success', text: `Публікую ${i + 1} з ${list.length}: ${p.title}` })
         try { const r = await step(`/posts/${p.id}/publish`, { method: 'POST', body: { bulk: true } }); if (r.warning) warnings.push(r.warning) } catch (e) { throw new Error(`«${p.title}»: ${e.message}`, { cause: e }) }

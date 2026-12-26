@@ -135,7 +135,7 @@ const byId = new Map(POSTS.map((p) => [p.id, p]));
 const ordered = [...POSTS.filter((p) => p.id !== "game-ceremony" && p.section === "games"), byId.get("game-ceremony"), ...POSTS.filter((p) => p.section !== "games")];
 const NAV = withHeaders([...ordered.map(postButton), { id: "nav-site", label: "🌐 Відкрити сайт", postId: null, url: SITE, half: false }], (id) => byId.get(id)?.section);
 
-// Другий канал: лише «Гучні перегони», без інших ігор, помічників і розділу для діджея.
+// Другий канал, EventSpace 2.0: лише «Гучні перегони», без інших ігор, помічників і розділу для діджея.
 const RACES_POSTS = [
   { ...byId.get("game-loud-races"), id: "races-game" },
   { id: "races-start", section: "guides", title: "🚀 Як запустити гру", image: "site:start", buttons: BUTTONS["guide-start"], text: post(
@@ -160,7 +160,7 @@ const RACES_POSTS = [
 ];
 const RACES_HEADERS = [["games", "🎮 ГРА"], ["guides", "⚙️ ЗАПУСК І ГАЙДИ"], ["buy", "💳 ДОСТУП"]];
 const RACES_NAV = withHeaders([...RACES_POSTS.map((p) => ({ ...postButton(p), half: false })), { id: "nav-site", label: "🌐 Відкрити сайт", postId: null, url: SITE, half: false }], (id) => RACES_POSTS.find((p) => p.id === id)?.section, RACES_HEADERS);
-const RACES_NAV_TEXT = post("📌 **НАВІГАЦІЯ: ГУЧНІ ПЕРЕГОНИ**", "Натисніть кнопку, і канал перекине вас на потрібний пост.");
+const RACES_NAV_TEXT = post("📌 **НАВІГАЦІЯ EVENTSPACE 2.0**", "Натисніть кнопку, і канал перекине вас на потрібний пост.");
 const SEEDS = { main: { posts: POSTS, navText: NAV_TEXT, nav: NAV }, races: { posts: RACES_POSTS, navText: RACES_NAV_TEXT, nav: RACES_NAV } };
 
 // Стара назва платформи в уже збережених текстах. Адреси funhost.app пишуться малими літерами, тож лишаються робочими.
