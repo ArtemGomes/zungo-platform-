@@ -11,7 +11,7 @@ const { createWayForPay } = require("./lib/wayforpay");
 const { createAdminRouter } = require("./routes/admin");
 const { createTelegramRouter } = require("./routes/telegram");
 const { createChannelRouter } = require("./routes/channel");
-const { createChannel } = require("./lib/channel");
+const { createChannels } = require("./lib/channel");
 const { createBot } = require("./lib/telegram");
 const { createMonitor } = require("./lib/monitor");
 const { createQuizzesRouter } = require("./routes/quizzes");
@@ -70,7 +70,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   const siteHelmet = siteHelmetFor(storage.origin);
   const app = express();
   const bot = createBot({ token: telegramToken, api: telegramApi });
-  const channel = createChannel({ prisma, bot });
+  const channels = createChannels({ prisma, bot });
   // Ігри підключає server.js ПІСЛЯ createApp (потрібен http.Server) — тому пульт у боті
   // звертається до app.locals.gameHub лише в момент виклику, а не одразу при створенні.
   const gameHubProxy = {
@@ -94,7 +94,8 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use("/api/moment-examples", createMomentExamplesRouter({ prisma, jwtSecret }));
   app.use("/api/timings", express.json({ limit: "512kb" }), createTimingsRouter({ prisma, jwtSecret, admins }));
   app.use("/api/event-guests", express.json({ limit: "80kb" }), createEventGuestsRouter({ prisma, jwtSecret, admins, gameHub: { get: (id) => gameHubProxy.get(id) } }));
-  app.use("/api/admin/channel", createChannelRouter({ prisma, jwtSecret, admins, channel }));
+  app.use("/api/admin/channel/races", createChannelRouter({ prisma, jwtSecret, admins, channel: channels.races }));
+  app.use("/api/admin/channel", createChannelRouter({ prisma, jwtSecret, admins, channel: channels.main }));
   const payments = createPayments({ prisma, provider: wayforpay, mailer, frontendUrl, partnerNews: createPartnerNews({ prisma, bot, frontendUrl }) });
   app.locals.payments = payments;
   app.use("/api/payments", createPaymentsRouter({ prisma, jwtSecret, admins, payments, adminOnly: paymentsAdminOnly }));
@@ -175,7 +176,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use("/api/admin/news", createNewsAdminRouter({ prisma, jwtSecret, admins }));
   app.use("/api/admin/promos", createPromosAdminRouter({ prisma, jwtSecret, admins }));
   app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins, monitor, gameHub: gameHubProxy }));
-  const tg = createTelegramRouter({ prisma, jwtSecret, bot, botToken: telegramToken, gameHub: gameHubProxy, frontendUrl, webhookSecret: telegramWebhookSecret, admins, channel });
+  const tg = createTelegramRouter({ prisma, jwtSecret, bot, botToken: telegramToken, gameHub: gameHubProxy, frontendUrl, webhookSecret: telegramWebhookSecret, admins, channels: Object.values(channels) });
   app.use("/api/telegram", tg.router);
   app.locals.notifyRoomCreated = tg.notifyRoomCreated;
   app.locals.notifyRoomFinished = tg.notifyRoomFinished;

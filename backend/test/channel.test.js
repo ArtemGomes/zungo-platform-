@@ -4,7 +4,7 @@ const http = require("node:http");
 const jwt = require("jsonwebtoken");
 const { createApp } = require("../src/app");
 const { postKeyboard, toHtml, plainLength, navKeyboard, parseChannelRef } = require("../src/lib/channel");
-const { POSTS, NAV_TEXT, OLD_NAV_TEXT } = require("../src/lib/channelSeed");
+const { POSTS, SEEDS, NAV_TEXT, OLD_NAV_TEXT } = require("../src/lib/channelSeed");
 
 const SECRET = "x".repeat(40);
 const cookie = (id) => `funhost_token=${jwt.sign({ sub: id }, SECRET)}`;
@@ -12,22 +12,25 @@ const JPEG = "data:image/jpeg;base64," + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1,
 
 function fakePrisma(seed = {}) {
   const users = [{ id: "admin", email: "boss@x.com", emailVerifiedAt: new Date(), telegramChatId: "777" }, { id: "guest", email: "a@x.com", emailVerifiedAt: new Date(), telegramChatId: "888" }];
-  let channel = seed.channel || null, posts = seed.posts || [], n = 0;
+  const channels = new Map(seed.channel ? [["main", { id: "main", ...seed.channel }]] : []);
+  let posts = (seed.posts || []).map((p) => ({ channelId: "main", ...p })), n = 0;
+  const inChannel = (where) => (p) => p.channelId === where.channelId;
   return {
     user: { findUnique: async ({ where }) => users.find((u) => Object.entries(where).every(([k, v]) => u[k] === v)) ?? null },
     telegramChannel: {
-      findUnique: async () => channel && structuredClone(channel),
-      upsert: async ({ create }) => structuredClone(channel ||= { chatId: null, title: "", username: "", navMessageId: null, navSig: "", ...create }),
-      update: async ({ data }) => Object.assign(channel, structuredClone(data)),
-      updateMany: async ({ where, data }) => { if (channel.seedVersion === where.seedVersion) Object.assign(channel, structuredClone(data)); },
+      findUnique: async ({ where }) => structuredClone(channels.get(where.id) ?? null),
+      findFirst: async ({ where }) => structuredClone([...channels.values()].find((c) => c.chatId === where.chatId && c.id !== where.id.not) ?? null),
+      upsert: async ({ where, create }) => { if (!channels.has(where.id)) channels.set(where.id, { chatId: null, title: "", username: "", navMessageId: null, navSig: "", ...structuredClone(create) }); return structuredClone(channels.get(where.id)); },
+      update: async ({ where, data }) => Object.assign(channels.get(where.id), structuredClone(data)),
+      updateMany: async ({ where, data }) => { const c = channels.get(where.id); if (c.seedVersion === where.seedVersion) Object.assign(c, structuredClone(data)); },
     },
     channelPost: {
-      createMany: async ({ data }) => { posts.push(...data.map((p) => ({ messageId: null, publishedSig: "", publishedImage: "", photo: null, ...p }))); },
-      findMany: async () => posts.map((p) => ({ ...p })),
+      createMany: async ({ data }) => { posts.push(...data.map((p) => ({ channelId: "main", messageId: null, publishedSig: "", publishedImage: "", photo: null, ...p }))); },
+      findMany: async ({ where }) => posts.filter(inChannel(where)).map((p) => ({ ...p })),
       findUnique: async ({ where }) => { const p = posts.find((x) => x.id === where.id); return p ? { ...p } : null; },
-      create: async ({ data }) => { const p = { id: `new${++n}`, messageId: null, publishedSig: "", publishedImage: "", photo: null, ...data }; posts.push(p); return p; },
+      create: async ({ data }) => { const p = { id: `new${++n}`, channelId: "main", messageId: null, publishedSig: "", publishedImage: "", photo: null, ...data }; posts.push(p); return p; },
       update: async ({ where, data }) => Object.assign(posts.find((x) => x.id === where.id), data),
-      updateMany: async ({ data }) => { posts.forEach((p) => Object.assign(p, data)); },
+      updateMany: async ({ where, data }) => { posts.filter(inChannel(where)).forEach((p) => Object.assign(p, data)); },
       delete: async ({ where }) => { posts = posts.filter((p) => p.id !== where.id); },
     },
   };
@@ -47,7 +50,7 @@ async function fakeTelegram() {
     const no = (description, parameters) => { res.statusCode = 400; res.end(JSON.stringify({ ok: false, description, parameters })); };
     if (state.next) { const f = state.next; state.next = null; return no(...f); }
     if (method === "getMe") return ok({ id: 5, username: "funhost_bot" });
-    if (method === "getChat") return ok({ id: -1001234567890, type: "channel", title: "Event Space ігри" });
+    if (method === "getChat") return String(p.chat_id) === "-1002222222222" ? ok({ id: -1002222222222, type: "channel", title: "Гучні перегони" }) : ok({ id: -1001234567890, type: "channel", title: "Event Space ігри" });
     if (method === "getChatMember") return ok(state.rights);
     if (/^send/.test(method)) { messages.set(++id, p); return ok({ message_id: id }); }
     if (/^edit/.test(method)) { if (!messages.has(Number(p.message_id))) return no("Bad Request: message to edit not found"); messages.set(Number(p.message_id), p); return ok({ message_id: Number(p.message_id) }); }
@@ -75,8 +78,9 @@ test("channel: markup is escaped, lengths ignore markup", () => {
   assert.equal(toHtml('**Ціна** <b>&</b> [сайт](https://a.b/?x=1&y=2)'), '<b>Ціна</b> &lt;b&gt;&amp;&lt;/b&gt; <a href="https://a.b/?x=1&amp;y=2">сайт</a>');
   assert.equal(toHtml("[x](javascript:alert(1))"), "[x](javascript:alert(1))");
   assert.equal(plainLength("**Ціна** [сайт](https://a.b)"), 9);
-  for (const p of POSTS) assert.ok(plainLength(p.text) <= (p.image ? 1024 : 4096), p.id);
-  for (const text of [NAV_TEXT, ...POSTS.map((p) => p.text)]) assert.doesNotMatch(toHtml(text), /\*\*|\]\(/, "у готових текстах не лишається сирої розмітки");
+  const all = Object.values(SEEDS);
+  for (const p of all.flatMap((c) => c.posts)) assert.ok(plainLength(p.text) <= (p.image ? 1024 : 4096), p.id);
+  for (const text of all.flatMap((c) => [c.navText, ...c.posts.map((p) => p.text)])) assert.doesNotMatch(toHtml(text), /\*\*|\]\(/, "у готових текстах не лишається сирої розмітки");
 });
 
 test("channel: references and keyboard rows", () => {
@@ -267,4 +271,39 @@ test("channel: the navigation button sits beside a short button and below a long
   assert.deepEqual(rows("▶️ Спробувати «Ялинку гостей»"), [["▶️ Спробувати «Ялинку гостей»"], ["📌 Навігація"]]);
   assert.deepEqual(rows(), [["📌 Навігація"]]);
   assert.deepEqual(postKeyboard({ ...ch, navMessageId: null }, { buttons: [] }), []);
+});
+
+test("second channel: only loud races, separate from the first one", async () => {
+  const s = await start();
+  const { tg, call } = s, FIRST = "-1001234567890", SECOND = "-1002222222222";
+  const add = (id) => call("/api/telegram/webhook", "POST", { my_chat_member: { chat: { id: Number(id), type: "channel" }, from: { id: 777 }, new_chat_member: { status: "administrator" } } }, "", { "x-telegram-bot-api-secret-token": "hook" }).then(() => new Promise((r) => setTimeout(r, 200)));
+  try {
+    assert.equal((await call("/races", "GET", null, cookie("guest"))).status, 403);
+    let r = await call("/races");
+    assert.deepEqual(r.json.posts.map((p) => p.id), ["races-game", "races-start", "races-faq", "races-buy"]);
+    assert.deepEqual(r.json.nav.map((b) => b.label), ["🎮 ГРА", "🏎 Гучні перегони", "⚙️ ЗАПУСК І ГАЙДИ", "🚀 Як запустити гру", "❓ Часті питання", "💳 ДОСТУП", "💳 Як купити", "🌐 Відкрити сайт"]);
+    assert.doesNotMatch(JSON.stringify(r.json), /помічник|діджей|вікторин|ялинк|стін[аиу] вітань|церемон/i, "про інше в каналі не згадуємо");
+    assert.match(r.json.posts.at(-1).text, /День, 550 ₴/);
+
+    // Перший канал, далі другий: бот сам займає вільне місце, а зміна прав у першому нічого не плутає.
+    await add(FIRST); await add(FIRST);
+    assert.equal((await call("/")).json.channel.title, "Event Space ігри"); assert.equal((await call("/races")).json.channel, null);
+    r = await call("/races/connect", "POST", { ref: FIRST });
+    assert.equal(r.status, 409); assert.match(r.json.error, /уже підключено/);
+    await add(SECOND);
+    assert.equal((await call("/races")).json.channel.title, "Гучні перегони");
+
+    await call("/races/nav/publish", "POST", {});
+    for (const p of (await call("/races")).json.posts) assert.equal((await call(`/races/posts/${p.id}/publish`, "POST", { bulk: true })).status, 200);
+    r = await call("/races/nav/publish", "POST", {});
+    assert.ok(r.json.posts.every((p) => p.state === "published" && p.url.startsWith("https://t.me/c/2222222222/")));
+    const sent = tg.calls.filter((c) => /^(send|edit|pin)/.test(c[0]) && String(c[1].chat_id).startsWith("-"));
+    assert.ok(sent.length >= 7 && sent.every((c) => String(c[1].chat_id) === SECOND), "у перший канал нічого не пішло");
+    assert.ok((await call("/")).json.posts.every((p) => p.state === "draft"));
+
+    // Пост одного каналу не видно й не змінити через інший.
+    for (const [path, method] of [["/posts/races-buy/publish", "POST"], ["/posts/races-buy", "DELETE"], ["/races/posts/buy/publish", "POST"], ["/races/posts/buy", "DELETE"], ["/races/posts/buy/photo", "GET"]]) assert.equal((await call(path, method, method === "POST" ? {} : null)).status, 404, path);
+    r = await call("/races/posts", "POST", { section: "other", title: "Новина", text: "Текст", image: "" });
+    assert.equal(r.json.posts.length, 5); assert.equal((await call("/")).json.posts.length, 16);
+  } finally { s.close(); }
 });

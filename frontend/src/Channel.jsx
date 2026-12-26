@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 
-const BASE = '/api/admin/channel'
+// Два канали з окремими постами; порядок вкладок той самий, що й тут.
+const CHANNELS = [['/api/admin/channel/races', 'Гучні перегони'], ['/api/admin/channel', 'Event Space']]
 const SECTIONS = [['games', 'Ігри'], ['helpers', 'Помічники ведучого'], ['dj', 'Для діджея'], ['guides', 'Запуск і гайди'], ['buy', 'Як купити'], ['other', 'Інше']]
 const GAMES = [['loud-races', 'Гучні перегони'], ['evening-quiz', 'Вікторина вечора'], ['catch-moment', 'Лови мить'], ['greetings-wall', 'Стіна вітань'], ['who-among-us', 'Хто серед нас'], ['yalynkobud', 'Ялинкобуд'], ['ceremony', 'Церемонія нагородження'], ['photo-tree', 'Ялинка гостей']]
-const PICTURES = [['offer', 'Комерційна пропозиція'], ['timing', 'Програма свята'], ['dj-songs', 'Замовлення пісень'], ['dj-timing', 'Програма для діджея'], ['dj-remote', 'Пульт для діджея'], ['start', 'Перша гра'], ['screen', 'Великий екран'], ['faq', 'Часті питання'], ['buy', 'Як купити']]
+const PICTURES = [['offer', 'Комерційна пропозиція'], ['timing', 'Програма свята'], ['dj-songs', 'Замовлення пісень'], ['dj-timing', 'Програма для діджея'], ['dj-remote', 'Пульт для діджея'], ['start', 'Перша гра'], ['screen', 'Великий екран'], ['faq', 'Часті питання'], ['buy', 'Як купити'], ['buy-races', 'Як купити (Гучні перегони)']]
 const STATE = { draft: 'ще не в каналі', changed: 'є неопубліковані зміни', published: 'у каналі' }
 const LINK = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g
 const BOLD = /\*\*([^*\n]+)\*\*/g
@@ -134,7 +135,7 @@ function NavEditor({ data, nav, setNav, navText, setNavText, dirty, busy, onSave
   )
 }
 
-function PostEditor({ post, data, busy, onSave, onDelete, onClose }) {
+function PostEditor({ base, post, data, busy, onSave, onDelete, onClose }) {
   const [form, setForm] = useState(() => ({ section: post?.section || 'games', title: post?.title || '', text: post?.text || '', buttons: post?.buttons || [], image: post?.image?.startsWith('upload:') ? 'upload' : post?.image || '' }))
   const [photo, setPhoto] = useState(null)
   const [error, setError] = useState('')
@@ -144,7 +145,7 @@ function PostEditor({ post, data, busy, onSave, onDelete, onClose }) {
   const hasStored = post?.image?.startsWith('upload:')
   const max = form.image ? 1024 : 4096
   const count = textLength(form.text)
-  const src = form.image.startsWith('game:') ? `/games/${form.image.slice(5)}/cover.jpg` : form.image.startsWith('site:') ? `/channel/${form.image.slice(5)}.jpg` : form.image === 'upload' ? photo || (hasStored ? `${BASE}/posts/${post.id}/photo?v=${post.image.slice(7)}` : null) : null
+  const src = form.image.startsWith('game:') ? `/games/${form.image.slice(5)}/cover.jpg` : form.image.startsWith('site:') ? `/channel/${form.image.slice(5)}.jpg` : form.image === 'upload' ? photo || (hasStored ? `${base}/posts/${post.id}/photo?v=${post.image.slice(7)}` : null) : null
 
   async function pick(e) {
     const file = e.target.files[0]
@@ -214,6 +215,21 @@ function PostEditor({ post, data, busy, onSave, onDelete, onClose }) {
 }
 
 export function ChannelPanel() {
+  const [active, setActive] = useState(CHANNELS[0][0])
+  // Обидва канали лишаються на сторінці: перемикання вкладки не губить незбережений текст.
+  return (
+    <>
+      <h1>Телеграм-канали</h1>
+      <p className="page-intro">У кожного каналу свої пости й кнопки. Опубліковане змінюється на місці: посилання й закріплення лишаються.</p>
+      <div className="filters" role="tablist" aria-label="Канал">
+        {CHANNELS.map(([base, name]) => <button key={base} type="button" role="tab" aria-selected={active === base} aria-pressed={active === base} onClick={() => setActive(base)}>{name}</button>)}
+      </div>
+      {CHANNELS.map(([base]) => <div key={base} hidden={active !== base}><OneChannel base={base} /></div>)}
+    </>
+  )
+}
+
+function OneChannel({ base }) {
   const [data, setData] = useState(null)
   const [nav, setNavList] = useState([])
   const [navText, setNavBody] = useState('')
@@ -225,16 +241,16 @@ export function ChannelPanel() {
   function accept(next) { setData(next); setNavList(next.nav); setNavBody(next.navText); setDirty(false) }
   useEffect(() => {
     let alive = true
-    api(BASE).then((r) => {
+    api(base).then((r) => {
       if (!alive) return
       if (r.ok) { setData(r.data); setNavList(r.data.nav); setNavBody(r.data.navText) } else setMessage({ kind: 'error', text: r.data.error || 'Не вдалося завантажити' })
     })
     return () => { alive = false }
-  }, [])
+  }, [base])
 
   // Один запит: оновлює стан сторінки або кидає помилку з поясненням.
   async function step(path, options) {
-    const r = await api(BASE + path, options)
+    const r = await api(base + path, options)
     if (!r.ok) throw new Error(r.data.error || 'Не вдалося виконати')
     accept(r.data)
     return r.data
@@ -264,7 +280,7 @@ export function ChannelPanel() {
     if (await run(`/posts/${post.id}`, { method: 'DELETE' }, 'Пост видалено.')) setOpen(null)
   }
 
-  if (!data) return <><h1>Телеграм-канал</h1>{message ? <p className="form-message error" role="alert">{message.text}</p> : <p className="empty">Завантаження…</p>}</>
+  if (!data) return message ? <p className="form-message error" role="alert">{message.text}</p> : <p className="empty">Завантаження…</p>
 
   const waiting = data.posts.filter((p) => p.state !== 'published')
   const pending = waiting.length + (dirty || data.navState !== 'published' ? 1 : 0)
@@ -287,8 +303,6 @@ export function ChannelPanel() {
 
   return (
     <>
-      <h1>Телеграм-канал</h1>
-      <p className="page-intro">Пости й кнопки закритого каналу. Опубліковане змінюється на місці: посилання й закріплення лишаються.</p>
       <Connect data={data} run={run} busy={busy} />
       {data.channel && pending > 0 && <button type="button" className="primary-button ch-all" disabled={busy} onClick={publishAll}>Опублікувати все ({pending})</button>}
       {message && <p className={`form-message ch-message ${message.kind}`} role="status">{message.text}</p>}
@@ -297,7 +311,7 @@ export function ChannelPanel() {
       <section className="q-card">
         <h2>Пости</h2>
         <button type="button" className="small-button" onClick={() => setOpen(open === 'new' ? null : 'new')}>+ Новий пост</button>
-        {open === 'new' && <PostEditor key="new" data={data} busy={busy} onSave={savePost} onClose={() => setOpen(null)} />}
+        {open === 'new' && <PostEditor key="new" base={base} data={data} busy={busy} onSave={savePost} onClose={() => setOpen(null)} />}
         {SECTIONS.map(([id, name]) => {
           const posts = data.posts.filter((p) => p.section === id)
           return posts.length > 0 && (
@@ -311,7 +325,7 @@ export function ChannelPanel() {
                       <small className={`ch-state ${p.state}`}>{STATE[p.state]}</small>
                       {p.url && <a href={p.url} target="_blank" rel="noreferrer">Відкрити</a>}
                     </div>
-                    {open === p.id && <PostEditor key={p.id} post={p} data={data} busy={busy} onSave={savePost} onDelete={deletePost} onClose={() => setOpen(null)} />}
+                    {open === p.id && <PostEditor key={p.id} base={base} post={p} data={data} busy={busy} onSave={savePost} onDelete={deletePost} onClose={() => setOpen(null)} />}
                   </li>
                 ))}
               </ul>

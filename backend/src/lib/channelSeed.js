@@ -121,9 +121,9 @@ const HEADERS = [["games", "🎮 ІГРИ"], ["helpers", "🧰 ПОМІЧНИК�
 
 const postButton = (p) => ({ id: `nav-${p.id}`, label: p.title, postId: p.id, url: "", half: p.section === "games" && p.id !== "game-ceremony", header: false });
 // Розкладає кнопки за підрозділами; назви й порядок усередині підрозділу зберігаються.
-function withHeaders(nav, sectionOf) {
+function withHeaders(nav, sectionOf, headers = HEADERS) {
   const rest = nav.filter((b) => !b.header), out = [];
-  for (const [section, label] of HEADERS) {
+  for (const [section, label] of headers) {
     out.push({ id: `head-${section}`, label, postId: null, url: "", half: false, header: true });
     for (const b of rest) if (b.postId && sectionOf(b.postId) === section) out.push({ header: false, ...b });
   }
@@ -135,7 +135,35 @@ const byId = new Map(POSTS.map((p) => [p.id, p]));
 const ordered = [...POSTS.filter((p) => p.id !== "game-ceremony" && p.section === "games"), byId.get("game-ceremony"), ...POSTS.filter((p) => p.section !== "games")];
 const NAV = withHeaders([...ordered.map(postButton), { id: "nav-site", label: "🌐 Відкрити сайт", postId: null, url: SITE, half: false }], (id) => byId.get(id)?.section);
 
+// Другий канал: лише «Гучні перегони», без інших ігор, помічників і розділу для діджея.
+const RACES_POSTS = [
+  { ...byId.get("game-loud-races"), id: "races-game" },
+  { id: "races-start", section: "guides", title: "🚀 Як запустити гру", image: "site:start", buttons: BUTTONS["guide-start"], text: post(
+    "🚀 **ЯК ЗАПУСТИТИ «ГУЧНІ ПЕРЕГОНИ»**",
+    "Встановлювати нічого не треба, усе працює в браузері.",
+    steps("Зареєструйтеся на [funhost.app](https://funhost.app) і підтвердьте пошту.", "Підключіть ноутбук до телевізора чи проєктора.", "Відкрийте «Гучні перегони» й запустіть гру, на екрані з’явиться QR-код.", "Гості сканують код, вводять ім’я й дозволяють мікрофон. Акаунт і додатки їм не потрібні.", "Коли всі гонщики на екрані, натисніть «Старт» і кричіть!", "Після фінішу натисніть «Ще раз», і почнеться новий заїзд."),
+    "**Перевірити без гостей:** кнопка «+ Тестовий гонщик» додає гравця, який їде сам.",
+    "**Порада:** зробіть тестовий запуск на майданчику до приходу гостей і перевірте інтернет.", "#гайди") },
+  { id: "races-faq", section: "guides", title: "❓ Часті питання", image: "site:faq", buttons: BUTTONS["guide-faq"], text: post(
+    "❓ **ЧАСТІ ПИТАННЯ**",
+    "**Що потрібно гостям?**\nТільки телефон з браузером та інтернетом.",
+    "**Чи записується звук?**\nНі. Телефон лише вимірює гучність, аудіо нікуди не передається.",
+    "**Гонщик не їде. Що робити?**\nПеревірте, чи дозволено мікрофон у браузері, і відкрийте гру ще раз.",
+    "**Скільки гостей може грати?**\nДо 200 в одному заїзді. Для великої події зробіть тестовий запуск заздалегідь.",
+    "**Коли починається день доступу?**\nІз першого запуску гри, а не з моменту оплати. Далі діє 24 години.",
+    "**Чи можна повернути кошти?**\nТак, у випадках, описаних в «Умовах» на сайті. Якщо день доступу ще не запускали, повернемо повну суму.",
+    "Не знайшли відповіді? [Напишіть нам](https://t.me/rishnyak)", "#гайди") },
+  { id: "races-buy", section: "buy", title: "💳 Як купити", image: "site:buy-races", buttons: BUTTONS.buy, text: post(
+    "💳 **ЯК КУПИТИ ДОСТУП**",
+    "Оберіть, на скільки вам потрібні «Гучні перегони»:",
+    ...byId.get("buy").text.split("\n\n").slice(2)) },
+];
+const RACES_HEADERS = [["games", "🎮 ГРА"], ["guides", "⚙️ ЗАПУСК І ГАЙДИ"], ["buy", "💳 ДОСТУП"]];
+const RACES_NAV = withHeaders([...RACES_POSTS.map((p) => ({ ...postButton(p), half: false })), { id: "nav-site", label: "🌐 Відкрити сайт", postId: null, url: SITE, half: false }], (id) => RACES_POSTS.find((p) => p.id === id)?.section, RACES_HEADERS);
+const RACES_NAV_TEXT = post("📌 **НАВІГАЦІЯ: ГУЧНІ ПЕРЕГОНИ**", "Натисніть кнопку, і канал перекине вас на потрібний пост.");
+const SEEDS = { main: { posts: POSTS, navText: NAV_TEXT, nav: NAV }, races: { posts: RACES_POSTS, navText: RACES_NAV_TEXT, nav: RACES_NAV } };
+
 // Стара назва платформи в уже збережених текстах. Адреси funhost.app пишуться малими літерами, тож лишаються робочими.
 const renameBrand = (text) => text.replace(/FUN ?HOST/g, "EVENT SPACE").replace(/Fun ?Host/g, "Event Space");
 
-module.exports = { SEED_VERSION: 3, POSTS, NAV_TEXT, OLD_NAV_TEXT, NAV, renameBrand, withTry, postButton, withHeaders };
+module.exports = { SEED_VERSION: 3, SEEDS, POSTS, NAV_TEXT, OLD_NAV_TEXT, renameBrand, withTry, postButton, withHeaders };
