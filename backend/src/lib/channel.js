@@ -150,7 +150,7 @@ function createChannel({ prisma, bot, key: ID, inTurn }) {
   async function generalize(channel) {
     for (const p of await listPosts()) {
       const fresh = seed.posts.find((s) => s.id === p.id);
-      const text = fresh && sha(p.text) === RACES_OLD_TEXTS[p.id] ? fresh.text : p.text;
+      const text = fresh && RACES_OLD_TEXTS[p.id]?.includes(sha(p.text)) ? fresh.text : p.text;
       const image = p.image === "site:buy-races" ? "site:buy" : p.image;
       if (text !== p.text || image !== p.image) await prisma.channelPost.update({ where: { id: p.id }, data: { text, image } });
     }

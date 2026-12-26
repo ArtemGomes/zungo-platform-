@@ -346,10 +346,10 @@ test("linking Telegram invites to the second channel, and only when that works",
   } finally { s.close(); }
 });
 
-test("second channel: first texts become general, manual edits stay", async () => {
+for (const price of ["1 180", "1 550"]) test(`second channel: first texts become general, manual edits stay (week ${price})`, async () => {
   const row = (o) => ({ channelId: "races", section: "guides", title: "x", buttons: [], photo: null, publishedSig: "x", ...o });
   const posts = [
-    row({ id: "races-buy", text: OLD_BUY, image: "site:buy-races", publishedImage: "site:buy-races", messageId: 11 }),
+    row({ id: "races-buy", text: OLD_BUY.replace("1 550", price), image: "site:buy-races", publishedImage: "site:buy-races", messageId: 11 }),
     row({ id: "races-faq", text: "Мої питання", image: "site:faq", publishedImage: "site:faq", messageId: 12 }),
   ];
   const nav = [{ id: "head-games", label: "🎮 ГРА", postId: null, url: "", half: false, header: true }];
@@ -358,7 +358,7 @@ test("second channel: first texts become general, manual edits stay", async () =
     s.tg.messages.set(11, {});
     const { json } = await s.call("/races"), get = (id) => json.posts.find((p) => p.id === id);
     assert.equal(json.navText, "📌 **НАВІГАЦІЯ EVENT SPACE**"); assert.equal(json.nav[0].label, "🎮 ІГРИ"); assert.equal(json.navState, "changed");
-    assert.match(get("races-buy").text, /всі ігри Event Space/); assert.equal(get("races-buy").image, "site:buy"); assert.equal(get("races-buy").state, "changed");
+    assert.match(get("races-buy").text, /всі ігри Event Space/); assert.match(get("races-buy").text, /Тиждень, 1 550 ₴/); assert.equal(get("races-buy").image, "site:buy"); assert.equal(get("races-buy").state, "changed");
     assert.equal(get("races-faq").text, "Мої питання");
     assert.equal((await s.call("/races/posts/races-buy/publish", "POST", {})).status, 200);
     assert.equal(s.tg.calls.at(-1)[0], "editMessageMedia", "пост змінюється на місці");

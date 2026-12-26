@@ -144,7 +144,8 @@ const RACES_POSTS = [
   { ...byId.get("buy"), id: "races-buy", text: byId.get("buy").text.replace("всі ігри та помічники ведучого", "всі ігри Event Space") },
 ];
 // Перші тексти цього каналу були лише про «Гучні перегони»: sha256 (16 знаків), щоб замінити їх, якщо їх не правили вручну.
-const RACES_OLD_TEXTS = { "races-start": "2c8d772af8cc008a", "races-faq": "5bb9019ce083965f", "races-buy": "10f15f1eac8af5c1" };
+// У «Як купити» відбитків два: з ціною тижня 1 180 і 1 550.
+const RACES_OLD_TEXTS = { "races-start": ["2c8d772af8cc008a"], "races-faq": ["5bb9019ce083965f"], "races-buy": ["10f15f1eac8af5c1", "24aaaa4c40a5736d"] };
 const RACES_HEADERS = [["games", "🎮 ІГРИ"], ["guides", "⚙️ ЗАПУСК І ГАЙДИ"], ["buy", "💳 ДОСТУП"]];
 const RACES_NAV = withHeaders([...RACES_POSTS.map((p) => ({ ...postButton(p), half: false })), { id: "nav-site", label: "🌐 Відкрити сайт", postId: null, url: SITE, half: false }], (id) => RACES_POSTS.find((p) => p.id === id)?.section, RACES_HEADERS);
 const SEED_VERSION = 3;
