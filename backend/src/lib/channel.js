@@ -1,11 +1,11 @@
 // Telegram-канали Event Space: пости й закріплена навігація з кнопками.
-// Каналів два, у кожного свої пости: main (уся платформа) і races (лише «Гучні перегони»).
+// Каналів два, у кожного свої пости: main (уся платформа) і races (EventSpace 2.0 в адмінці).
 // Бот має бути адміністратором каналу з правами публікувати й редагувати повідомлення.
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { z } = require("zod");
-const { SEED_VERSION, SEEDS, POSTS, NAV_TEXT, OLD_NAV_TEXT, renameBrand, withTry, postButton, withHeaders } = require("./channelSeed");
+const { SEED_VERSION, SEEDS, RACES_OLD_TEXTS, POSTS, NAV_TEXT, OLD_NAV_TEXT, renameBrand, withTry, postButton, withHeaders } = require("./channelSeed");
 
 const SECTIONS = ["games", "helpers", "dj", "guides", "buy", "other"];
 const CAPTION_MAX = 1024; // підпис до фото (обмеження Telegram, рахується вже без розмітки)
@@ -139,11 +139,24 @@ function createChannel({ prisma, bot, key: ID, inTurn }) {
     let channel = await prisma.telegramChannel.findUnique({ where: { id: ID } });
     if (!channel) {
       await prisma.channelPost.createMany({ data: seed.posts.map((p, i) => ({ ...p, channelId: ID, position: i })), skipDuplicates: true });
-      channel = await prisma.telegramChannel.upsert({ where: { id: ID }, create: { id: ID, navText: seed.navText, nav: seed.nav, seedVersion: SEED_VERSION }, update: {} });
+      channel = await prisma.telegramChannel.upsert({ where: { id: ID }, create: { id: ID, navText: seed.navText, nav: seed.nav, seedVersion: seed.version }, update: {} });
     }
-    if (ID !== "main") return channel; // оновлення готового вмісту нижче стосуються лише першого каналу
+    if (ID === "races") return channel.seedVersion < seed.version ? generalize(channel) : channel;
     if (channel.seedVersion < 2) channel = await upgrade(channel);
     return channel.seedVersion < SEED_VERSION ? rename(channel) : channel;
+  }
+
+  // Перші тексти другого каналу називали його «2.0» і були лише про одну гру. Тексти, правлені вручну, не чіпаємо.
+  async function generalize(channel) {
+    for (const p of await listPosts()) {
+      const fresh = seed.posts.find((s) => s.id === p.id);
+      const text = fresh && sha(p.text) === RACES_OLD_TEXTS[p.id] ? fresh.text : p.text;
+      const image = p.image === "site:buy-races" ? "site:buy" : p.image;
+      if (text !== p.text || image !== p.image) await prisma.channelPost.update({ where: { id: p.id }, data: { text, image } });
+    }
+    const nav = channel.nav.map((b) => (b.id === "head-games" && b.label === "🎮 ГРА" ? { ...b, label: "🎮 ІГРИ" } : b));
+    await prisma.telegramChannel.updateMany({ where: { id: ID, seedVersion: channel.seedVersion }, data: { nav, navText: channel.navText.replace("EVENTSPACE 2.0", "EVENT SPACE"), seedVersion: seed.version } });
+    return prisma.telegramChannel.findUnique({ where: { id: ID } });
   }
 
   // Канал, заповнений першою версією: додаємо картинки, кнопки, пости для діджея й підрозділи.

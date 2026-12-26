@@ -135,35 +135,22 @@ const byId = new Map(POSTS.map((p) => [p.id, p]));
 const ordered = [...POSTS.filter((p) => p.id !== "game-ceremony" && p.section === "games"), byId.get("game-ceremony"), ...POSTS.filter((p) => p.section !== "games")];
 const NAV = withHeaders([...ordered.map(postButton), { id: "nav-site", label: "🌐 Відкрити сайт", postId: null, url: SITE, half: false }], (id) => byId.get(id)?.section);
 
-// Другий канал, EventSpace 2.0: лише «Гучні перегони», без інших ігор, помічників і розділу для діджея.
+// Другий канал (в адмінці EventSpace 2.0, для підписників просто Event Space). Поки що з ігор тут лише пост про
+// «Гучні перегони»; решта текстів загальні, бо згодом додадуться й інші ігри.
 const RACES_POSTS = [
   { ...byId.get("game-loud-races"), id: "races-game" },
-  { id: "races-start", section: "guides", title: "🚀 Як запустити гру", image: "site:start", buttons: BUTTONS["guide-start"], text: post(
-    "🚀 **ЯК ЗАПУСТИТИ «ГУЧНІ ПЕРЕГОНИ»**",
-    "Встановлювати нічого не треба, усе працює в браузері.",
-    steps("Зареєструйтеся на [funhost.app](https://funhost.app) і підтвердьте пошту.", "Підключіть ноутбук до телевізора чи проєктора.", "Відкрийте «Гучні перегони» й запустіть гру, на екрані з’явиться QR-код.", "Гості сканують код, вводять ім’я й дозволяють мікрофон. Акаунт і додатки їм не потрібні.", "Коли всі гонщики на екрані, натисніть «Старт» і кричіть!", "Після фінішу натисніть «Ще раз», і почнеться новий заїзд."),
-    "**Перевірити без гостей:** кнопка «+ Тестовий гонщик» додає гравця, який їде сам.",
-    "**Порада:** зробіть тестовий запуск на майданчику до приходу гостей і перевірте інтернет.", "#гайди") },
-  { id: "races-faq", section: "guides", title: "❓ Часті питання", image: "site:faq", buttons: BUTTONS["guide-faq"], text: post(
-    "❓ **ЧАСТІ ПИТАННЯ**",
-    "**Що потрібно гостям?**\nТільки телефон з браузером та інтернетом.",
-    "**Чи записується звук?**\nНі. Телефон лише вимірює гучність, аудіо нікуди не передається.",
-    "**Гонщик не їде. Що робити?**\nПеревірте, чи дозволено мікрофон у браузері, і відкрийте гру ще раз.",
-    "**Скільки гостей може грати?**\nДо 200 в одному заїзді. Для великої події зробіть тестовий запуск заздалегідь.",
-    "**Коли починається день доступу?**\nІз першого запуску гри, а не з моменту оплати. Далі діє 24 години.",
-    "**Чи можна повернути кошти?**\nТак, у випадках, описаних в «Умовах» на сайті. Якщо день доступу ще не запускали, повернемо повну суму.",
-    "Не знайшли відповіді? [Напишіть нам](https://t.me/rishnyak)", "#гайди") },
-  { id: "races-buy", section: "buy", title: "💳 Як купити", image: "site:buy-races", buttons: BUTTONS.buy, text: post(
-    "💳 **ЯК КУПИТИ ДОСТУП**",
-    "Оберіть, на скільки вам потрібні «Гучні перегони»:",
-    ...byId.get("buy").text.split("\n\n").slice(2)) },
+  { ...byId.get("guide-start"), id: "races-start", title: "🚀 Як запустити гру" },
+  { ...byId.get("guide-faq"), id: "races-faq" },
+  { ...byId.get("buy"), id: "races-buy", text: byId.get("buy").text.replace("всі ігри та помічники ведучого", "всі ігри Event Space") },
 ];
-const RACES_HEADERS = [["games", "🎮 ГРА"], ["guides", "⚙️ ЗАПУСК І ГАЙДИ"], ["buy", "💳 ДОСТУП"]];
+// Перші тексти цього каналу були лише про «Гучні перегони»: sha256 (16 знаків), щоб замінити їх, якщо їх не правили вручну.
+const RACES_OLD_TEXTS = { "races-start": "2c8d772af8cc008a", "races-faq": "5bb9019ce083965f", "races-buy": "10f15f1eac8af5c1" };
+const RACES_HEADERS = [["games", "🎮 ІГРИ"], ["guides", "⚙️ ЗАПУСК І ГАЙДИ"], ["buy", "💳 ДОСТУП"]];
 const RACES_NAV = withHeaders([...RACES_POSTS.map((p) => ({ ...postButton(p), half: false })), { id: "nav-site", label: "🌐 Відкрити сайт", postId: null, url: SITE, half: false }], (id) => RACES_POSTS.find((p) => p.id === id)?.section, RACES_HEADERS);
-const RACES_NAV_TEXT = post("📌 **НАВІГАЦІЯ EVENTSPACE 2.0**", "Натисніть кнопку, і канал перекине вас на потрібний пост.");
-const SEEDS = { main: { posts: POSTS, navText: NAV_TEXT, nav: NAV }, races: { posts: RACES_POSTS, navText: RACES_NAV_TEXT, nav: RACES_NAV, invites: true } };
+const SEED_VERSION = 3;
+const SEEDS = { main: { version: SEED_VERSION, posts: POSTS, navText: NAV_TEXT, nav: NAV }, races: { version: 4, posts: RACES_POSTS, navText: NAV_TEXT, nav: RACES_NAV, invites: true } };
 
 // Стара назва платформи в уже збережених текстах. Адреси funhost.app пишуться малими літерами, тож лишаються робочими.
 const renameBrand = (text) => text.replace(/FUN ?HOST/g, "EVENT SPACE").replace(/Fun ?Host/g, "Event Space");
 
-module.exports = { SEED_VERSION: 3, SEEDS, POSTS, NAV_TEXT, OLD_NAV_TEXT, renameBrand, withTry, postButton, withHeaders };
+module.exports = { SEED_VERSION, SEEDS, RACES_OLD_TEXTS, POSTS, NAV_TEXT, OLD_NAV_TEXT, renameBrand, withTry, postButton, withHeaders };
