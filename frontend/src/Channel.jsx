@@ -5,7 +5,7 @@ import { api } from './api'
 const CHANNELS = [['/api/admin/channel/races', 'EventSpace 2.0'], ['/api/admin/channel', 'Event Space']]
 const SECTIONS = [['games', 'Ігри'], ['helpers', 'Помічники ведучого'], ['dj', 'Для діджея'], ['guides', 'Запуск і гайди'], ['buy', 'Як купити'], ['other', 'Інше']]
 const GAMES = [['loud-races', 'Гучні перегони'], ['evening-quiz', 'Вікторина вечора'], ['catch-moment', 'Лови мить'], ['greetings-wall', 'Стіна вітань'], ['who-among-us', 'Хто серед нас'], ['yalynkobud', 'Ялинкобуд'], ['ceremony', 'Церемонія нагородження'], ['photo-tree', 'Ялинка гостей']]
-const PICTURES = [['offer', 'Комерційна пропозиція'], ['timing', 'Програма свята'], ['dj-songs', 'Замовлення пісень'], ['dj-timing', 'Програма для діджея'], ['dj-remote', 'Пульт для діджея'], ['start', 'Перша гра'], ['screen', 'Великий екран'], ['faq', 'Часті питання'], ['buy', 'Як купити'], ['buy-races', 'Як купити (Гучні перегони)']]
+const PICTURES = [['offer', 'Комерційна пропозиція'], ['timing', 'Програма свята'], ['dj-songs', 'Замовлення пісень'], ['dj-timing', 'Програма для діджея'], ['dj-remote', 'Пульт для діджея'], ['start', 'Перша гра'], ['screen', 'Великий екран'], ['faq', 'Часті питання'], ['buy', 'Як купити']]
 const STATE = { draft: 'ще не в каналі', changed: 'є неопубліковані зміни', published: 'у каналі' }
 const LINK = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g
 const BOLD = /\*\*([^*\n]+)\*\*/g
@@ -57,7 +57,10 @@ function Connect({ data, run, busy }) {
   const [ref, setRef] = useState('')
   const [open, setOpen] = useState(false)
   if (!data.botEnabled) return <p className="form-message error">Бота не налаштовано на цьому сервері (немає TELEGRAM_BOT_TOKEN), тож публікація недоступна. Тексти можна редагувати.</p>
-  if (data.channel && !open) return <p className="ch-connected">✓ Підключено: <strong>{data.channel.title}</strong> <button type="button" className="text-button" onClick={() => setOpen(true)}>Змінити канал</button></p>
+  if (data.channel && !open) return <p className="ch-connected">✓ Підключено: <strong>{data.channel.title}</strong> <button type="button" className="text-button" onClick={() => setOpen(true)}>Змінити канал</button>
+    {data.invite === 'ready' && <><br />✓ Після прив’язки Telegram бот запрошує людей у цей канал кнопкою «Підписатися». Кнопка з’являється, коли навігацію опубліковано.</>}
+    {data.invite === 'missing' && <><br /><span className="ch-invite">Бот ще не може запрошувати людей у цей канал. Дайте йому в Telegram право «Додавати підписників» і натисніть </span><button type="button" className="text-button" disabled={busy} onClick={() => run('/invite', { method: 'POST', body: {} }, 'Готово: бот запрошуватиме людей у канал.')}>Увімкнути запрошення</button></>}
+  </p>
   return (
     <form className="q-card" onSubmit={async (e) => {
       e.preventDefault()

@@ -525,13 +525,14 @@ model DjFeedback {
   @@index([pageId, createdAt])
 }
 
-// Telegram-канали Event Space (id = "main" — уся платформа, "races" — EventSpace 2.0, лише «Гучні перегони»): підключений канал і закріплена навігація.
+// Telegram-канали Event Space (id = "main" — уся платформа, "races" — другий, в адмінці EventSpace 2.0): підключений канал і закріплена навігація.
 // nav — JSON-список кнопок [{ id, label, postId, url, half, header }]; header — назва підрозділу (див. src/lib/channel.js).
 model TelegramChannel {
   id           String   @id @default("main")
   chatId       String?
   title        String   @default("")
   username     String   @default("")
+  inviteUrl    String   @default("") // запрошення в закритий канал, створене ботом
   navText      String
   nav          Json
   navMessageId Int?

@@ -1,11 +1,11 @@
 // Telegram-канали Event Space: пости й закріплена навігація з кнопками.
-// Каналів два, у кожного свої пости: main (уся платформа) і races (лише «Гучні перегони»).
+// Каналів два, у кожного свої пости: main (уся платформа) і races (EventSpace 2.0 в адмінці).
 // Бот має бути адміністратором каналу з правами публікувати й редагувати повідомлення.
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { z } = require("zod");
-const { SEED_VERSION, SEEDS, POSTS, NAV_TEXT, OLD_NAV_TEXT, renameBrand, withTry, postButton, withHeaders } = require("./channelSeed");
+const { SEED_VERSION, SEEDS, RACES_OLD_TEXTS, POSTS, NAV_TEXT, OLD_NAV_TEXT, renameBrand, withTry, postButton, withHeaders } = require("./channelSeed");
 
 const SECTIONS = ["games", "helpers", "dj", "guides", "buy", "other"];
 const CAPTION_MAX = 1024; // підпис до фото (обмеження Telegram, рахується вже без розмітки)
@@ -139,11 +139,24 @@ function createChannel({ prisma, bot, key: ID, inTurn }) {
     let channel = await prisma.telegramChannel.findUnique({ where: { id: ID } });
     if (!channel) {
       await prisma.channelPost.createMany({ data: seed.posts.map((p, i) => ({ ...p, channelId: ID, position: i })), skipDuplicates: true });
-      channel = await prisma.telegramChannel.upsert({ where: { id: ID }, create: { id: ID, navText: seed.navText, nav: seed.nav, seedVersion: SEED_VERSION }, update: {} });
+      channel = await prisma.telegramChannel.upsert({ where: { id: ID }, create: { id: ID, navText: seed.navText, nav: seed.nav, seedVersion: seed.version }, update: {} });
     }
-    if (ID !== "main") return channel; // оновлення готового вмісту нижче стосуються лише першого каналу
+    if (ID === "races") return channel.seedVersion < seed.version ? generalize(channel) : channel;
     if (channel.seedVersion < 2) channel = await upgrade(channel);
     return channel.seedVersion < SEED_VERSION ? rename(channel) : channel;
+  }
+
+  // Перші тексти другого каналу називали його «2.0» і були лише про одну гру. Тексти, правлені вручну, не чіпаємо.
+  async function generalize(channel) {
+    for (const p of await listPosts()) {
+      const fresh = seed.posts.find((s) => s.id === p.id);
+      const text = fresh && RACES_OLD_TEXTS[p.id]?.includes(sha(p.text)) ? fresh.text : p.text;
+      const image = p.image === "site:buy-races" ? "site:buy" : p.image;
+      if (text !== p.text || image !== p.image) await prisma.channelPost.update({ where: { id: p.id }, data: { text, image } });
+    }
+    const nav = channel.nav.map((b) => (b.id === "head-games" && b.label === "🎮 ГРА" ? { ...b, label: "🎮 ІГРИ" } : b));
+    await prisma.telegramChannel.updateMany({ where: { id: ID, seedVersion: channel.seedVersion }, data: { nav, navText: channel.navText.replace("EVENTSPACE 2.0", "EVENT SPACE"), seedVersion: seed.version } });
+    return prisma.telegramChannel.findUnique({ where: { id: ID } });
   }
 
   // Канал, заповнений першою версією: додаємо картинки, кнопки, пости для діджея й підрозділи.
@@ -185,6 +198,24 @@ function createChannel({ prisma, bot, key: ID, inTurn }) {
     if (!post || post.channelId !== ID) throw new ChannelError("Пост не знайдено", 404);
     return post;
   }
+  // Запрошення для людей, які щойно прив'язали Telegram. Кличемо лише в канал із SEEDS.invites, коли в ньому вже є навігація.
+  const inviteUrl = (channel) => (channel.username ? `https://t.me/${channel.username}` : channel.inviteUrl);
+  async function createInvite() {
+    const channel = await connected();
+    if (!seed.invites || inviteUrl(channel)) return;
+    const r = await bot.request("createChatInviteLink", { chat_id: channel.chatId, name: "Event Space: бот" });
+    if (!r.ok) throw /not enough rights|CHAT_ADMIN_REQUIRED|administrator/i.test(r.description || "") ? new ChannelError("Боту бракує права «Додавати підписників». Увімкніть його в Telegram: канал → Адміністратори → наш бот.", 409) : fail(r);
+    await prisma.telegramChannel.update({ where: { id: ID }, data: { inviteUrl: r.result.invite_link } });
+  }
+  async function inviteFor(userId) {
+    if (!seed.invites) return null;
+    let channel = await load();
+    if (!channel.chatId || !channel.navMessageId) return null;
+    const member = await bot.request("getChatMember", { chat_id: channel.chatId, user_id: Number(userId) });
+    if (member.ok && member.result.status !== "left") return null; // уже підписаний (або його вилучили)
+    if (!inviteUrl(channel)) { await createInvite(); channel = await load(); }
+    return { title: channel.title, url: inviteUrl(channel) };
+  }
   const navSig = (channel, posts) => sha(JSON.stringify([channel.navText, navKeyboard(channel, posts)]));
 
   async function snapshot() {
@@ -192,6 +223,7 @@ function createChannel({ prisma, bot, key: ID, inTurn }) {
     return {
       botEnabled: bot.enabled,
       channel: channel.chatId ? { title: channel.title, username: channel.username } : null,
+      invite: !seed.invites || !channel.chatId ? null : inviteUrl(channel) ? "ready" : "missing",
       navText: channel.navText, nav: channel.nav,
       navState: !channel.navMessageId ? "draft" : channel.navSig === navSig(channel, posts) ? "published" : "changed",
       navUrl: postUrl(channel, channel.navMessageId),
@@ -232,10 +264,12 @@ function createChannel({ prisma, bot, key: ID, inTurn }) {
       const data = { chatId, title: chat.result.title || "", username: chat.result.username || "" };
       if (old.chatId && old.chatId !== chatId) {
         // Інший канал: старі повідомлення лишаються в старому, тут усе публікуємо заново.
-        Object.assign(data, { navMessageId: null, navSig: "" });
+        Object.assign(data, { navMessageId: null, navSig: "", inviteUrl: "" });
         await prisma.channelPost.updateMany({ where: { channelId: ID }, data: { messageId: null, publishedSig: "", publishedImage: "" } });
       }
       await prisma.telegramChannel.update({ where: { id: ID }, data });
+      // Без права запрошувати канал усе одно працює; в адмінці буде підказка.
+      try { await createInvite(); } catch (e) { console.error("telegram invite", e.message); }
     });
   }
 
@@ -371,7 +405,7 @@ function createChannel({ prisma, bot, key: ID, inTurn }) {
 
   const getPhoto = async (id) => (await findPost(id)).photo || null;
 
-  return { snapshot, connect, chatId: async () => (await load()).chatId, publishNav, publishPost, savePost, deletePost, saveNav, getPhoto };
+  return { snapshot, connect, createInvite, inviteFor, chatId: async () => (await load()).chatId, publishNav, publishPost, savePost, deletePost, saveNav, getPhoto };
 }
 
 module.exports = { NAV_CALLBACK, createChannels, postKeyboard, ChannelError, postSchema, navSchema, toHtml, plainLength, navKeyboard, parseChannelRef };

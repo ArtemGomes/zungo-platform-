@@ -22,6 +22,7 @@ function createChannelRouter({ prisma, jwtSecret, admins, channel }) {
 
   router.get("/", (req, res) => reply(res));
   router.post("/connect", async (req, res) => { await channel.connect(req.body?.ref); await reply(res); });
+  router.post("/invite", async (req, res) => { await channel.createInvite(); await reply(res); });
   router.put("/nav", async (req, res) => { await channel.saveNav(parse(navSchema, req.body)); await reply(res); });
   router.post("/nav/publish", async (req, res) => reply(res, await channel.publishNav()));
   router.post("/posts", async (req, res) => { const savedId = await channel.savePost(null, parse(postSchema, req.body)); await reply(res, { savedId }); });
