@@ -1,6 +1,7 @@
 // «Лови мить»: ведучий вмикає пісню, у ній звучить слово-підказка (вино, руки вгору, діджей…),
 // і гості мають швидко зняти селфі на цю тему. Фото з'являються на великому екрані по порядку надходження,
-// ведучий вручну відмічає, чиє фото не підходить, — ці гравці вибувають. Наприкінці — галерея вечора й приз глядацьких симпатій.
+// Два варіанти на вибір ведучого (elim): none — ніхто не вибуває, усі грають до кінця; last — вибуває той, хто надіслав фото
+// останнім або не встиг (ведучий бачить це перед кінцем раунду й може змінити). Наприкінці — галерея вечора й приз глядацьких симпатій.
 // Усе спільне (кімнати, доступ, демо, вебсокет) робить ../engine.js.
 // Режим «photo» («Повтори фото»): гості повторюють фото-приклад ведучого; уся його логіка в ./repeat.js.
 // Фото живуть лише в пам'яті сервера (не в базі й не на диску) і видаляються через добу.
@@ -47,7 +48,7 @@ function cleanSettings(raw) {
   return {
     secs: SECS_CHOICES.includes(Number(s.secs)) ? Number(s.secs) : 30,
     maxPlayers: cap >= CAP_MIN && cap <= CAP_MAX ? cap : 100,      // скільки гостей можуть зайти в кімнату
-    elim: s.elim === "manual" ? "manual" : "last",                   // last: останнє фото вибуває саме (ведучий може змінити); manual: лише хто не встиг
+    elim: s.elim === "last" ? "last" : "none",                       // last: вибуває останній або хто не встиг; none: усі грають до кінця
     mode,
     triggers,
     // Лише для режиму «photo»: назва на екрані, час на раунд (0 — без таймера), перевірка фото перед показом.
@@ -77,16 +78,31 @@ const players = (r) => [...r.players.values()];
 const alive = (r) => players(r).filter((p) => p.alive);
 const roundShots = (r) => r.shots.filter((s) => s.round === r.round && alive(r).some((p) => p.id === s.pid)).sort((a, b) => a.order - b.order);
 
+const isFree = (r) => (r.phase === "final" && r.free != null ? r.free : r.settings.elim !== "last");   // ніхто не вибуває
+// Хто грає цей раунд: без вибування гість міг просто піти з вечора, тож на відключених не чекаємо.
+const inRound = (r) => (isFree(r) ? alive(r).filter((p) => p.ws || (p.shot && p.shot.round === r.round)) : alive(r));
+
+function endShoot(r) {
+  if (!isFree(r)) return startJudge(r);
+  r.out = new Set(); r.lastOut = [];
+  toWait(r);
+}
+// Завдання йдуть по черзі, після останнього знову перше; listDone підказує ведучому, що список зіграно.
+function toWait(r) {
+  const n = r.settings.triggers.length;
+  r.played = trigView(r); r.listDone = r.trig != null && r.trig === n - 1;
+  r.phase = "wait"; r.trig = r.trig == null ? first(r) : (r.trig + 1) % n;
+}
 function startJudge(r) {
   r.phase = "judge";
   const have = new Set(roundShots(r).map((s) => s.pid));
   r.out = new Set(alive(r).filter((p) => !have.has(p.id)).map((p) => p.id));   // хто не встиг — вибуває, але ведучий може помилувати
   // Режим «останній вибуває»: якщо встигли всі, вибуває той, хто надіслав фото останнім (ведучий може змінити).
   const rs = roundShots(r);
-  if (r.settings.elim === "last" && r.out.size === 0 && rs.length > 1) r.out.add(rs[rs.length - 1].pid);
+  if (r.out.size === 0 && rs.length > 1) r.out.add(rs[rs.length - 1].pid);
 }
 function finish(r) {
-  r.phase = "final"; r.fav = null;
+  r.free = isFree(r); r.phase = "final"; r.fav = null;
 }
 function confirm(r) {
   const out = alive(r).filter((p) => r.out.has(p.id));
@@ -96,20 +112,23 @@ function confirm(r) {
   for (const p of drop) p.alive = false;
   r.lastOut = drop.map((p) => p.name);
   if (alive(r).length <= 1) return finish(r);
-  r.phase = "wait"; r.trig = r.trig == null ? first(r) : (r.trig + 1) % r.settings.triggers.length;   // завдання йдуть по черзі, після останнього знову перше
+  toWait(r);
 }
 const first = (r) => (r.settings.triggers.length ? 0 : null);
 function newRound(r, i) {
-  if (alive(r).length < 2) return finish(r);
-  r.round += 1; r.phase = "listen"; r.endAt = 0; r.out = new Set(); r.lastOut = [];
+  if (!isFree(r) && alive(r).length < 2) return finish(r);
+  r.round += 1; r.endAt = 0; r.out = new Set(); r.lastOut = []; r.listDone = false;
   if (Number.isInteger(i) && r.settings.triggers[i]) r.trig = i;   // інакше те, що далі за чергою
   if (r.trig == null) r.trig = first(r);
   for (const p of players(r)) p.result = "";
+  // Завдання видно одразу, тож знімаємо відразу. Лише з піснею ведучий чекає на слово й дає сигнал сам.
+  if (r.settings.mode === "song") r.phase = "listen"; else shoot(r);
 }
+function shoot(r) { r.phase = "shoot"; r.endAt = Date.now() + r.settings.secs * 1000; }
 
 function restart(r) {
   dropPhotos(r);
-  r.phase = "lobby"; r.round = 0; r.seq = 0; r.trig = first(r); r.fav = null; r.out = new Set(); r.lastOut = [];
+  r.phase = "lobby"; r.round = 0; r.seq = 0; r.trig = first(r); r.fav = null; r.out = new Set(); r.lastOut = []; r.free = null; r.played = null; r.listDone = false;
   for (const p of players(r)) { p.alive = true; p.shot = null; p.result = ""; }
 }
 
@@ -135,8 +154,8 @@ module.exports = {
   // Що телефон може дізнатися до входу: від режиму залежить, що просити на першому екрані.
   publicInfo: (r) => ({ mode: r.settings.mode, title: r.settings.title }),
   hasExample: (r, id) => r.rp.list.includes(id),
-  createState: (extra) => { const settings = (extra && extra.settings) || cleanSettings(); return { settings, cap: settings.maxPlayers, phase: "lobby", round: 0, endAt: 0, trig: settings.triggers.length ? 0 : null, out: new Set(), lastOut: [], shots: [], seq: 0, fav: null, rp: repeat.createState(extra) }; },
-  createPlayer: (r) => ({ alive: r.phase === "lobby", shot: null, result: "", note: "", noteUntil: 0 }),
+  createState: (extra) => { const settings = (extra && extra.settings) || cleanSettings(); return { settings, cap: settings.maxPlayers, phase: "lobby", round: 0, endAt: 0, trig: settings.triggers.length ? 0 : null, out: new Set(), lastOut: [], free: null, played: null, listDone: false, shots: [], seq: 0, fav: null, rp: repeat.createState(extra) }; },
+  createPlayer: (r) => ({ alive: r.phase === "lobby" || (r.phase !== "final" && isFree(r)), shot: null, result: "", note: "", noteUntil: 0 }),
   stage: (r) => (r.phase === "lobby" ? "wait" : r.phase === "final" ? "end" : "play"),
   guestOver: (r, p) => !isPhoto(r) && !p.alive,   // вибув: далі лише дивиться
   joinedInfo: (r) => ({ phase: r.phase }),
@@ -167,13 +186,19 @@ module.exports = {
       }
       r.cap = r.settings.maxPlayers;
       if (r.trig == null || !r.settings.triggers[r.trig] || was.mode !== r.settings.mode) r.trig = first(r);
+      if (r.phase === "listen" && r.settings.mode !== "song") shoot(r);   // без пісні чекати на слово немає чого
+      // Перемкнули на «ніхто не вибуває» посеред гри: усі повертаються.
+      if (was.elim !== r.settings.elim && isFree(r) && r.phase !== "final") {
+        for (const p of players(r)) p.alive = true;
+        if (r.phase === "judge") endShoot(r);
+      }
       return;
     }
     if (isPhoto(r)) { repeat.onHostMessage(r, m); for (const p of players(r)) p.alive = true; return; }
     if (t === "trig") { if (r.phase === "listen" || r.phase === "shoot" || r.phase === "wait" || r.phase === "lobby") { if (Number.isInteger(m.i) && r.settings.triggers[m.i]) r.trig = m.i; } return; }
     if (t === "newround" && (r.phase === "lobby" || r.phase === "wait")) return newRound(r, m.i);
-    if (t === "go" && r.phase === "listen") { r.phase = "shoot"; r.endAt = Date.now() + r.settings.secs * 1000; return; }
-    if (t === "endshoot" && r.phase === "shoot") return startJudge(r);
+    if (t === "go" && r.phase === "listen") return shoot(r);
+    if (t === "endshoot" && r.phase === "shoot") return endShoot(r);
     if (t === "toggle" && r.phase === "judge" && typeof m.pid === "string") {
       const p = r.players.get(m.pid);
       if (p && p.alive) { if (r.out.has(m.pid)) r.out.delete(m.pid); else r.out.add(m.pid); }
@@ -189,9 +214,9 @@ module.exports = {
   tick(r, now) {
     if (isPhoto(r)) { repeat.tick(r, now); return false; }
     if (r.phase === "shoot") {
-      const a = alive(r);
+      const a = inRound(r);
       const got = a.filter((p) => p.shot && p.shot.round === r.round).length;
-      if (now >= r.endAt || (a.length && got >= a.length)) startJudge(r);
+      if (now >= r.endAt || (a.length && got >= a.length)) endShoot(r);
     }
     return false;
   },
@@ -204,13 +229,14 @@ module.exports = {
       left: r.phase === "shoot" ? Math.max(0, Math.ceil((r.endAt - now) / 1000)) : 0, secs: r.settings.secs,
       count: all.filter((p) => p.ws).length, registered: all.length,
       alive: a.map((p) => ({ id: p.id, name: p.name, hue: p.hue, on: Boolean(p.ws) })),
-      lastOut: r.lastOut,
+      lastOut: r.lastOut, free: isFree(r),
     };
+    if (r.phase === "wait") { st.listDone = Boolean(r.listDone); if (st.free) { st.played = r.played || null; st.shots = roundShots(r).map((s) => shotView(r, s)); } }
     if (r.phase === "lobby") st.lobby = all.map((p) => ({ id: p.id, name: p.name, hue: p.hue, on: Boolean(p.ws) }));
     if (r.phase === "shoot") {
       const rs = roundShots(r);
-      st.slots = a.map((_, i) => (rs[i] ? shotView(r, rs[i]) : null));
-      st.waiting = a.filter((p) => !(p.shot && p.shot.round === r.round)).map((p) => p.name);
+      st.slots = inRound(r).map((_, i) => (rs[i] ? shotView(r, rs[i]) : null));
+      st.waiting = inRound(r).filter((p) => !(p.shot && p.shot.round === r.round)).map((p) => p.name);
     }
     if (r.phase === "judge") {
       const rs = roundShots(r), by = new Map(rs.map((s) => [s.pid, s]));
@@ -221,7 +247,7 @@ module.exports = {
     }
     if (r.phase === "final") {
       const win = a.map((p) => { const mine = r.shots.filter((s) => s.pid === p.id); const last = mine[mine.length - 1]; return { id: p.id, name: p.name, shot: last ? shotView(r, last) : null }; });
-      st.winners = win;
+      st.winners = st.free ? [] : win;
       st.gallery = r.shots.map((s) => shotView(r, s));
       st.fav = r.fav;
     }
@@ -246,7 +272,7 @@ module.exports = {
       phase: r.phase, round: r.round, alive: p.alive, secs: r.settings.secs,
       left: r.phase === "shoot" ? Math.max(0, Math.ceil((r.endAt - now) / 1000)) : 0,
       sent: Boolean(mine), result: p.result,
-      winner: r.phase === "final" && p.alive,
+      free: isFree(r), winner: r.phase === "final" && !isFree(r) && p.alive,
       fav: Boolean(fav && fav.pid === p.id),
       left_players: alive(r).length,
       note: now < p.noteUntil ? p.note : "",

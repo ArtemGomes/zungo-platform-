@@ -138,7 +138,7 @@ window.Repeat = (function () {
       const box = el('div'); box.id = 'lobby';
       const l = el('div', 'l'), q = el('div', 'qrbox'); q.innerHTML = '<div id="qr"></div>'; l.append(q, el('div', 'code', m.room), el('div', 'hint')); l.lastChild.id = 'link';
       const r = el('div', 'r'), ul = el('ul', 'steps'); r.append(el('h1', '', name()));
-      ['Наведи камеру на QR-код і підпишися: ім’я, стіл або будь-що', 'Подивися на фото-приклад', 'Збери компанію, зніми таке саме й надішли на екран'].forEach((t, i) => { const li = el('li'); li.append(el('b', '', String(i + 1)), el('span', '', t)); ul.append(li); });
+      ['Наведи камеру на QR-код і підпишися: ім’я, стіл або будь-що', 'Дозволь камеру, і ти в грі', 'З’явилося фото-приклад? Збери компанію й одразу знімай таке саме!'].forEach((t, i) => { const li = el('li'); li.append(el('b', '', String(i + 1)), el('span', '', t)); ul.append(li); });
       r.append(ul); if (!m.list.length) r.append(el('div', 'target', 'Додайте хоча б одне фото-приклад у налаштуваннях'));
       const live = m.guests.filter((g) => g.on); r.append(el('div', 'sub', live.length ? 'Уже з нами: ' + live.length : 'Чекаємо перших гостей')); r.append(chips(m.guests.slice(0, 40)));
       box.append(l, r); v.append(box); paintQr(); return;
