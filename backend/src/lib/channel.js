@@ -1,12 +1,12 @@
-// Закритий Telegram-канал Event Space: пости й закріплена навігація з кнопками.
+// Telegram-канали Event Space: пости й закріплена навігація з кнопками.
+// Каналів два, у кожного свої пости: main (уся платформа) і races (лише «Гучні перегони»).
 // Бот має бути адміністратором каналу з правами публікувати й редагувати повідомлення.
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { z } = require("zod");
-const { SEED_VERSION, POSTS, NAV_TEXT, OLD_NAV_TEXT, NAV, renameBrand, withTry, postButton, withHeaders } = require("./channelSeed");
+const { SEED_VERSION, SEEDS, POSTS, NAV_TEXT, OLD_NAV_TEXT, renameBrand, withTry, postButton, withHeaders } = require("./channelSeed");
 
-const ID = "main";
 const SECTIONS = ["games", "helpers", "dj", "guides", "buy", "other"];
 const CAPTION_MAX = 1024; // підпис до фото (обмеження Telegram, рахується вже без розмітки)
 const TEXT_MAX = 4096;
@@ -120,17 +120,28 @@ function imageFile(image) {
   return PUBLIC_DIRS.map((d) => path.join(d, file)).find((f) => fs.existsSync(f)) || null;
 }
 
-function createChannel({ prisma, bot }) {
-  // Усі звернення до каналу йдуть по черзі: подвійний клік не створить другий пост.
+// Усі звернення до каналів йдуть по черзі: подвійний клік не створить другий пост,
+// а той самий канал не підключиться двічі.
+function createQueue() {
   let queue = Promise.resolve();
-  const inTurn = (fn) => { const run = queue.then(fn); queue = run.catch(() => {}); return run; };
+  return (fn) => { const run = queue.then(fn); queue = run.catch(() => {}); return run; };
+}
+
+function createChannels({ prisma, bot }) {
+  const inTurn = createQueue();
+  return Object.fromEntries(Object.keys(SEEDS).map((key) => [key, createChannel({ prisma, bot, key, inTurn })]));
+}
+
+function createChannel({ prisma, bot, key: ID, inTurn }) {
+  const seed = SEEDS[ID];
 
   async function load() {
     let channel = await prisma.telegramChannel.findUnique({ where: { id: ID } });
     if (!channel) {
-      await prisma.channelPost.createMany({ data: POSTS.map((p, i) => ({ ...p, position: i })), skipDuplicates: true });
-      channel = await prisma.telegramChannel.upsert({ where: { id: ID }, create: { id: ID, navText: NAV_TEXT, nav: NAV, seedVersion: SEED_VERSION }, update: {} });
+      await prisma.channelPost.createMany({ data: seed.posts.map((p, i) => ({ ...p, channelId: ID, position: i })), skipDuplicates: true });
+      channel = await prisma.telegramChannel.upsert({ where: { id: ID }, create: { id: ID, navText: seed.navText, nav: seed.nav, seedVersion: SEED_VERSION }, update: {} });
     }
+    if (ID !== "main") return channel; // оновлення готового вмісту нижче стосуються лише першого каналу
     if (channel.seedVersion < 2) channel = await upgrade(channel);
     return channel.seedVersion < SEED_VERSION ? rename(channel) : channel;
   }
@@ -167,7 +178,13 @@ function createChannel({ prisma, bot }) {
     await prisma.telegramChannel.updateMany({ where: { id: ID, seedVersion: channel.seedVersion }, data: { nav: channel.nav.map(label), navText: renameBrand(channel.navText), seedVersion: SEED_VERSION } });
     return prisma.telegramChannel.findUnique({ where: { id: ID } });
   }
-  const listPosts = () => prisma.channelPost.findMany({ orderBy: [{ position: "asc" }, { createdAt: "asc" }], omit: { photo: true } });
+  const listPosts = () => prisma.channelPost.findMany({ where: { channelId: ID }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], omit: { photo: true } });
+  // Пост іншого каналу звідси не видно й не змінити.
+  async function findPost(id, options = {}) {
+    const post = await prisma.channelPost.findUnique({ where: { id }, ...options });
+    if (!post || post.channelId !== ID) throw new ChannelError("Пост не знайдено", 404);
+    return post;
+  }
   const navSig = (channel, posts) => sha(JSON.stringify([channel.navText, navKeyboard(channel, posts)]));
 
   async function snapshot() {
@@ -211,11 +228,12 @@ function createChannel({ prisma, bot }) {
     if (m.status !== "administrator" || !m.can_post_messages || !m.can_edit_messages) throw new ChannelError("Зробіть бота адміністратором каналу й дозвольте публікувати та редагувати повідомлення.", 409);
     return inTurn(async () => {
       const old = await load(), chatId = String(chat.result.id);
+      if (await prisma.telegramChannel.findFirst({ where: { chatId, id: { not: ID } } })) throw new ChannelError("Цей канал уже підключено на сусідній вкладці. Вставте посилання з іншого каналу.", 409);
       const data = { chatId, title: chat.result.title || "", username: chat.result.username || "" };
       if (old.chatId && old.chatId !== chatId) {
         // Інший канал: старі повідомлення лишаються в старому, тут усе публікуємо заново.
         Object.assign(data, { navMessageId: null, navSig: "" });
-        await prisma.channelPost.updateMany({ data: { messageId: null, publishedSig: "", publishedImage: "" } });
+        await prisma.channelPost.updateMany({ where: { channelId: ID }, data: { messageId: null, publishedSig: "", publishedImage: "" } });
       }
       await prisma.telegramChannel.update({ where: { id: ID }, data });
     });
@@ -265,8 +283,7 @@ function createChannel({ prisma, bot }) {
   // bulk: публікуємо багато постів поспіль, навігацію сторінка оновить один раз наприкінці.
   const publishPost = (id, { bulk = false } = {}) => inTurn(async () => {
     const channel = await connected();
-    const post = await prisma.channelPost.findUnique({ where: { id } });
-    if (!post) throw new ChannelError("Пост не знайдено", 404);
+    const post = await findPost(id);
     checkLength(post.text, post.image);
     const html = toHtml(post.text), chat_id = channel.chatId, sig = postSig(channel, post);
     const reply_markup = { inline_keyboard: postKeyboard(channel, post) };
@@ -313,13 +330,12 @@ function createChannel({ prisma, bot }) {
   const savePost = (id, input) => inTurn(async () => {
     const channel = await load();
     if (id) {
-      const old = await prisma.channelPost.findUnique({ where: { id } });
-      if (!old) throw new ChannelError("Пост не знайдено", 404);
+      const old = await findPost(id);
       await prisma.channelPost.update({ where: { id }, data: fields(input, old) });
       return id;
     }
     const posts = await listPosts();
-    const post = await prisma.channelPost.create({ data: { ...fields(input), position: posts.reduce((m, p) => Math.max(m, p.position + 1), 0) } });
+    const post = await prisma.channelPost.create({ data: { ...fields(input), channelId: ID, position: posts.reduce((m, p) => Math.max(m, p.position + 1), 0) } });
     // Кнопку на новий пост ставимо після останньої кнопки того ж розділу.
     const nav = [...channel.nav], section = new Map(posts.map((p) => [p.id, p.section]));
     let at = nav.findLastIndex((b) => b.postId && section.get(b.postId) === post.section);
@@ -331,8 +347,7 @@ function createChannel({ prisma, bot }) {
 
   const deletePost = (id) => inTurn(async () => {
     const channel = await load();
-    const post = await prisma.channelPost.findUnique({ where: { id }, omit: { photo: true } });
-    if (!post) throw new ChannelError("Пост не знайдено", 404);
+    const post = await findPost(id, { omit: { photo: true } });
     let warning;
     if (post.messageId && channel.chatId) {
       const r = await tg("deleteMessage", { chat_id: channel.chatId, message_id: post.messageId });
@@ -354,9 +369,9 @@ function createChannel({ prisma, bot }) {
     await prisma.telegramChannel.update({ where: { id: ID }, data: { navText, nav: nav.map((b) => ({ ...b, postId: b.header ? null : b.postId, url: b.header || b.postId ? "" : b.url })) } });
   });
 
-  const getPhoto = async (id) => (await prisma.channelPost.findUnique({ where: { id }, select: { photo: true } }))?.photo || null;
+  const getPhoto = async (id) => (await findPost(id)).photo || null;
 
-  return { snapshot, connect, isConnected: async () => Boolean((await load()).chatId), publishNav, publishPost, savePost, deletePost, saveNav, getPhoto };
+  return { snapshot, connect, chatId: async () => (await load()).chatId, publishNav, publishPost, savePost, deletePost, saveNav, getPhoto };
 }
 
-module.exports = { NAV_CALLBACK, createChannel, postKeyboard, ChannelError, postSchema, navSchema, toHtml, plainLength, navKeyboard, parseChannelRef };
+module.exports = { NAV_CALLBACK, createChannels, postKeyboard, ChannelError, postSchema, navSchema, toHtml, plainLength, navKeyboard, parseChannelRef };

@@ -1,4 +1,4 @@
-// Адмінка → «Телеграм-канал»: пости й закріплена навігація закритого каналу Event Space.
+// Адмінка → «Телеграм-канали»: пости й закріплена навігація одного з каналів (для кожного каналу свій екземпляр).
 const express = require("express");
 const { createRequireAuth } = require("../middleware/requireAuth");
 const { isAdmin } = require("../lib/access");
