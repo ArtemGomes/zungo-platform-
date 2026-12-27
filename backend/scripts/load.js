@@ -64,7 +64,7 @@ async function room(game, host) {
   const guests = Math.min(GUESTS, game === "photo-tree" ? 100 : 200);
   for (let i = 0; i < guests; i++) {
     const ws = socket(game, null, (m) => { if (m.t === "joined") stats.joined++; if (m.t === "me") ws.me = m; });
-    ws.on("open", () => ws.tx({ t: "join", room: h.id, name: `Гість ${i}`, ...(game === "who-among-us" && { photo: SMALL, fact: `Факт ${i}` }) }));
+    ws.on("open", () => ws.tx({ t: "join", room: h.id, name: `Гість ${i}`, ...(game === "who-among-us" && { fact: `Факт ${i}` }) }));
     socks.push(ws);
     if (i % 25 === 24) await sleep(30);
   }
@@ -76,7 +76,7 @@ async function room(game, host) {
     if (game === "yalynkobud") { hs({ t: "start" }); g.forEach((w) => every(200, () => w.tx({ t: "tap", n: 1 }))); }
     if (game === "evening-quiz") { hs({ t: "start" }); every(1500, () => { hs({ t: "next" }); }); every(1000, () => g.forEach((w) => { if (w.me?.phase === "question" && w.me.answer === -1 && Math.random() < 0.4) w.tx({ t: "ans", qi: w.me.qi, a: Math.floor(Math.random() * 4) }); })); }
     if (game === "greetings-wall") every(150, () => some().tx({ t: "greet", name: "Гість", text: `Вітаю ${Math.random()}` }));
-    if (game === "who-among-us") { hs({ t: "round" }); every(3000, () => hs({ t: "ask", q: "Є кіт?" })); every(1000, () => g.forEach((w) => { if (w.me?.q && w.me.ans == null) w.tx({ t: "ans", yes: Math.random() < 0.9 }); })); }
+    if (game === "who-among-us") { hs({ t: "round" }); every(5000, () => hs({ t: "round" })); every(1000, () => g.forEach((w) => { const o = w.me?.options; if (o && !w.me.pick) w.tx({ t: "pick", key: o[Math.floor(Math.random() * o.length)].key }); })); }
     if (game === "photo-tree") every(300, () => some().tx({ t: "photo", photo: SMALL, big: jpeg(60) }));
     if (game === "catch-moment") { const step = () => { hs({ t: "newround", i: 0 }); hs({ t: "go" }); }; step(); every(300, () => some().tx({ t: "shot", photo: SMALL })); }
   };
