@@ -265,29 +265,25 @@ window.PULT = (function () {
 
   /* ======== Хто серед нас ======== */
   const who = (s, ui, x) => {
-    const alive = s.wall.filter((w) => w.on).length, left = (ui.questions || []).filter((q) => !s.done.includes(q)), src = (p) => (p ? '/api/event-guests/photo/' + p : null), lobby = s.phase === 'lobby';
-    const top = { lobby: ['У грі: ' + s.online, s.note || (s.online < 3 ? 'Потрібно щонайменше троє гостей.' : 'Можна загадувати.')], fact: [s.asked ? 'Під підозрою: ' + alive : 'Раунд ' + s.round, s.note || (s.stat ? '«Так» відповіли ' + s.stat.yes + '%. ' : '') + 'Факт: «' + s.fact + '»'], question: [s.left + ' с', 'Відповіли ' + s.answered + ' з ' + s.online + '. ' + s.q],
-      dim: [s.stat && s.stat.out ? 'Згасло облич: ' + s.stat.out : 'Усі лишаються', '«Так» відповіли ' + (s.stat ? s.stat.yes : 0) + '%'], final: ['Фінал, ' + s.left + ' с', 'Гості голосують на телефонах.'], drum: ['І це…', 'Зараз екран розкриє відповідь.'], reveal: [s.result ? 'Це ' + s.result.name : '', s.result ? (s.result.count ? 'Вгадали: ' + s.result.count + ' із ' + s.result.bets : 'Ніхто не вгадав') : ''], board: ['Рейтинг на екрані', ''] }[s.phase];
-    const toFinal = alive <= s.finalists && s.asked > 0;
-    const main = { lobby: { text: 'Загадати гостя', off: s.online < 3, go: () => x.send({ t: 'round' }) }, fact: toFinal ? { text: 'Фінал', go: () => x.send({ t: 'final' }) } : { text: 'Наступне запитання', off: !left.length, go: () => x.send({ t: 'ask', q: left[0] }) }, question: { text: 'Завершити відповіді', go: () => x.send({ t: 'close' }) }, final: { text: 'Розкрити', go: () => x.send({ t: 'closefinal' }) }, reveal: { text: 'Показати рейтинг', go: () => x.send({ t: 'board' }) }, board: { text: 'Загадати наступного', go: () => x.send({ t: 'round' }) } }[s.phase] || null;
+    const lobby = s.phase === 'lobby', quote = '«' + s.fact + '»', r = s.result, round = () => x.send({ t: 'round' }), board = () => x.send({ t: 'board' }), again = () => x.ask('Обнулити бали й показувати факти заново?', () => x.send({ t: 'reset' }));
+    const top = { lobby: ['У грі: ' + s.online, s.note || (s.online < 3 ? 'Потрібно щонайменше троє гостей.' : 'Можна починати.')], pick: ['Чий це факт?', quote], fact: [s.left + ' с', 'Відповіли ' + s.answered + ' з ' + s.voters + '. ' + quote], drum: ['І це…', 'Зараз екран розкриє відповідь.'],
+      reveal: [r ? 'Це ' + r.name : '', r ? (r.count ? 'Вгадали ' + r.count + ' із ' + r.total + '. ' : 'Ніхто не вгадав. ') + quote : ''], board: ['Рейтинг на екрані', s.note] }[s.phase] || ['', ''];
+    const main = { lobby: { text: s.round ? 'Наступний факт' : 'Почати гру', off: s.online < 3, go: round }, fact: { text: 'Завершити відповіді', go: () => x.send({ t: 'close' }) }, reveal: s.factsLeft ? { text: 'Наступний факт', go: round } : { text: 'Показати рейтинг', go: board }, board: s.factsLeft ? { text: 'Наступний факт', go: round } : { text: 'Почати спочатку', skip: true, go: again } }[s.phase] || null;
     const kick = (p) => x.ask(REMOVE(p.name), () => (x.laptop ? x.cmd('kick', { key: p.key }) : x.send({ t: 'kick', key: p.key })));
     return {
       main,
-      side: [s.phase === 'fact' && s.asked > 0 && !toFinal && { text: 'Одразу фінал', go: () => x.send({ t: 'final' }) }, s.phase === 'reveal' && { text: 'Загадати наступного', go: () => x.send({ t: 'round' }) },
-        ['fact', 'question', 'final'].includes(s.phase) && { text: 'Скасувати раунд', go: () => x.ask('Скасувати цей раунд?', () => x.send({ t: 'cancel' })) }],
+      side: [s.phase === 'fact' && { text: 'Інший факт', go: () => x.send({ t: 'skip' }) }, s.phase === 'fact' && { text: 'Зупинити', go: () => x.ask('Прибрати цей факт і повернутися до QR-коду?', () => x.send({ t: 'cancel' })) },
+        s.phase === 'reveal' && s.factsLeft > 0 && { text: 'Показати рейтинг', go: board }, (s.phase === 'reveal' || s.phase === 'board') && { text: 'Показати QR-код', go: () => x.send({ t: 'cancel' }) }],
       tabs: [
         { id: 'game', name: 'Гра', blocks: [now(top[0], top[1]),
-          s.phase === 'fact' && { id: 'own', build: () => { const f = h('form', 'line'), i = h('input'), b = key('Поставити'); b.type = 'submit'; i.maxLength = 120; i.placeholder = 'Своє запитання'; i.setAttribute('aria-label', 'Своє запитання'); f.append(i, b); f.onsubmit = (e) => { e.preventDefault(); const q = i.value.trim(); if (q) { x.send({ t: 'ask', q }); i.value = ''; i.blur(); } }; return f; } },
-          s.phase === 'fact' && { id: 'qs', data: left, build: () => { const g = h('div', 'pick ask'); left.forEach((q) => { const b = h('button'); b.type = 'button'; b.append(h('span', '', q)); b.onclick = () => x.send({ t: 'ask', q }); g.append(b); }); return left.length ? sec('Або оберіть запитання', g) : h('p', 'hint', 'Запитання цього набору закінчились. Оберіть інший набір у налаштуваннях або напишіть своє.'); } },
-          s.phase === 'board' && s.top && { id: 'top', data: s.top, build: () => { const ol = h('ol', 'rows'); s.top.forEach((p, i) => { const li = h('li'); li.append(h('span', 'place', i + 1), photo(src(p.photo), p.name), h('span', 't', p.name), h('span', 'num', p.score)); ol.append(li); }); return sec('Найуважніші гості', ol); } }] },
-        { id: 'people', name: 'Гості', n: s.wall.length, blocks: [
-          people(s.wall.map((w) => ({ key: w.key, name: w.name, photo: src(w.photo) })), lobby ? kick : null),
-          !lobby && hint('ph', 'Прибрати гостя можна між раундами.'),
+          hint('left', 'Фактів, яких ще не показували: ' + s.factsLeft + '.'),
+          s.phase === 'board' && s.top && { id: 'top', data: s.top, build: () => { const ol = h('ol', 'rows'); s.top.forEach((p, i) => { const li = h('li'); li.append(h('span', 'place', i + 1), h('span', 't', p.name), h('span', 'num', p.score)); ol.append(li); }); return sec('Хто найкраще знає гостей', ol); } }] },
+        { id: 'people', name: 'Гості', n: s.online, blocks: [
+          lobby && people(s.wall.map((w) => ({ key: w.key, name: w.name, photo: null })), kick),
+          !lobby && hint('ph', 'Список гостей видно, коли на екрані QR-код. Там можна прибрати гостя.'),
           lobby && !s.event && button('bot', 'Додати тестових гостей', () => x.send({ t: 'bot', n: 12 })), lobby && !s.event && button('nobots', 'Прибрати тестових', () => x.send({ t: 'nobots' }))] },
-        { id: 'set', name: 'Налаштування', blocks: [
-          (ui.sets || []).length > 0 && { id: 'sets', data: [ui.sets, ui.set, x.laptop], build: () => { const sl = h('select'); sl.disabled = !x.laptop; ui.sets.forEach((p) => { const o = h('option', '', p.title); o.value = p.id; o.selected = p.id === ui.set; sl.append(o); }); sl.onchange = () => { x.cmd('set', { v: sl.value }); sl.blur(); }; return field('Набір запитань', sl); } },
-          hint('seth', 'Свої набори створюють на ноутбуці, у лобі гри.'), sound(ui, x),
-          lobby && s.round > 0 && danger('reset', 'Почати спочатку', x, 'Обнулити бали й почати спочатку?', () => x.send({ t: 'reset' }))] },
+        { id: 'set', name: 'Налаштування', blocks: [sound(ui, x),
+          lobby && s.round > 0 && danger('reset', 'Почати спочатку', x, 'Обнулити бали й показувати факти заново?', () => x.send({ t: 'reset' }))] },
       ],
     };
   };

@@ -406,9 +406,9 @@ model EventGuest {
   secretHash String   @unique // телефон гостя зберігає сам секрет: ним гість входить у гру й змінює анкету
   name       String
   fact       String
-  photo      Bytes
+  photo      Bytes? // більше не заповнюється: селфі в грі прибрано, старі фото стерто
   photoRev   Int      @default(1)
-  canPick    Boolean  @default(true) // гість дозволив себе загадувати
+  canPick    Boolean  @default(true) // false лишилося в анкет, де гість просив не показувати його факт
   hidden     Boolean  @default(false) // ведучий прибрав анкету з гри
   createdAt  DateTime @default(now())
 
@@ -417,7 +417,7 @@ model EventGuest {
   @@index([timingId, createdAt])
 }
 
-// Власні набори запитань ведучого для гри «Хто серед нас».
+// Набори запитань ведучого з попередньої версії гри «Хто серед нас». Гра їх більше не використовує.
 model QuestionPreset {
   id        String   @id @default(cuid())
   userId    String
