@@ -49,7 +49,7 @@ test("settings are cleaned", () => {
   assert.equal(game.cleanSettings({ secs: 3 }).secs, 3);
   assert.equal(game.cleanSettings({ maxPlayers: 1 }).maxPlayers, 100); assert.equal(game.cleanSettings({ maxPlayers: 12.4 }).maxPlayers, 12);
   assert.equal(game.cleanSettings({ maxPlayers: 999 }).maxPlayers, 100);
-  assert.equal(game.cleanSettings({}).elim, "last"); assert.equal(game.cleanSettings({ elim: "manual" }).elim, "manual");
+  assert.equal(game.cleanSettings({}).elim, "none"); assert.equal(game.cleanSettings({ elim: "manual" }).elim, "none"); assert.equal(game.cleanSettings({ elim: "last" }).elim, "last");
   assert.equal(game.cleanSettings({}).mode, "song");
   assert.equal(game.cleanSettings({ mode: "emoji" }).mode, "emoji");
   assert.equal(game.cleanSettings({ mode: "text" }).mode, "text");
@@ -88,7 +88,7 @@ test("full flow: round, photos in order, judging, elimination, winner, gallery p
   const s = await setup();
   try {
     const host = client(s.port, true); await host.opened;
-    host.send({ t: "host", settings: { secs: 15 } });
+    host.send({ t: "host", settings: { secs: 15, elim: "last" } });
     const room = await host.wait((m) => m.t === "room"); const id = room.id;
     const a = await guest(s, id, "Оля"), b = await guest(s, id, "Богдан"), c = await guest(s, id, "Ірина");
     const st = (pred) => host.wait((m) => m.t === "state" && pred(m));
@@ -131,7 +131,7 @@ test("round with everyone marked out eliminates nobody; finish gives finalists; 
   const s = await setup();
   try {
     const host = client(s.port, true); await host.opened;
-    host.send({ t: "host", settings: { elim: "manual" } });
+    host.send({ t: "host", settings: { elim: "last" } });
     const { id } = await host.wait((m) => m.t === "room");
     const a = await guest(s, id, "А"), b = await guest(s, id, "Б");
     const st = (pred) => host.wait((m) => m.t === "state" && pred(m));
@@ -139,7 +139,7 @@ test("round with everyone marked out eliminates nobody; finish gives finalists; 
     await st((m) => m.phase === "shoot");
     a.send({ t: "shot", photo: jpeg() }); b.send({ t: "shot", photo: jpeg() });
     const j = await st((m) => m.phase === "judge");        // всі встигли → автоматично до перевірки
-    for (const x of j.judge) host.send({ t: "toggle", pid: x.pid });
+    for (const x of j.judge.filter((y) => !y.out)) host.send({ t: "toggle", pid: x.pid });
     await st((m) => m.phase === "judge" && m.judge.every((x) => x.out));
     host.send({ t: "confirm" });
     const w = await st((m) => m.phase === "wait");
@@ -161,7 +161,7 @@ test("late joiner becomes spectator", async () => {
   const s = await setup();
   try {
     const host = client(s.port, true); await host.opened;
-    host.send({ t: "host", settings: {} });
+    host.send({ t: "host", settings: { elim: "last" } });
     const { id } = await host.wait((m) => m.t === "room");
     await guest(s, id, "А"); await guest(s, id, "Б");
     host.send({ t: "newround" });
@@ -176,7 +176,7 @@ test("player limit is configurable and can be changed; last submitter is marked 
   const s = await setup();
   try {
     const host = client(s.port, true); await host.opened;
-    host.send({ t: "host", settings: { maxPlayers: 2, secs: 3 } });
+    host.send({ t: "host", settings: { maxPlayers: 2, secs: 3, elim: "last" } });
     const { id } = await host.wait((m) => m.t === "room");
     const st = (pred) => host.wait((m) => m.t === "state" && pred(m));
     const a = await guest(s, id, "А"), b = await guest(s, id, "Б");
@@ -194,4 +194,42 @@ test("player limit is configurable and can be changed; last submitter is marked 
     assert.deepEqual(j.judge.filter((x) => x.out).map((x) => x.name), ["В"]);   // останній
     host.send({ t: "newround" });
   } finally { s.close(); }
+});
+
+test("завдання йдуть по черзі самі, ведучий може обрати інше", () => {
+  const triggers = ["раз", "два", "три"].map((task) => ({ emoji: "📸", word: "", task }));
+  const r = { id: "q", players: new Map(), guest: false, ...game.createState({ settings: game.cleanSettings({ mode: "text", elim: "last", triggers }) }) };
+  for (const id of ["1", "2"]) r.players.set(id, { id, name: id, hue: 1, ws: {}, ...game.createPlayer(r, {}) });
+  const host = (o) => game.onHostMessage(r, o), task = () => game.hostState(r, Date.now()).trigInfo?.task;
+  const shoot = () => { host({ t: "go" }); for (const p of r.players.values()) game.onPlayerMessage(r, p, { t: "shot", photo: jpeg() }); game.tick(r, Date.now()); for (const pid of [...r.out]) host({ t: "toggle", pid }); host({ t: "confirm" }); };
+  host({ t: "newround" }); assert.equal(task(), "раз"); shoot();
+  assert.equal(game.playerState(r, r.players.get("1"), Date.now()).trigInfo, null, "наступне завдання гостям ще не показуємо");
+  host({ t: "newround" }); assert.equal(task(), "два"); shoot();
+  host({ t: "trig", i: 0 }); host({ t: "newround" }); assert.equal(task(), "раз"); shoot();
+  host({ t: "trig", i: 2 }); host({ t: "newround" }); assert.equal(task(), "три"); shoot();
+  host({ t: "newround" }); assert.equal(task(), "раз", "після останнього знову перше");
+  host({ t: "settings", settings: { triggers: [] } }); host({ t: "settings", settings: { triggers } }); assert.equal(task(), "раз");
+});
+
+test("усі грають до кінця: без вибування, новий гість одразу в грі, на тих, хто пішов, не чекаємо", () => {
+  const triggers = ["раз", "два"].map((task) => ({ emoji: "📸", word: "", task }));
+  const r = { id: "f", players: new Map(), guest: false, ...game.createState({ settings: game.cleanSettings({ mode: "text", triggers }) }) };
+  const join = (id) => r.players.set(id, { id, name: id, hue: 1, ws: {}, ...game.createPlayer(r, {}) });
+  const host = (o) => game.onHostMessage(r, o), st = () => game.hostState(r, Date.now()), me = (id) => game.playerState(r, r.players.get(id), Date.now());
+  const shot = (id) => game.onPlayerMessage(r, r.players.get(id), { t: "shot", photo: jpeg() });
+  join("1"); host({ t: "newround" }); assert.equal(r.phase, "shoot", "досить одного гостя, знімаємо одразу"); assert.equal(me("1").trigInfo.task, "раз");
+  join("2"); assert.equal(me("2").alive, true);
+  host({ t: "go" }); shot("1"); game.tick(r, Date.now()); assert.equal(r.phase, "shoot", "другий ще знімає");
+  r.players.get("2").ws = null; game.tick(r, Date.now());
+  assert.equal(r.phase, "wait"); assert.equal(st().shots.length, 1); assert.equal(st().played.task, "раз"); assert.equal(st().listDone, false);
+  assert.equal(me("2").alive, true, "хто не встиг, лишається");
+  r.players.get("2").ws = {}; host({ t: "newround" }); host({ t: "go" }); shot("2"); host({ t: "endshoot" });
+  assert.equal(st().listDone, true); host({ t: "finish" });
+  assert.deepEqual(st().winners, []); assert.equal(st().gallery.length, 2); assert.equal(me("1").winner, false);
+  host({ t: "settings", settings: { elim: "last" } }); assert.deepEqual(st().winners, [], "фінал не змінюється від налаштувань");
+  host({ t: "restart" }); host({ t: "newround" }); host({ t: "go" }); shot("1"); shot("2"); game.tick(r, Date.now());
+  assert.equal(r.phase, "judge"); assert.deepEqual([...r.out], ["2"]); host({ t: "confirm" });
+  assert.equal(r.phase, "final"); assert.equal(st().winners[0].id, "1");
+  host({ t: "restart" }); join("3"); host({ t: "newround" }); host({ t: "go" }); for (const id of ["1", "2", "3"]) shot(id); game.tick(r, Date.now()); host({ t: "confirm" });
+  assert.equal(me("3").alive, false); host({ t: "settings", settings: { elim: "none" } }); assert.equal(me("3").alive, true, "усі повертаються");
 });
