@@ -95,18 +95,21 @@ function confirm(r) {
   for (const p of alive(r)) p.result = drop.includes(p) ? "out" : "pass";
   for (const p of drop) p.alive = false;
   r.lastOut = drop.map((p) => p.name);
-  if (alive(r).length <= 1) finish(r); else r.phase = "wait";
+  if (alive(r).length <= 1) return finish(r);
+  r.phase = "wait"; r.trig = r.trig == null ? first(r) : (r.trig + 1) % r.settings.triggers.length;   // завдання йдуть по черзі, після останнього знову перше
 }
+const first = (r) => (r.settings.triggers.length ? 0 : null);
 function newRound(r, i) {
   if (alive(r).length < 2) return finish(r);
   r.round += 1; r.phase = "listen"; r.endAt = 0; r.out = new Set(); r.lastOut = [];
-  r.trig = Number.isInteger(i) && r.settings.triggers[i] ? i : null;
+  if (Number.isInteger(i) && r.settings.triggers[i]) r.trig = i;   // інакше те, що далі за чергою
+  if (r.trig == null) r.trig = first(r);
   for (const p of players(r)) p.result = "";
 }
 
 function restart(r) {
   dropPhotos(r);
-  r.phase = "lobby"; r.round = 0; r.seq = 0; r.trig = null; r.fav = null; r.out = new Set(); r.lastOut = [];
+  r.phase = "lobby"; r.round = 0; r.seq = 0; r.trig = first(r); r.fav = null; r.out = new Set(); r.lastOut = [];
   for (const p of players(r)) { p.alive = true; p.shot = null; p.result = ""; }
 }
 
@@ -130,9 +133,9 @@ module.exports = {
   // У демо без акаунта своїх прикладів немає, тож лишається звичайна гра.
   prepareDemo: (m) => { const settings = cleanSettings(m.settings); if (settings.mode === "photo") settings.mode = "song"; return { settings }; },
   // Що телефон може дізнатися до входу: від режиму залежить, що просити на першому екрані.
-  publicInfo: (r) => ({ mode: isPhoto(r) ? "photo" : "song", title: r.settings.title }),
+  publicInfo: (r) => ({ mode: r.settings.mode, title: r.settings.title }),
   hasExample: (r, id) => r.rp.list.includes(id),
-  createState: (extra) => { const settings = (extra && extra.settings) || cleanSettings(); return { settings, cap: settings.maxPlayers, phase: "lobby", round: 0, endAt: 0, trig: null, out: new Set(), lastOut: [], shots: [], seq: 0, fav: null, rp: repeat.createState(extra) }; },
+  createState: (extra) => { const settings = (extra && extra.settings) || cleanSettings(); return { settings, cap: settings.maxPlayers, phase: "lobby", round: 0, endAt: 0, trig: settings.triggers.length ? 0 : null, out: new Set(), lastOut: [], shots: [], seq: 0, fav: null, rp: repeat.createState(extra) }; },
   createPlayer: (r) => ({ alive: r.phase === "lobby", shot: null, result: "", note: "", noteUntil: 0 }),
   stage: (r) => (r.phase === "lobby" ? "wait" : r.phase === "final" ? "end" : "play"),
   guestOver: (r, p) => !isPhoto(r) && !p.alive,   // вибув: далі лише дивиться
@@ -161,11 +164,13 @@ module.exports = {
       if ((was.mode === "photo") !== isPhoto(r)) {
         if (r.guest || (r.phase !== "lobby" && r.phase !== "final")) r.settings.mode = was.mode;
         else if (r.phase === "final") { repeat.reset(r); restart(r); }
-      } r.cap = r.settings.maxPlayers; if (r.trig != null && !r.settings.triggers[r.trig]) r.trig = null;
+      }
+      r.cap = r.settings.maxPlayers;
+      if (r.trig == null || !r.settings.triggers[r.trig] || was.mode !== r.settings.mode) r.trig = first(r);
       return;
     }
     if (isPhoto(r)) { repeat.onHostMessage(r, m); for (const p of players(r)) p.alive = true; return; }
-    if (t === "trig") { if (r.phase === "listen" || r.phase === "shoot" || r.phase === "wait" || r.phase === "lobby") r.trig = Number.isInteger(m.i) && r.settings.triggers[m.i] ? m.i : null; return; }
+    if (t === "trig") { if (r.phase === "listen" || r.phase === "shoot" || r.phase === "wait" || r.phase === "lobby") { if (Number.isInteger(m.i) && r.settings.triggers[m.i]) r.trig = m.i; } return; }
     if (t === "newround" && (r.phase === "lobby" || r.phase === "wait")) return newRound(r, m.i);
     if (t === "go" && r.phase === "listen") { r.phase = "shoot"; r.endAt = Date.now() + r.settings.secs * 1000; return; }
     if (t === "endshoot" && r.phase === "shoot") return startJudge(r);
@@ -247,7 +252,7 @@ module.exports = {
       note: now < p.noteUntil ? p.note : "",
       // У режимі «пісня» слово — секрет (гості вгадують його самі); в «смайлик»/«текст» показуємо завдання відкрито.
       mode: r.settings.mode,
-      trigInfo: r.settings.mode !== "song" ? trigView(r) : null,
+      trigInfo: r.settings.mode !== "song" && ["listen", "shoot", "judge"].includes(r.phase) ? trigView(r) : null,
     };
   },
 };

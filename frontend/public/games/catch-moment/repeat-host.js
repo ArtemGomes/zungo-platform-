@@ -55,20 +55,21 @@ window.Repeat = (function () {
       s.onchange = () => { settings.photoSecs = Number(s.value); push(); };
       const cl = el('label', 'rcheck'), c = el('input'); c.type = 'checkbox'; c.id = 'rCheck'; c.checked = Boolean(settings.check); c.onchange = () => { settings.check = c.checked; push(); };
       cl.append(c, document.createTextNode('Спершу перевіряти фото гостей'));
-      box.append(tl, t, sl, s, cl, el('p', '', 'Перевіряти зручніше з телефона, у пульті в Telegram: тоді зал не бачить фото раніше за вас.'), el('div'));
-      box.lastChild.id = 'rLists';
+      const lists = el('div'), more = el('div', 'rmore'); lists.id = 'rLists';
+      const f = (...k) => { const d = el('div'); d.append(...k); return d; }; more.append(f(tl, t), f(sl, s));
+      box.append(lists, more, cl, el('p', '', 'Перевіряти зручніше з телефона, у пульті в Telegram: тоді зал не бачить фото раніше за вас.'));
     }
     lists($('rLists'), live);
   }
   function lists(box, live) {
     box.textContent = '';
     if (live && live.pending.length) {
-      box.append(el('h3', '', 'Чекають на перевірку: ' + live.pending.length));
+      box.append(el('h2', '', 'Чекають на перевірку: ' + live.pending.length));
       const g = el('div', 'rgrid');
       live.pending.forEach((s) => { const d = el('div', 'rtile'); d.append(img(shotUrl(s), s.name), el('span', 'rname', s.name)); const k = el('div', 'rkeys'); k.append(btn('Показати', 'go', () => host.send({ t: 'approve', id: s.id })), btn('Ні', '', () => host.send({ t: 'remove', id: s.id }))); d.append(k); g.append(d); });
       box.append(g);
     }
-    box.append(el('h3', '', examples.length ? 'Ваші фото-приклади: ' + examples.length : 'Ваші фото-приклади'));
+    box.append(el('h2', '', examples.length ? 'Ваші фото-приклади: ' + examples.length : 'Ваші фото-приклади'));
     box.append(el('p', '', 'Гості побачать їх у такому порядку. Перетягніть фото, щоб переставити. Набір зберігається у вашому акаунті.'));
     const zone = el('div', 'rzone');
     if (examples.length) {
@@ -96,7 +97,7 @@ window.Repeat = (function () {
   }
 
   /* ---- великий екран ---- */
-  let key = '', drawerKey = '', on = false, seen = null, seenEx = null, queue = [], pair = null, timer = 0, bestWas = '{}', lastPhase = '', setText = null;
+  let key = '', drawerKey = '', on = false, seen = null, seenEx = null, queue = [], pair = null, timer = 0, bestWas = '{}', lastPhase = '';
   const nodes = new Map();      // картки фото живуть між перемальовуваннями, щоб зображення не блимали
   function card(s, best) {
     let n = nodes.get(s.id);
@@ -111,7 +112,7 @@ window.Repeat = (function () {
   }
 
   function state(m) {
-    on = true; document.body.classList.add('rmode'); if (setText === null) { setText = $('bSet').textContent; $('bSet').textContent = '⚙ Налаштування'; }
+    on = true; document.body.classList.add('rmode');
     if (seen === null) { seen = new Set(m.shots.map((s) => s.id)); bestWas = JSON.stringify(m.best); lastPhase = m.phase; }
     if (m.phase !== lastPhase || seenEx !== m.cur) {
       closePair(); queue = [];
@@ -226,7 +227,7 @@ window.Repeat = (function () {
     toast(lost ? 'Збережено ' + files.length + ', не вдалося: ' + lost : 'Фото збережено на комп’ютер');
   }
 
-  function off() { if (!on) return; on = false; document.body.classList.remove('rmode'); $('bSet').textContent = setText; setText = null; closePair(); key = ''; seen = null; seenEx = null; queue = []; nodes.clear(); }
+  function off() { if (!on) return; on = false; document.body.classList.remove('rmode'); closePair(); key = ''; seen = null; seenEx = null; queue = []; nodes.clear(); }
   addEventListener('resize', () => { key = ''; });
   return { state, off, drawer, closePair, save };
 })();

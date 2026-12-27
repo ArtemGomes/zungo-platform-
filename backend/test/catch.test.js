@@ -195,3 +195,18 @@ test("player limit is configurable and can be changed; last submitter is marked 
     host.send({ t: "newround" });
   } finally { s.close(); }
 });
+
+test("завдання йдуть по черзі самі, ведучий може обрати інше", () => {
+  const triggers = ["раз", "два", "три"].map((task) => ({ emoji: "📸", word: "", task }));
+  const r = { id: "q", players: new Map(), guest: false, ...game.createState({ settings: game.cleanSettings({ mode: "text", elim: "manual", triggers }) }) };
+  for (const id of ["1", "2"]) r.players.set(id, { id, name: id, hue: 1, ws: {}, ...game.createPlayer(r, {}) });
+  const host = (o) => game.onHostMessage(r, o), task = () => game.hostState(r, Date.now()).trigInfo?.task;
+  const shoot = () => { host({ t: "go" }); for (const p of r.players.values()) game.onPlayerMessage(r, p, { t: "shot", photo: jpeg() }); host({ t: "endshoot" }); host({ t: "confirm" }); };
+  host({ t: "newround" }); assert.equal(task(), "раз"); shoot();
+  assert.equal(game.playerState(r, r.players.get("1"), Date.now()).trigInfo, null, "наступне завдання гостям ще не показуємо");
+  host({ t: "newround" }); assert.equal(task(), "два"); shoot();
+  host({ t: "trig", i: 0 }); host({ t: "newround" }); assert.equal(task(), "раз"); shoot();
+  host({ t: "trig", i: 2 }); host({ t: "newround" }); assert.equal(task(), "три"); shoot();
+  host({ t: "newround" }); assert.equal(task(), "раз", "після останнього знову перше");
+  host({ t: "settings", settings: { triggers: [] } }); host({ t: "settings", settings: { triggers } }); assert.equal(task(), "раз");
+});

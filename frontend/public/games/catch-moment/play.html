@@ -60,7 +60,7 @@ function stopCam() { if (stream) { stream.getTracks().forEach((t) => t.stop()); 
 let info = { mode: 'song' };   // режим гри: сервер каже його ще до входу
 function loginView(err) {
   if (info.mode === 'photo') return Repeat.login(err, info.title);
-  box('<div class="ico">📸</div><h1>ЛОВИ МИТЬ</h1><p class="lead">Слухай пісню. Щойно прозвучить слово-підказка — знімай селфі на цю тему!</p>' +
+  box('<div class="ico">📸</div><h1>ЛОВИ МИТЬ</h1><p class="lead">' + ({ emoji: 'На екрані з’явиться смайлик. Знімай селфі на цю тему, поки не вийшов час!', text: 'На екрані з’явиться завдання. Встигни зняти його на селфі!' }[info.mode] || 'Слухай пісню. Щойно прозвучить таємне слово, знімай селфі на цю тему!') + '</p>' +
     '<input id="name" maxlength="14" placeholder="Твоє ім’я" autocomplete="off"><button id="go">Приєднатись</button><p class="err" id="err"></p><p class="lead" style="font-size:13px">Фото бачить лише великий екран і видаляється за добу. Камера вмикається лише під час гри.</p>');
   if (err) $('err').textContent = err;
   try { $('name').value = localStorage.getItem('gp_name') || ''; } catch (e) {}
@@ -113,7 +113,7 @@ $('file').onchange = async () => {
 let sig = '';
 function render() {
   if (!joined || !me) { if (!joined && !v.innerHTML) loginView(); return; }
-  info.mode = me.mode === 'photo' ? 'photo' : 'song';
+  info.mode = me.mode;
   if (me.mode === 'photo') { stopCam(); $('cam').hidden = true; sig = ''; return Repeat.render(me); }
   Repeat.stop();
   const m = me, k = [m.phase, m.round, m.alive, m.sent, m.result, m.winner, m.fav, m.note, m.trigInfo && (m.trigInfo.emoji + m.trigInfo.task + m.trigInfo.word)].join('|');
@@ -138,7 +138,7 @@ function render() {
     const img = sentLocal ? '<img class="prev" alt="" src="' + sentLocal + '">' : '<div class="ico">📸</div>';
     return box(img + '<h1>НАДІСЛАНО!</h1><p class="lead">Дивись на великий екран, де з’явиться твоє фото.</p>');
   }
-  if (m.phase === 'judge') return box('<div class="ico">🧐</div><h1>ВЕДУЧИЙ ДИВИТЬСЯ</h1><p class="lead">Перевіряємо, чиє фото пасує до слова.</p>');
+  if (m.phase === 'judge') return box('<div class="ico">🧐</div><h1>ВЕДУЧИЙ ДИВИТЬСЯ</h1><p class="lead">Хто встиг і зняв за темою, іде далі.</p>');
   if (m.phase === 'wait') return box(m.result === 'out' ? '<div class="ico">😅</div><h1>ВИБУВ(ЛА)</h1>' : '<div class="ico">🥳</div><h1>ТИ ПРОЙШОВ(ЛА)!</h1><p class="lead">Готуйся до наступного раунду.</p>');
   if (m.phase === 'final') return box(m.fav ? '<div class="ico">💖</div><h1>ПРИЗ ГЛЯДАЦЬКИХ СИМПАТІЙ</h1><p class="lead">Твоє фото обрали найкращим!</p>' : m.winner ? '<div class="ico">🏆</div><h1>ТИ ПЕРЕМОЖЕЦЬ!</h1><p class="lead">Дивись на великий екран.</p>' : '<div class="ico">👏</div><h1>ГРУ ЗАВЕРШЕНО</h1>');
 }

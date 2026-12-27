@@ -2,7 +2,8 @@
 [hidden]{display:none!important}
 #drawer .rcheck{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;font-weight:600;margin-top:16px;cursor:pointer}
 #drawer .rcheck input{width:22px;height:22px;flex:none;accent-color:var(--flash)}
-#rLists h3{margin-top:24px}
+#drawer #rLists .rgrid+h2{margin-top:22px}.rmore{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;margin-top:8px}
+.full .rgrid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
 .rzone{border:2px dashed var(--line);border-radius:14px;padding:12px}.rzone.over{border-color:var(--flash)}
 .rzone>button{width:100%}.rzone .rgrid{margin-bottom:12px}
 .rgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
@@ -40,8 +41,8 @@ button.rcard{position:relative;padding:0;border:0;border-radius:.6vw;overflow:hi
 .rcard.best .rname{background:var(--flash);color:#201a02;padding:.45em .6em}
 .rcard.gone{display:none}
 
-/* кнопок тут більше, ніж у звичайній грі, тож панель у три частини, без накладань */
-.rmode #bar{justify-content:space-between}.rmode #bar .info,.rmode #bar .right{position:static}.rmode #bar .info{flex:0 1 auto;color:#b0b7d2}.rmode #acts{white-space:nowrap}
+/* нижня панель у три частини, щоб кнопки не накладались */
+#bar{justify-content:space-between!important}#bar .info,#bar .right{position:static!important}#bar .info{flex:0 1 auto;color:#b0b7d2}#acts{white-space:nowrap}
 
 /* пара на весь екран */
 .rpair{position:fixed;inset:0 0 8.5vh;z-index:9;background:#0b0e1f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vh;padding:3vh 3vw}
