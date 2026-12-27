@@ -6,23 +6,15 @@ const { hasPaidAccess } = require("./access");
 
 const MAX_GUESTS = 500;
 const KEEP_DAYS = 7;               // скільки днів після свята зберігаємо анкети
-const PHOTO_MAX_B64 = 60000;       // ~45 КБ: телефон стискає до 320×320 JPEG
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function decodePhoto(dataUrl) {
-  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl));
-  if (!m || m[1].length > PHOTO_MAX_B64) return null;
-  const buf = Buffer.from(m[1], "base64");
-  return buf.length >= 100 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff ? buf : null;
-}
 const clean = (max) => z.string().transform((s) => s.replace(/\s+/g, " ").trim()).pipe(z.string().min(1).max(max));
-const profileSchema = z.object({ name: clean(24), fact: clean(140), canPick: z.boolean().default(true), photo: z.string().max(PHOTO_MAX_B64 + 40).optional() });
-const presetSchema = z.object({ title: clean(60), questions: z.array(clean(120)).min(1).max(40) });
+const profileSchema = z.object({ name: clean(24), fact: clean(140), canPick: z.boolean().optional() });
 
 const hashSecret = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
 const newSecret = () => crypto.randomBytes(24).toString("base64url");
-const view = (g) => ({ id: g.id, name: g.name, fact: g.fact, canPick: g.canPick, photo: `${g.id}.${g.photoRev}` });
-const FIELDS = { id: true, name: true, fact: true, canPick: true, hidden: true, photoRev: true, secretHash: true };
+const view = (g) => ({ id: g.id, name: g.name, fact: g.fact, canPick: g.canPick });
+const FIELDS = { id: true, name: true, fact: true, canPick: true, hidden: true, secretHash: true };
 
 // QR-код свята створюється при першому зверненні й більше не змінюється.
 async function guestToken(prisma, timing) {
@@ -50,4 +42,4 @@ function startPurge(prisma) {
   setInterval(run, 6 * 60 * 60 * 1000).unref();
 }
 
-module.exports = { MAX_GUESTS, KEEP_DAYS, FIELDS, decodePhoto, profileSchema, presetSchema, hashSecret, newSecret, view, guestToken, findEvent, purgeOld, startPurge };
+module.exports = { MAX_GUESTS, KEEP_DAYS, FIELDS, profileSchema, hashSecret, newSecret, view, guestToken, findEvent, purgeOld, startPurge };

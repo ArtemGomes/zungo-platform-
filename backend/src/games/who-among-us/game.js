@@ -1,33 +1,21 @@
-// «Хто серед нас»: на екрані стіна облич гостей, одного з них таємно загадано. Кожен відповідає на запитання про себе
-// («так» чи «ні»), і гаснуть усі, хто відповів інакше, ніж загаданий. Угадати можна будь-коли, але лише раз за раунд.
-// Анкети (селфі + факт) приходять зі свята (таблиця EventGuest) або, у швидкій грі без свята, прямо з телефона в пам'ять.
-// Загадану людину НІКОЛИ не надсилаємо на екран до розкриття: екран бачить увесь зал.
+// «Хто серед нас»: на вході гість пише ім'я й один факт про себе. Далі на екрані чийсь факт і чотири імені:
+// гості вибирають на телефоні, чий він. За правильну відповідь 100 балів, автор факту отримує 100 за сам факт.
+// Анкети приходять зі свята (таблиця EventGuest) або, у швидкій грі без свята, прямо з телефона в пам'ять.
+// Автора факту НІКОЛИ не надсилаємо на екран до розкриття: екран бачить увесь зал.
 const crypto = require("crypto");
 
-const ASK_MS = 12000, EXTRA_MS = 6000, VOTE_MS = 15000, DRUM_MS = 3500, DIM_MS = 2600;
-const GONE_MS = 25000;                 // скільки чекати загаданого, якщо в нього зник зв'язок
-const FINALISTS = 3;
-const PHOTO_TTL_MS = 24 * 3600 * 1000;
-const CACHE_MAX = 1500;
-const photos = new Map();              // ключ -> { buf, at }; фото швидкої гри та кеш фото з бази
+const PICK_MS = 3500, FACT_MS = 20000, LAST_CALL_MS = 2500, DRUM_MS = 2800;
+const OPTIONS = 4, MIN_GUESTS = 3, POINTS = 100;
+const PHASES = ["lobby", "pick", "fact", "drum", "reveal", "board"];
 const events = new Map();              // id свята -> Map(id гостя -> анкета), спільна для відкритих кімнат цього свята
-const sweep = setInterval(() => { const now = Date.now(); for (const [k, v] of photos) if (now - v.at > PHOTO_TTL_MS) photos.delete(k); }, 10 * 60 * 1000);
-sweep.unref();
 
-function cachePhoto(key, buf) { if (photos.size >= CACHE_MAX) photos.delete(photos.keys().next().value); photos.set(key, { buf, at: Date.now() }); }
-const getPhoto = (key) => { const v = photos.get(String(key)); return v ? v.buf : null; };
-function decode(dataUrl) {
-  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl));
-  if (!m || m[1].length > 60000) return null;
-  const buf = Buffer.from(m[1], "base64");
-  return buf.length >= 100 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff ? buf : null;
-}
 const hash = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
 const line = (s, max) => String(s ?? "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
-const profile = (g) => ({ gid: g.id, name: g.name, fact: g.fact, canPick: g.canPick, hidden: g.hidden, photo: `${g.id}.${g.photoRev}`, secretHash: g.secretHash });
+const profile = (g) => ({ gid: g.id, name: g.name, fact: g.fact, canPick: g.canPick, hidden: g.hidden, secretHash: g.secretHash });
+function shuffle(list) { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const k = crypto.randomInt(i + 1); [a[i], a[k]] = [a[k], a[i]]; } return a; }
 
 async function loadGuests(prisma, eventId) {
-  const list = await prisma.eventGuest.findMany({ where: { timingId: eventId }, select: { id: true, name: true, fact: true, canPick: true, hidden: true, photoRev: true, secretHash: true } });
+  const list = await prisma.eventGuest.findMany({ where: { timingId: eventId }, select: { id: true, name: true, fact: true, canPick: true, hidden: true, secretHash: true } });
   // Якщо свято вже відкрите в іншій кімнаті, оновлюємо ту саму мапу, щоб обидві бачили зміни.
   if (!events.has(eventId)) events.set(eventId, new Map());
   list.forEach((g) => syncGuest(eventId, g));
@@ -41,67 +29,50 @@ function syncGuest(eventId, g) {
 }
 function dropGuest(eventId, gid) { const list = events.get(eventId); const g = list && list.get(gid); if (g) { g.gone = true; list.delete(gid); } }
 
-// Учасник раунду: справжній гість в мережі з анкетою (або тестовий).
 const card = (p) => (p.card && !p.card.gone && !p.card.hidden ? p.card : null); // hidden — ведучий прибрав анкету
 const here = (r) => [...r.players.values()].filter((p) => card(p) && (p.bot || p.ws));
 const byKey = (r, key) => [...r.players.values()].find((p) => p.key === key) || null;
-const points = (asked) => Math.max(200, 500 - 100 * Math.max(0, asked - 1));
+// canPick: false лишилося в анкет, де гість колись попросив не показувати його факт.
+const fresh = (r) => here(r).filter((p) => p.card.canPick && p.card.fact && !r.used.has(p.key));
+const voters = (r) => here(r).filter((p) => p.key !== r.author);
 
-function endRound(r, note) { r.phase = "lobby"; r.hidden = null; r.alive = new Set(); r.note = note || ""; r.wall = []; }
+function endRound(r, note) { r.phase = "lobby"; r.author = null; r.fact = ""; r.wall = []; r.options = []; r.result = null; r.note = note || ""; }
 
-function startRound(r) {
-  const people = here(r);
-  const pool = people.filter((p) => p.card.canPick && p.card.fact);
-  if (people.length < 3 || !pool.length) { r.note = people.length < 3 ? "Потрібно щонайменше троє гостей у грі." : "Немає кого загадати: усі зняли згоду або анкети приховано."; return; }
-  const fresh = pool.filter((p) => !r.used.has(p.key));
-  const from = fresh.length ? fresh : pool;
-  if (!fresh.length) r.used.clear();
-  const h = from[crypto.randomInt(from.length)];
-  r.used.add(h.key);
-  r.round++; r.phase = "fact"; r.note = ""; r.hidden = h.key; r.fact = h.card.fact; r.asked = 0; r.done = []; r.stat = null; r.result = null;
-  r.wall = people.map((p) => ({ key: p.key, name: p.card.name, photo: p.card.photo }));
-  r.alive = new Set(r.wall.map((w) => w.key));
-  for (const p of r.players.values()) { p.ans = null; p.bet = null; }
+function startRound(r, now) {
+  const people = here(r), pool = fresh(r);
+  if (people.length < MIN_GUESTS) return endRound(r, "Потрібно щонайменше троє гостей у грі.");
+  if (!pool.length) { r.phase = "board"; r.note = "Усі факти вже показали."; return; }
+  const a = pool[crypto.randomInt(pool.length)];
+  r.used.add(a.key);
+  // Поруч ставимо різні імена: дві «Олі» в одному запитанні лише заплутають.
+  const names = new Set([a.card.name.toLowerCase()]), others = [], same = [];
+  for (const p of shuffle(people.filter((x) => x !== a))) { const n = p.card.name.toLowerCase(); if (names.has(n)) same.push(p); else { names.add(n); others.push(p); } }
+  const four = shuffle([a, ...others.concat(same).slice(0, OPTIONS - 1)]);
+  r.round++; r.phase = "pick"; r.endAt = now + PICK_MS; r.note = ""; r.author = a.key; r.fact = a.card.fact; r.result = null; r.closing = false;
+  r.wall = people.map((p) => ({ key: p.key, name: p.card.name }));
+  r.options = four.map((p) => ({ key: p.key, name: p.card.name }));
+  for (const p of r.players.values()) { p.pick = null; p.pickAt = 0; p.won = 0; }
 }
-function ask(r, text, now) {
-  const q = line(text, 120); if (!q) return;
-  r.phase = "question"; r.q = q; r.endAt = now + ASK_MS; r.extended = false; r.stat = null; r.note = "";
-  for (const p of r.players.values()) p.ans = p.bot ? (Math.random() < 0.5) : null;
+function openFact(r, now) {
+  r.phase = "fact"; r.openedAt = now; r.endAt = now + FACT_MS;
+  for (const p of r.players.values()) if (p.bot && p.key !== r.author) { p.pick = r.options[crypto.randomInt(r.options.length)].key; p.pickAt = now; if (p.pick === p.key) p.pick = r.author; }
 }
-function closeQuestion(r, now) {
-  const h = byKey(r, r.hidden);
-  if (!h || h.ans == null) {
-    // Не видаємо, хто саме мовчить: просто додаємо часу, а потім знімаємо запитання.
-    if (!r.extended) { r.extended = true; r.endAt = now + EXTRA_MS; return; }
-    r.phase = "fact"; r.note = "Замало відповідей, це запитання не рахується."; return;
-  }
-  let yes = 0, all = 0;
-  for (const p of here(r)) if (p.ans != null) { all++; if (p.ans) yes++; }
-  const out = [];
-  for (const key of r.alive) { const p = byKey(r, key); if (p && key !== r.hidden && p.ans != null && p.ans !== h.ans) out.push(key); }
-  out.forEach((k) => r.alive.delete(k));
-  r.asked++; r.done.push(r.q);
-  r.stat = { q: r.q, yes: all ? Math.round((yes / all) * 100) : 0, out: out.length };
-  r.phase = "dim"; r.endAt = now + DIM_MS;
-  for (const p of r.players.values()) if (p.bot && !p.bet && p.key !== r.hidden && Math.random() < 0.04) placeBet(r, p, [...r.alive][crypto.randomInt(r.alive.size)]);
-}
-function placeBet(r, p, key) {
-  if (p.bet || p.key === r.hidden || !r.alive.has(key) || key === p.key) return;
-  p.bet = { key, pts: r.phase === "final" ? 100 : points(r.asked), final: r.phase === "final" };
-}
-function startFinal(r, now) {
-  r.phase = "final"; r.endAt = now + VOTE_MS;
-  for (const p of r.players.values()) if (p.bot && !p.bet) placeBet(r, p, [...r.alive][crypto.randomInt(r.alive.size)]);
-}
+function toDrum(r, now) { r.phase = "drum"; r.endAt = now + DRUM_MS; }
 function reveal(r) {
-  const h = byKey(r, r.hidden), w = r.wall.find((x) => x.key === r.hidden);
-  const winners = [];
-  for (const p of r.players.values()) if (p.bet && p.bet.key === r.hidden) { p.score += p.bet.pts; p.won = p.bet.pts; winners.push({ name: p.card ? p.card.name : p.name, pts: p.bet.pts }); } else p.won = 0;
-  if (h) { h.score += 200; h.won = 200; }   // за те, що не видав себе
-  winners.sort((a, b) => b.pts - a.pts);
-  r.phase = "reveal"; r.result = { key: r.hidden, name: w ? w.name : "", photo: w ? w.photo : null, winners: winners.slice(0, 6), count: winners.length, bets: [...r.players.values()].filter((p) => p.bet).length };
+  const right = [], votes = {};
+  let total = 0;
+  for (const p of r.players.values()) {
+    if (p.pick) { total++; votes[p.pick] = (votes[p.pick] || 0) + 1; p.spent += Math.max(0, p.pickAt - r.openedAt); }
+    if (p.pick && p.pick === r.author) { p.score += POINTS; p.won = POINTS; right.push(p); }
+  }
+  const a = byKey(r, r.author);
+  if (a) { a.score += POINTS; a.won = POINTS; }   // автор не вгадує, тож отримує бали за свій факт
+  right.sort((x, y) => x.pickAt - y.pickAt);
+  r.phase = "reveal";
+  r.result = { key: r.author, name: (r.options.find((o) => o.key === r.author) || {}).name || "", votes, count: right.length, total, fast: right.slice(0, 3).map((p) => (p.card ? p.card.name : p.name)) };
 }
-const top = (r, n) => [...r.players.values()].filter((p) => p.card && p.score > 0).sort((a, b) => b.score - a.score).slice(0, n);
+// За однакових балів вище той, хто відповідав швидше.
+const ranking = (r) => [...r.players.values()].filter((p) => p.card && p.score > 0).sort((a, b) => b.score - a.score || a.spent - b.spent);
 
 const BOTS = ["Оля", "Тарас", "Марта", "Ігор", "Софія", "Денис", "Ірина", "Павло", "Катя", "Роман", "Юля", "Андрій", "Настя", "Максим", "Ліля", "Богдан", "Віра", "Остап"];
 const BOT_FACTS = ["Одного разу застряг у ліфті з ведучим новин", "Умію свистіти гімн", "Тричі складав іспит з водіння", "Маю вдома чотирьох котів", "Перемагав у конкурсі з поїдання вареників", "Боюся метеликів", "Проспав власний день народження"];
@@ -109,23 +80,24 @@ function addBots(r, n) {
   for (let i = 0; i < n && r.players.size < module.exports.maxPlayers; i++) {
     const id = "bot" + crypto.randomBytes(3).toString("hex"), k = r.bots++;
     r.players.set(id, { id, name: BOTS[k % BOTS.length], hue: (k * 47) % 360, ws: null, last: 0, bot: true, ...module.exports.createPlayer(r), key: id,
-      card: { gid: null, name: BOTS[k % BOTS.length], fact: BOT_FACTS[k % BOT_FACTS.length], canPick: true, hidden: false, photo: null } });
+      card: { gid: null, name: BOTS[k % BOTS.length], fact: BOT_FACTS[k % BOT_FACTS.length], canPick: true, hidden: false } });
   }
 }
+const fields = () => ({ phase: "lobby", round: 0, author: null, fact: "", wall: [], options: [], used: new Set(), endAt: 0, openedAt: 0, closing: false, result: null, note: "", bots: 0 });
 
 module.exports = {
   id: "who-among-us",
   maxPlayers: 300,
-  maxPayload: 65000,        // селфі у швидкій грі приходить повідомленням
-  getPhoto, cachePhoto, syncGuest, dropGuest,
+  maxPayload: 65000,        // телефони, відкриті ще до версії без селфі, досі надсилають фото: приймаємо повідомлення, а фото ігноруємо
+  syncGuest, dropGuest,
 
-  // Переїзд кімнати під час оновлення сайту (../handoff.js): фото швидкої гри живуть у пам'яті, анкети свята беремо з бази.
-  pack(copy) {
-    const keys = new Set([...copy.players.values()].map((p) => p.card).concat(copy.wall, copy.result || []).map((x) => x && x.photo).filter(Boolean));
-    return [...keys].filter((k) => photos.has(k)).map((k) => [k, photos.get(k).buf]);
-  },
-  async unpack(r, list, { prisma }) {
-    for (const [k, buf] of list) cachePhoto(k, buf);
+  // Переїзд кімнати під час оновлення сайту (../handoff.js): анкети свята беремо з бази.
+  async unpack(r, photos, { prisma }) {
+    // Кімната з попередньої версії гри (запитання «так» чи «ні»): бали лишаємо, раунд починаємо заново.
+    if (!PHASES.includes(r.phase) || !r.options) {
+      Object.assign(r, fields());
+      for (const p of r.players.values()) Object.assign(p, { won: 0, pick: null, pickAt: 0, spent: 0 });
+    }
     if (!r.eventId) return;
     const map = await loadGuests(prisma, r.eventId);
     for (const p of r.players.values()) if (p.card && p.card.gid) { const g = map.get(p.card.gid); if (g) p.card = g; else p.card.gone = true; }
@@ -139,8 +111,8 @@ module.exports = {
     return { eventId: t.id, title: t.title };
   },
   prepareDemo: () => ({}),
-  createState: (extra) => ({ eventId: (extra && extra.eventId) || null, title: (extra && extra.title) || "", phase: "lobby", round: 0, hidden: null, fact: "", q: "", asked: 0, done: [], alive: new Set(), wall: [], used: new Set(), endAt: 0, extended: false, stat: null, result: null, note: "", bots: 0, hiddenOff: 0 }),
-  createPlayer: () => ({ key: null, card: null, score: 0, won: 0, ans: null, bet: null, list: false }),
+  createState: (extra) => ({ eventId: (extra && extra.eventId) || null, title: (extra && extra.title) || "", ...fields() }),
+  createPlayer: () => ({ key: null, card: null, score: 0, won: 0, pick: null, pickAt: 0, spent: 0 }),
   stage: (r) => (r.phase === "lobby" ? "wait" : r.phase === "reveal" || r.phase === "board" ? "end" : "play"),
   joinedInfo: (r) => ({ phase: r.phase, event: Boolean(r.eventId) }),
 
@@ -151,85 +123,76 @@ module.exports = {
       p.card = g || null; p.key = g ? g.gid : null;
       if (!g) return;
       p.name = g.name.slice(0, 14);
-      // Той самий гість з іншої вкладки: переносимо його бали й роль у раунді.
-      for (const [id, q] of r.players) if (q !== p && q.key === p.key) { Object.assign(p, { score: q.score, won: q.won, ans: q.ans, bet: q.bet }); r.players.delete(id); }
+      // Той самий гість з іншої вкладки: переносимо його бали й відповідь.
+      for (const [id, q] of r.players) if (q !== p && q.key === p.key) { Object.assign(p, { score: q.score, won: q.won, pick: q.pick, pickAt: q.pickAt, spent: q.spent }); r.players.delete(id); }
       return;
     }
     p.key = p.id;
-    if (m.photo) {
-      const buf = decode(m.photo), fact = line(m.fact, 140), name = line(m.name, 24);
-      if (buf && fact && name) { const photo = crypto.randomBytes(12).toString("hex"); cachePhoto(photo, buf); p.card = { gid: null, name, fact, canPick: m.canPick !== false, hidden: false, photo }; }
-    }
+    // Прибраний ведучим гість не повертається, просто перезавантаживши сторінку.
+    const fact = line(m.fact, 140), name = line(m.full || m.name, 24);
+    if (fact && name) p.card = { gid: null, name, fact, canPick: m.canPick !== false, hidden: Boolean(p.card && p.card.hidden) };
   },
 
   onPlayerMessage(r, p, m) {
-    if (!card(p)) return;
-    if (m.t === "ans" && r.phase === "question" && typeof m.yes === "boolean") p.ans = m.yes;
-    else if (m.t === "bet" && typeof m.key === "string" && ["fact", "question", "dim", "final"].includes(r.phase)) placeBet(r, p, m.key);
-    else if (m.t === "list") p.list = true;
+    if (!card(p) || m.t !== "pick" || r.phase !== "fact") return;
+    if (p.key === r.author || m.key === p.key || !r.options.some((o) => o.key === m.key)) return;
+    if (p.pick !== m.key) { p.pick = m.key; p.pickAt = Date.now(); }
   },
 
   onHostMessage(r, m, api) {
     const now = Date.now();
-    if (m.t === "round" && ["lobby", "reveal", "board"].includes(r.phase)) startRound(r);
-    else if (m.t === "ask" && r.phase === "fact") ask(r, m.q, now);
-    else if (m.t === "close" && r.phase === "question") { r.extended = true; closeQuestion(r, now); }
-    else if (m.t === "final" && r.phase === "fact" && r.asked > 0) { if (r.alive.size > 1) startFinal(r, now); else { r.phase = "drum"; r.endAt = now + DRUM_MS; } }
-    else if (m.t === "closefinal" && r.phase === "final") { r.phase = "drum"; r.endAt = now + DRUM_MS; }
-    else if (m.t === "board" && r.phase === "reveal") { r.phase = "board"; api.emit({ type: "game_finished", userId: r.hostUserId, players: [...r.players.values()].filter((p) => !p.bot).length }); }
+    if (m.t === "round" && ["lobby", "reveal", "board"].includes(r.phase)) startRound(r, now);
+    else if (m.t === "skip" && ["pick", "fact"].includes(r.phase)) startRound(r, now);   // невдалий факт: одразу беремо інший
+    else if (m.t === "close" && r.phase === "fact") toDrum(r, now);
+    else if (m.t === "board" && r.phase === "reveal") { r.phase = "board"; r.note = ""; api.emit({ type: "game_finished", userId: r.hostUserId, players: [...r.players.values()].filter((p) => !p.bot).length }); }
     else if (m.t === "cancel" && r.phase !== "lobby") endRound(r);
-    else if (m.t === "reset") { endRound(r); r.round = 0; r.used.clear(); for (const p of r.players.values()) { p.score = 0; p.won = 0; } }
+    else if (m.t === "reset") { endRound(r); r.round = 0; r.used.clear(); for (const p of r.players.values()) { p.score = 0; p.won = 0; p.spent = 0; p.pick = null; } }
     else if (m.t === "kick" && typeof m.key === "string") { const p = byKey(r, m.key); if (p && p.bot) r.players.delete(p.id); else if (p && p.card) p.card.hidden = true; }
     else if (m.t === "bot" && !r.eventId) addBots(r, Math.max(1, Math.min(20, Number(m.n) || 1)));
     else if (m.t === "nobots") { for (const [id, p] of r.players) if (p.bot) r.players.delete(id); if (r.phase !== "lobby") endRound(r); }
   },
 
   tick(r, now) {
-    const playing = ["fact", "question", "dim", "final"].includes(r.phase);
-    if (playing) {
-      const h = byKey(r, r.hidden);
-      if (h && (h.bot || h.ws) && card(h)) r.hiddenOff = 0;
-      else if (!h || !card(h)) { endRound(r, "Загаданий гість вийшов із гри. Почніть новий раунд."); return false; }
-      else if (!r.hiddenOff) r.hiddenOff = now;
-      else if (now - r.hiddenOff > GONE_MS) { r.hiddenOff = 0; endRound(r, "Загаданий гість вийшов із гри. Почніть новий раунд."); return false; }
+    if (["pick", "fact", "drum"].includes(r.phase)) {
+      // Автор просто вийшов — раунд триває. А якщо його анкету прибрали чи видалили, факт на екрані не лишаємо.
+      const a = byKey(r, r.author);
+      if (a && !card(a)) { endRound(r, "Цей факт прибрано. Покажіть наступний."); return false; }
     }
-    if (r.phase === "question") {
-      const waiting = here(r).filter((p) => r.alive.has(p.key) && p.ans == null).length;
-      if (now >= r.endAt || (!waiting && now > r.endAt - ASK_MS + 3000)) closeQuestion(r, now);
-    } else if (r.phase === "dim" && now >= r.endAt) r.phase = "fact";
-    else if (r.phase === "final") {
-      const left = here(r).filter((p) => !p.bet && p.key !== r.hidden && !(r.alive.size === 2 && r.alive.has(p.key))).length;
-      if (now >= r.endAt || (!left && now > r.endAt - VOTE_MS + 4000)) { r.phase = "drum"; r.endAt = now + DRUM_MS; }
+    if (r.phase === "pick" && now >= r.endAt) openFact(r, now);
+    else if (r.phase === "fact") {
+      // Усі відповіли: лишаємо мить, щоб передумати, і не чекаємо кінця таймера.
+      const all = voters(r).every((p) => p.pick);
+      if (!all) r.closing = false;
+      else if (!r.closing) { r.closing = true; r.endAt = Math.min(r.endAt, Math.max(now, r.openedAt + 3000) + LAST_CALL_MS); }
+      if (now >= r.endAt) toDrum(r, now);
     } else if (r.phase === "drum" && now >= r.endAt) reveal(r);
     return false;
   },
 
   hostState(r, now) {
-    const people = [...r.players.values()];
-    const lobby = r.phase === "lobby";
-    const votes = {};
-    if (["final", "drum", "reveal"].includes(r.phase)) for (const p of people) if (p.bet && p.bet.final) votes[p.bet.key] = (votes[p.bet.key] || 0) + 1;
+    const guests = here(r), lobby = r.phase === "lobby", chosen = new Set(r.options.map((o) => o.key));
     return {
-      phase: r.phase, round: r.round, title: r.title, note: r.note, fact: r.fact, q: r.q, asked: r.asked, done: r.done, stat: r.stat, event: Boolean(r.eventId),
-      online: here(r).length, left: Math.max(0, Math.ceil((r.endAt - now) / 1000)),
-      wall: lobby ? here(r).map((p) => ({ key: p.key, name: p.card.name, photo: p.card.photo, on: true })) : r.wall.map((w) => ({ ...w, on: r.alive.has(w.key) })),
-      answered: r.phase === "question" ? here(r).filter((p) => p.ans != null).length : 0, bets: people.filter((p) => p.bet).length, votes, finalists: FINALISTS,
-      result: r.phase === "reveal" ? r.result : null, top: r.phase === "board" ? top(r, 5).map((p) => ({ name: p.card.name, photo: p.card.photo, score: p.score })) : null,
+      phase: r.phase, round: r.round, title: r.title, note: r.note, fact: r.fact, event: Boolean(r.eventId), online: guests.length,
+      left: Math.max(0, Math.ceil((r.endAt - now) / 1000)), factsLeft: fresh(r).length,
+      // Стіна імен: у лобі всі, хто в грі; під час вибору гаснуть усі, крім чотирьох.
+      wall: lobby ? guests.map((p) => ({ key: p.key, name: p.card.name, on: true })) : r.phase === "pick" ? r.wall.map((w) => ({ ...w, on: chosen.has(w.key) })) : [],
+      options: r.options, answered: r.phase === "fact" ? voters(r).filter((p) => p.pick).length : 0, voters: r.phase === "fact" ? voters(r).length : 0,
+      result: r.phase === "reveal" ? r.result : null, top: r.phase === "board" ? ranking(r).slice(0, 5).map((p) => ({ name: p.card.name, score: p.score })) : null,
     };
   },
 
-  playerState(r, p, now) {
+  // Місця рахуємо раз на розсилку, а не для кожного гостя.
+  shared: (r) => (r.phase === "board" ? new Map(ranking(r).map((p, i) => [p.id, i + 1])) : null),
+
+  playerState(r, p, now, places) {
     const c = card(p);
     if (!c) return { phase: r.phase, need: !p.card || Boolean(p.card.gone), removed: Boolean(p.card && p.card.hidden) };
-    const running = ["fact", "question", "dim", "final", "drum"].includes(r.phase);
-    const you = running && p.key === r.hidden;
-    const inRound = r.wall.some((w) => w.key === p.key);
-    const s = { phase: r.phase, round: r.round, name: c.name, photo: c.photo, score: p.score, you, inRound, on: r.alive.has(p.key), fact: running ? r.fact : "", q: r.phase === "question" ? r.q : "", ans: p.ans,
-      left: Math.max(0, Math.ceil((r.endAt - now) / 1000)), pts: r.phase === "final" ? 100 : points(r.asked), alive: r.alive.size,
-      bet: p.bet ? { name: (r.wall.find((w) => w.key === p.bet.key) || {}).name || "", out: running && !r.alive.has(p.bet.key), pts: p.bet.pts } : null };
-    if (r.phase === "reveal" && r.result) { s.who = r.result.name; s.whoPhoto = r.result.photo; s.won = p.won; s.was = p.key === r.result.key; }
-    // Список облич надсилаємо на запит, а не постійно: на 200 гостей це забагато даних.
-    if (running && (p.list || (r.phase === "final" && r.alive.size <= 10))) { p.list = false; s.cands = r.wall.filter((w) => r.alive.has(w.key) && w.key !== p.key); }
+    const s = { phase: r.phase, round: r.round, name: c.name, me: p.key, score: p.score };
+    if (["pick", "fact", "drum"].includes(r.phase)) Object.assign(s, { you: p.key === r.author, fact: r.fact, pick: p.pick });
+    if (r.phase === "fact") Object.assign(s, { options: r.options, left: Math.max(0, Math.ceil((r.endAt - now) / 1000)) });
+    if (r.phase === "drum" && p.pick) s.picked = (r.options.find((o) => o.key === p.pick) || {}).name;
+    if (r.phase === "reveal" && r.result) Object.assign(s, { who: r.result.name, won: p.won, was: p.key === r.result.key, pick: p.pick, fact: r.fact });
+    if (r.phase === "board" && places) s.place = places.get(p.id) || 0;
     return s;
   },
 };
