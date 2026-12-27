@@ -98,7 +98,7 @@ async function askTrial(){if(trial.asked)return;trial.asked=true;try{const r=awa
 function unlock(){if(trial.paid)return;const was=trial.on;trial.paid=true;trial.on=false;document.body.classList.remove('trial');if(trial.over)return location.reload();if(was)note('');let u;try{u=localStorage.getItem(LKEY)}catch{}if(u)show(u).catch(()=>{});else drawLogo()}
 /* логотип */
 const PRESET=[['Клуб','magnet','Неон'],['Весілля','sand','Золото'],['Глянець','magnet','Кармін'],['Майбутнє','sand','Океан'],['Романтика','paint','Троянда'],['Вогонь','tiles','Жар'],['Оксамит','paint','Слива'],['Гра','tiles','М’ята'],['Преміум','sand','Чорне золото'],['Вулиця','tiles','Ліс і лайм'],['Казка','paint','Нічне небо'],['Диско','tiles','Слива']]
-const st={size:55,pos:'mid',glow:true,white:false,pal:'Неон',scene:'magnet',own:null,autoPal:false}
+const st={size:55,pos:'mid',glow:true,white:false,pal:'Неон',scene:'magnet',own:null,autoPal:false,noQr:false}
 const KEY='fh-ekran-2',LKEY='fh-logo';try{Object.assign(st,JSON.parse(localStorage.getItem(KEY))||{})}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}}
 const lg=$('#logo'),im=$('#logo img');let ratio=1
@@ -143,8 +143,11 @@ $('#file').onchange=e=>{const f=e.target.files[0];if(!f||locked('Своє від
 $('[data-src=mic]').onclick=()=>useStream(()=>navigator.mediaDevices.getUserMedia({audio:FILT}),'mic','Слухаю музику в залі через мікрофон.')
 $('[data-src=tab]').onclick=()=>useStream(()=>navigator.mediaDevices.getDisplayMedia({video:true,audio:{...FILT,suppressLocalAudioPlayback:false},systemAudio:'include'}),'tab','Беру звук напряму з комп’ютера.')
 $('[data-src=demo]').onclick=()=>{if(demo){stopSrc();mark('');say('Демо вимкнено.')}else playDemo()}
-const mode={big:false,final:false},setMode=()=>{document.body.classList.toggle('big',mode.big||mode.final);$('#big').setAttribute('aria-pressed',mode.big);$('#final').setAttribute('aria-pressed',mode.final);caption()}
+const mode={big:false,final:false},setMode=()=>{document.body.classList.toggle('big',mode.big||mode.final);$('#big').setAttribute('aria-pressed',mode.big);$('#final').setAttribute('aria-pressed',mode.final);document.body.classList.toggle('noqr',st.noQr&&!mode.big&&!mode.final);$('#hideqr').textContent=st.noQr?'Показати QR':'Сховати QR';$('#hideqr').setAttribute('aria-pressed',!!st.noQr);caption()}
 $('#big').onclick=()=>{mode.big=!mode.big;setMode()};$('#final').onclick=()=>{mode.final=!mode.final;setMode()}
+/* сховати QR: лишається тільки заставка. Клавіша Q робить те саме й не показує налаштувань на екрані; «Великий QR» і «Фінал» показують код навіть коли він схований */
+const toggleQr=()=>{st.noQr=!st.noQr;save();setMode()};$('#hideqr').onclick=toggleQr
+addEventListener('keydown',e=>{if(e.code!=='KeyQ'||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;e.stopImmediatePropagation();toggleQr()})
 /* зв'язок із сайтом: код QR, чи йде вечір, присвята на екран */
 const live={on:false,code:''};let misses=0,qrUrl='',shownAt=0,hideT
 function drawQr(url){if(url===qrUrl)return;qrUrl=url;const q=window.qrcode(0,'M');q.addData(url);q.make();$('#qr').innerHTML=q.createSvgTag({cellSize:8,margin:16,scalable:true})}
@@ -157,7 +160,7 @@ async function awake(){try{if(!document.hidden)await navigator.wakeLock?.request
 async function poll(){try{const res=await fetch('/api/dj/mine/screen',{credentials:'same-origin'}),d=await res.json().catch(()=>({}));if(res.ok){unlock();Object.assign(live,d);drawQr(`${location.origin}/q/${d.code}`);caption();dedication(d.shown);playing(d.playing);note('')}else if(res.status===401||res.status===403){/* вхід міг закінчитися посеред вечора: оплачений екран не чіпаємо, доки сервер не скаже, що доступу немає */
  if(!trial.paid||d.code==='payment'){trial.paid=false;await askTrial();drawQr(location.origin);caption();playing(null)}else note('Вхід закінчився: нові присвяти не приходять.','Увійти','/#account')}else throw 0}catch{/* немає зв'язку: оплачений екран показує останній стан, новий чекає на відповідь і вмикає пробний режим */if(!trial.paid&&++misses>3)askTrial()}if(!trial.over)setTimeout(poll,document.hidden?8000:trial.on?15000:2500)}
 const note=(t,a='',u='/#dj')=>{const n=$('#note'),l=n.querySelector('a');n.hidden=!t;n.querySelector('span').textContent=t;l.textContent=a;l.href=u}
-drawQr(location.origin);caption();poll()
+drawQr(location.origin);setMode();poll()
 $('#fs').onclick=()=>locked('Повний екран')?0:document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>say('На цьому пристрої повний екран недоступний.'))
 let hide;const wake=()=>{document.body.classList.remove('idle');clearTimeout(hide);hide=setTimeout(()=>{if(!$('#panel').matches(':hover')&&!(trial.on&&innerWidth>=1000))document.body.classList.add('idle')},src||demo?3500:7000)};['pointermove','pointerdown','keydown'].forEach(e=>addEventListener(e,wake));wake()
 if(st.own){const x=st.autoPal;own(st.own);st.autoPal=x}{const p=JSON.parse((()=>{try{return localStorage.getItem(KEY)}catch{}})()||'{}').pal;st.pal=PAL[p]?p:'Неон'}setPal(st.pal);if(NAME[st.scene])scene=shown=st.scene;else st.scene=scene;drawLogo();sync();if(gl)requestAnimationFrame(frame)
