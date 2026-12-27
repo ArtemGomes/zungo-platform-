@@ -14,7 +14,8 @@ async function seed() {
     for (const game of games) {
       await prisma.game.upsert({
         where: { slug: game.id },
-        update: {},
+        // Назва й опис живуть у games.json: без цього сайт показував би тексти з першого запуску гри.
+        update: { name: game.name, description: game.description },
         create: {
           slug: game.id,
           name: game.name,

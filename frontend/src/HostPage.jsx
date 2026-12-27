@@ -12,8 +12,6 @@ const samplePage = {
   slug: SAMPLE, name: 'Ведуча Олена Коваль', phone: '+380 00 000 00 00', telegram: 'your_nick', instagram: '', hiddenGames: [],
   about: 'Весілля, корпоративи та ювілеї. Залучаю весь зал: навіть тих, хто зазвичай сидить за столом.',
 }
-// У каталозі опис цієї гри загальний, а замовнику треба зрозуміти суть.
-const clientText = { 'who-among-us': 'Кожен пише про себе один факт. На екрані з’являється чийсь факт і чотири імені, а зал вгадує, чий він.', 'loud-races': 'Гості кричать у свої телефони: чим голосніше, тим швидше мчить їхній гонщик на великому екрані.' }
 const cover = (id) => `/games/${id}/cover.jpg`
 const steps = [
   ['Великий екран', 'Гра йде на телевізорі, проєкторі чи ноутбуці ведучого.'],
@@ -93,7 +91,7 @@ function OfferView({ page, games, inert = false, onDemo, busy, notes = {}, headi
             <img src={cover(g.id)} alt="" loading="lazy" width="640" height="360" />
             <div>
               <h3>{g.name}</h3>
-              <p>{clientText[g.id] || g.description}</p>
+              <p>{g.description}</p>
               <button type="button" disabled={!onDemo || busy === g.id} onClick={() => onDemo?.(g)}>{busy === g.id ? 'Запускаємо…' : 'Подивитися вживу (5 хв)'}</button>
               {notes[g.id] && <p className="offer-note" role="alert">{notes[g.id]}</p>}
             </div>
