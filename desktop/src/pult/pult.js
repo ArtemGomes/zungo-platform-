@@ -141,7 +141,9 @@ $('ask').onclick = (e) => { if (e.target.value) $('ask').close(e.target.value); 
 
 // V лише виводить. Гру запускає тільки кнопка: зайве натискання V не має почати оплачений день.
 const takeByKey = () => { if (!isGame(prev) || runs.has(prev)) return take(); $('take').classList.remove('nudge'); void $('take').offsetWidth; $('take').classList.add('nudge'); };
-const KEYS = { KeyV: takeByKey, KeyB: toggleBlack, KeyL: toggleSplash, KeyM: toggleMute };
+// QR-код на екрані діджея: та сама кнопка сторінки, що й у вкладці «Музика й QR».
+const toggleQr = async () => { const r = runs.get('dj'); if (!r || (live !== 'dj' && prev !== 'dj')) return; await r.host.executeJavaScript("document.querySelector('#hideqr')?.click();0").catch(() => {}); lookAtDj(); };
+const KEYS = { KeyV: takeByKey, KeyB: toggleBlack, KeyL: toggleSplash, KeyM: toggleMute, KeyQ: toggleQr };
 // 1 вибирає заставку, а повторно — наступну сцену ведучого; 2–9 і 0 (десята) — решта сцен за порядком у FIXED.
 function pickByDigit(n) {
   if (n > 1) return select(FIXED[n - 2][0]);

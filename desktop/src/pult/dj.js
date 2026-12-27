@@ -8,7 +8,7 @@ window.DJ = (function () {
     const list = (s) => [...document.querySelectorAll(s)].map((b) => ({ t: b.textContent.trim(), on: on(b), bg: b.style.backgroundImage || b.querySelector('i')?.style.backgroundImage || '' }));
     if (!q('#panel')) return null;
     const a = q('#note a');
-    return { presets: list('#presets button'), scenes: list('#scenes button'), pals: list('#pals button'), pos: list('#pos button'), look: list('#look button'), src: list('[data-src]'), mode: list('#big,#final'),
+    return { presets: list('#presets button'), scenes: list('#scenes button'), pals: list('#pals button'), pos: list('#pos button'), look: list('#look button'), src: list('[data-src]'), mode: list('#hideqr,#big,#final').map((b) => (/ QR$/.test(b.t) && b.t !== 'Великий QR' ? { ...b, t: 'Сховати QR (Q)' } : b)),
       own: [1, 2, 3].map((i) => q('#own' + i).value), logo: !q('#haslogo').hidden, size: Number(q('#size').value), msg: q('#msg').textContent,
       note: q('#note').hidden ? '' : q('#note span').textContent, link: q('#note').hidden || !a.textContent ? null : [a.textContent, a.getAttribute('href')], trial: document.body.classList.contains('trial'), over: !q('#end').hidden };
   })()`;
@@ -49,7 +49,7 @@ window.DJ = (function () {
         s.logo && chips('pos', 'Де стоїть', s.pos, '#pos button'), s.logo && chips('look', 'Вигляд', s.look, '#look button'),
         /логотип|файл/i.test(s.msg) && { id: 'msg', data: s.msg, build: () => h('p', 'hint', s.msg) }] },
       { id: 'snd', name: 'Музика й QR', blocks: [...about, chips('src', 'Під яку музику рухається фон', s.src, '[data-src]'),
-        { id: 'msg', data: s.msg, build: () => h('p', 'hint', say(s.msg)) }, chips('mode', 'QR-код для гостей', s.mode, '#big,#final')] },
+        { id: 'msg', data: s.msg, build: () => h('p', 'hint', say(s.msg)) }, chips('mode', 'QR-код для гостей', s.mode, '#hideqr,#big,#final')] },
     ] };
   }
   return { LOOK, tidy, view };
