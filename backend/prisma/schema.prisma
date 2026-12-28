@@ -689,3 +689,32 @@ model GameTransfer {
 
   @@id([room, part])
 }
+
+enum FinanceEntryKind {
+  INCOME
+  EXPENSE
+}
+
+// Фінанси в адмінці: доходи поза сайтом і витрати, які адміністратор записує сам. Оплати на сайті беремо з Payment.
+model FinanceEntry {
+  id        String           @id @default(cuid())
+  kind      FinanceEntryKind
+  category  String
+  title     String
+  amountKop Int
+  taxed     Boolean          @default(false) // лише для доходу: чи платить з нього податок ФОП
+  date      DateTime         @db.Date
+  createdAt DateTime         @default(now())
+
+  @@index([date])
+}
+
+// Відсотки платіжного сервісу й ФОП, у сотих частках відсотка (1 % = 100). Діють з fromDate до наступного запису,
+// тож нова ставка не змінює вже порахованих місяців.
+model FinanceRate {
+  id         String   @id @default(cuid())
+  fromDate   DateTime @unique @db.Date
+  serviceBps Int
+  taxBps     Int
+  createdAt  DateTime @default(now())
+}

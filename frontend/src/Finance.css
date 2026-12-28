@@ -1,0 +1,47 @@
+/* Вкладка «Фінанси» в адмінці */
+.fin-views { margin: 18px 0 0; }
+.fin-period { display: flex; align-items: center; gap: 12px; margin: 22px 0 14px; color: #d2cce2; font-size: 15px; }
+.fin-period select { min-height: 44px; padding: 0 12px; border: 1px solid #403953; border-radius: 10px; background: #151522; color: #fff; font: inherit; font-size: 16px; color-scheme: dark; }
+.fin-period select:focus-visible, .fin-sum input:focus-visible { outline: 2px solid #b696ff; outline-offset: 2px; }
+
+.fin-sum { list-style: none; margin: 14px 0; padding: 4px 18px; border: 1px solid #302e42; border-radius: 14px; background: #171528; }
+.fin-sum li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 0; color: #d8d5e8; }
+.fin-sum li + li { border-top: 1px solid #302e42; }
+.fin-sum small { display: block; margin-top: 2px; color: #a5a0ba; font-size: 13px; font-weight: 400; }
+.fin-sum b { flex: none; color: #fff; font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.fin-sum label { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.fin-sum input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: #8054e7; }
+.fin-sum .fin-total { padding: 16px 0; color: #fff; font-weight: 700; }
+.fin-sum .fin-total b { font-size: 26px; letter-spacing: -.02em; }
+.fin-sum .fin-off label, .fin-sum .fin-off b { color: #a5a0ba; font-weight: 400; }
+.fin-sum .fin-off b { font-size: 14px; }
+.fin-sum b.fin-plus, .fin-money b.fin-plus { color: #8fe0b0; }
+.fin-sum b.fin-minus { color: #ffb0bb; }
+.fin-warn { max-width: 75ch; margin: 0 0 14px; padding: 10px 14px; border: 1px solid #6b5427; border-radius: 10px; background: #2e2618; color: #ffd98a; font-size: 14px; line-height: 1.5; }
+
+.fin-form { margin-top: 12px; }
+.promo-fields.fin-form { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.fin-form .fin-check { display: flex; align-items: center; gap: 10px; font-size: 15px; cursor: pointer; }
+.promo-fields .fin-check input { flex: none; width: 18px; min-height: 0; height: 18px; accent-color: #8054e7; }
+
+.fin-filters { margin: 12px 0; }
+.fin-list { list-style: none; margin: 0; padding: 0 18px; border: 1px solid #302e42; border-radius: 14px; background: #171528; }
+.fin-list li { display: flex; justify-content: space-between; gap: 16px; padding: 13px 0; }
+.fin-list li + li { border-top: 1px solid #302e42; }
+.fin-list li > div { display: grid; gap: 3px; align-content: start; justify-items: start; min-width: 0; overflow-wrap: anywhere; }
+.fin-list span, .fin-list a { color: #b6b2ca; font-size: 14px; }
+.fin-list a { color: #cbb6ff; }
+.fin-list span.admin-ok { color: #8fe0b0; }
+.fin-list .text-button { margin-top: 2px; font-size: 14px; }
+.fin-list li > .fin-money { flex: none; max-width: 46%; justify-items: end; text-align: right; font-variant-numeric: tabular-nums; }
+.fin-money b { font-size: 17px; font-weight: 650; }
+.fin-refunded strong { color: #b6b2ca; font-weight: 500; }
+.fin-money b.fin-void { color: #b6b2ca; font-weight: 500; text-decoration: line-through; }
+.fin-more { margin-top: 14px; }
+
+.fin-scroll { overflow-x: auto; }
+.fin-table { font-variant-numeric: tabular-nums; }
+.fin-table th { color: #a5a0ba; }
+.fin-table :is(th, td):not(:first-child) { text-align: right; }
+.fin-table td { white-space: nowrap; }
+.fin-table .text-button { margin: 0; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
