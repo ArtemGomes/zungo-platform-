@@ -33,9 +33,12 @@ function heroContent(t, lang, user, authPending) {
   return { title, lead: s.noneUsed[1], primary }
 }
 
-function JoinDemo({ t, lang }) {
+function JoinDemo({ t, lang, user }) {
   const j = t.join
   const [picked, setPicked] = useState(null)
+  // Хто вже увійшов, того ведемо до ігор або до тарифів, а не на сторінку входу.
+  const demo = user?.access?.demo
+  const next = !user ? ['#account', j.tryDemo] : hasPaidAccess(user) ? ['#games', t.btn.play] : demo?.available || demo?.active ? ['#games', j.tryDemo] : ['#tariffs', t.btn.tariffs]
   const letters = lang === 'en' ? ['A', 'B', 'C', 'D'] : ['А', 'Б', 'В', 'Г']
   return (
     <div className="duo">
@@ -45,7 +48,7 @@ function JoinDemo({ t, lang }) {
         {picked === null ? <p className="mock-waiting">{j.waiting}</p> : (
           <div className="res">
             <p className="mock-result">{picked === j.correctIdx ? j.correctMsg : j.wrongMsg(`${letters[j.correctIdx]}, ${j.options[j.correctIdx]}`)}</p>
-            <a className="gold-button" href="#account">{j.tryDemo}</a>
+            <a className="gold-button" href={next[0]}>{next[1]}</a>
           </div>
         )}
       </div>
@@ -128,7 +131,7 @@ export function Home({ lang, user, authPending, games, catalogStatus, onRetry, p
           </div>
           <div>
             <p className="try-label">{t.join.tryLabel}</p>
-            <JoinDemo t={t} lang={lang} />
+            <JoinDemo t={t} lang={lang} user={user} />
           </div>
         </div>
       </section>

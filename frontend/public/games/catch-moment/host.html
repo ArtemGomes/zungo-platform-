@@ -128,6 +128,7 @@ body:has(#drawer.full.open) #fhBarTog{display:none}
 .full .scols{grid-template-columns:minmax(230px,1fr) minmax(0,2fr) minmax(250px,1fr);gap:clamp(24px,3vw,56px);flex:1;align-content:start}
 .full .sfoot{margin:28px calc(-1*clamp(20px,4vw,72px)) 0;padding:16px clamp(20px,4vw,72px)}.full .sfoot .go{flex:none;font-size:20px}
 @media (max-width:1000px){.full .scols{grid-template-columns:1fr}}
+@media (max-width:600px){.sfoot{flex-direction:column;align-items:stretch;gap:8px;text-align:center}}
 #toast{position:fixed;left:50%;top:3vh;transform:translateX(-50%);background:#1b2150;border:1px solid var(--flash);padding:.5em 1.2em;border-radius:99px;z-index:30;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.on{opacity:1}
 </style>

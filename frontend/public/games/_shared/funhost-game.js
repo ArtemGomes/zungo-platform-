@@ -117,7 +117,7 @@
     }, true);
     // Гра йде на іншому комп'ютері: перенести її сюди можна лише свідомим натисканням.
     gate.querySelector('#fh-take').addEventListener('click', function (e) { e.preventDefault(); gate.hidden = true; noReconnect = false; takeover = true; connect(); });
-    var demo = el('<div id="fh-demo" hidden></div>'), status = el('<div id="fh-status">з’єднання…</div>');
+    var demo = el('<div id="fh-demo" hidden></div>'), status = el('<div id="fh-status"></div>');
     document.body.append(gate, demo, status);
     var homeBtn = document.getElementById('bHome'); if (demoSlug && homeBtn) homeBtn.textContent = '← До всіх ігор';
     if (demoSlug) document.querySelectorAll('a[href="/"]').forEach(function (a) { if (a.id !== 'fh-setup') { a.href = home; a.textContent = '← До всіх ігор'; } });
@@ -162,6 +162,7 @@
     function connect() {
       var old = ws, me = ws = new WebSocket(WS(game));
       alive.wait();
+      if (!status.textContent) status.textContent = 'з’єднання…'; // manual: поки гру не обрали, з'єднуватись нема з чим
       if (old) try { old.close(); } catch (e) { /* ignore */ }
       ws.onopen = function () {
         if (me !== ws) return;

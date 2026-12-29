@@ -5,6 +5,7 @@ import { PartnersPanel } from './Referrals'
 import { PromosPanel } from './Promo'
 import { NewsPanel } from './News'
 import { GamesPanel } from './Games'
+import { FinancePanel } from './Finance'
 import './Channel.css'
 
 const kinds = [['DAY', 'День'], ['WEEK', 'Тиждень'], ['MONTH', 'Місяць']]
@@ -256,6 +257,7 @@ export function AdminPage() {
       <div className="filters admin-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === 'access'} aria-pressed={tab === 'access'} onClick={() => setTab('access')}>Доступ</button>
         <button type="button" role="tab" aria-selected={tab === 'stats'} aria-pressed={tab === 'stats'} onClick={() => setTab('stats')}>Статистика</button>
+        <button type="button" role="tab" aria-selected={tab === 'finance'} aria-pressed={tab === 'finance'} onClick={() => setTab('finance')}>Фінанси</button>
         <button type="button" role="tab" aria-selected={tab === 'games'} aria-pressed={tab === 'games'} onClick={() => setTab('games')}>Ігри</button>
         <button type="button" role="tab" aria-selected={tab === 'partners'} aria-pressed={tab === 'partners'} onClick={() => setTab('partners')}>Партнери</button>
         <button type="button" role="tab" aria-selected={tab === 'promos'} aria-pressed={tab === 'promos'} onClick={() => setTab('promos')}>Промокоди</button>
@@ -264,7 +266,7 @@ export function AdminPage() {
         <button type="button" role="tab" aria-selected={tab === 'theme'} aria-pressed={tab === 'theme'} onClick={() => setTab('theme')}>Тема сайту</button>
         <button type="button" role="tab" aria-selected={tab === 'channel'} aria-pressed={tab === 'channel'} onClick={() => setTab('channel')}>Телеграм-канали</button>
       </div>
-      {tab === 'channel' ? <ChannelPanel /> : tab === 'partners' ? <PartnersPanel /> : tab === 'promos' ? <PromosPanel /> : tab === 'news' ? <NewsPanel /> : tab === 'games' ? <GamesPanel titles={GAME_TITLES} /> : tab === 'server' ? <><h1>Сервер</h1><MonitorPanel /></> : tab === 'theme' ? <SiteThemePanel /> : tab === 'stats' ? <><h1>Статистика</h1><StatsPanel /></> : <>
+      {tab === 'channel' ? <ChannelPanel /> : tab === 'finance' ? <FinancePanel /> : tab === 'partners' ? <PartnersPanel /> : tab === 'promos' ? <PromosPanel /> : tab === 'news' ? <NewsPanel /> : tab === 'games' ? <GamesPanel titles={GAME_TITLES} /> : tab === 'server' ? <><h1>Сервер</h1><MonitorPanel /></> : tab === 'theme' ? <SiteThemePanel /> : tab === 'stats' ? <><h1>Статистика</h1><StatsPanel /></> : <>
       <h1>Доступ користувачів</h1>
       <p className="page-intro">Знайдіть акаунт за поштою й видайте доступ після оплати. «День» починається з першого запуску гри.</p>
       <form className="admin-search" onSubmit={(event) => { event.preventDefault(); load() }}>

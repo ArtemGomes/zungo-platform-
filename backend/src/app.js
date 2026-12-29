@@ -28,6 +28,7 @@ const { createDjFiles } = require("./lib/djFiles");
 const { createPartnerNews } = require("./lib/partnerNews");
 const { createReferralsRouter } = require("./routes/referrals");
 const { createPromosAdminRouter } = require("./routes/promos");
+const { createFinanceRouter } = require("./routes/finance");
 const { createNewsRouter, createNewsAdminRouter } = require("./routes/news");
 const { createHostPagesRouter } = require("./routes/hostPages");
 const { findPublicPage, withMeta, replaceMeta, SAMPLE_SLUG } = require("./lib/hostPage");
@@ -175,6 +176,7 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
   app.use("/api/news", createNewsRouter({ prisma, jwtSecret }));
   app.use("/api/admin/news", createNewsAdminRouter({ prisma, jwtSecret, admins }));
   app.use("/api/admin/promos", createPromosAdminRouter({ prisma, jwtSecret, admins }));
+  app.use("/api/admin/finance", createFinanceRouter({ prisma, jwtSecret, admins }));
   app.use("/api/admin", createAdminRouter({ prisma, jwtSecret, admins, monitor, gameHub: gameHubProxy }));
   const tg = createTelegramRouter({ prisma, jwtSecret, bot, botToken: telegramToken, gameHub: gameHubProxy, frontendUrl, webhookSecret: telegramWebhookSecret, admins, channels: Object.values(channels) });
   app.use("/api/telegram", tg.router);
@@ -219,6 +221,12 @@ function createApp({ prisma, mailer, jwtSecret, frontendUrl, isProduction = fals
       res.status(page || req.params.slug === SAMPLE_SLUG ? 200 : 404).set("Cache-Control", "no-cache").type("html").send(page ? withMeta(html, page, frontendUrl) : replaceMeta(html, "<title>Event Space — Ігрова платформа</title>"));
     });
   }
+
+  // Помилка в адресі: замість службового «Cannot GET» людина бачить пояснення й дорогу на сайт.
+  app.use((req, res, next) => {
+    if (req.method !== "GET" || !String(req.get("accept")).includes("text/html")) return next();
+    res.status(404).set("Cache-Control", "no-cache").type("html").send('<!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Сторінку не знайдено — Event Space</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#10101c;color:#fff;font:18px/1.6 system-ui,sans-serif"><main style="max-width:460px;padding:24px;text-align:center"><h1 style="font-size:28px;margin:0 0 12px">Сторінку не знайдено</h1><p>Перевірте адресу або почніть із головної.</p><p><a style="color:#cbb6ff" href="/">На сайт Event Space</a></p><p><a style="color:#cbb6ff" href="/#join">Ввести код гри</a></p></main></body></html>');
+  });
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {

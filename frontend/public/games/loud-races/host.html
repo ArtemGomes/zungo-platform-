@@ -98,6 +98,13 @@ body[data-theme=newyear]::before{content:"";position:fixed;left:0;top:-400px;wid
 /* екран для гостей: лише гра */
 .fh-show .tools,.fh-show #bAgain,.fh-show .chip .x{display:none}
 .fh-show body:not([data-phase=lobby]) #track{margin-bottom:0}
+/* ведучий відкрив гру на телефоні: лобі стовпчиком, кнопки в кілька рядів */
+@media (max-width:700px) and (orientation:portrait){
+  .tools{flex-wrap:wrap;justify-content:center;width:96vw;gap:6px}
+  body[data-phase=lobby] #lobby{flex-direction:column;justify-content:flex-start;gap:2vh;overflow:auto;padding-bottom:150px}
+  .steps{max-width:none}.steps small{display:none}.roster{flex:none;max-width:none;width:100%;padding-top:0}#qr svg{width:56vw;height:56vw}
+  body:not([data-phase=lobby]) #track{margin-bottom:150px}
+}
 @media (prefers-reduced-motion:reduce){.lane .car{transition:none}body[data-theme=newyear]::before{animation:none}}
 </style>
 </head>
