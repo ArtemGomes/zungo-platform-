@@ -1,0 +1,81 @@
+name: Збірка застосунку
+
+# Збирає версії для Windows і Mac, коли в запиті на злиття змінився застосунок, або вручну
+# (Actions → Збірка застосунку → Run workflow). Готові файли лежать унизу сторінки запуску, у розділі Artifacts.
+on:
+  pull_request:
+    paths: ["desktop/**", ".github/workflows/desktop.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npm run dist:win
+      - name: Застосунок запускається
+        shell: pwsh
+        run: |
+          Start-Process "dist/win-unpacked/Event Space.exe"
+          Start-Sleep 15
+          $titles = (Get-Process "Event Space" -ErrorAction Stop | Where-Object MainWindowTitle).MainWindowTitle
+          Write-Host "Вікно: $titles"
+          if (-not $titles) { exit 1 }
+          Stop-Process -Name "Event Space" -Force
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Event-Space-Windows
+          path: desktop/dist/Event-Space-Setup.exe
+          if-no-files-found: error
+
+  mac:
+    name: Mac
+    runs-on: macos-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npm run dist:mac
+        env:
+          # Без цього electron-builder не підписує збірки із запитів на злиття, і Mac вважає застосунок пошкодженим.
+          # Підпис тимчасовий (identity "-"), секретів тут немає.
+          CSC_FOR_PULL_REQUEST: "true"
+      - name: Застосунок запускається
+        run: |
+          APP="dist/mac-arm64/Event Space.app"
+          codesign --verify --deep --strict "$APP"
+          open "$APP"
+          sleep 15
+          pgrep -fl "Event Space.app/Contents/MacOS/Event Space"
+          pkill -f "Event Space.app/Contents/MacOS/Event Space"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Event-Space-Mac
+          path: desktop/dist/*.zip
+          if-no-files-found: error

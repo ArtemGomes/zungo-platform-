@@ -36,7 +36,7 @@ class Claw {
     const free = b.filter(o => o.x > w * .18 && o.x < w * .82 && !b.some(q => q !== o && q.y < o.y && Math.abs(q.x - o.x) < r * 1.2))
     return free[Math.random() * free.length | 0] || b.reduce((a, o) => o.y < a.y ? o : a)
   }
-  spin(n, cb) { this.n = n; this.cb = cb; if (this.win) { this.out = this.win; this.outT = 0 } this.win = null; this.go('move'); this.slip = Math.random() < .4; this.tg = this.target(); this.x0 = this.cx }
+  spin(n, cb) { this.n = n; this.cb = cb; if (this.win) { this.out = this.win; this.outT = 0 } this.win = null; this.go('move'); this.slip = n * 7 % 5 < 2 /* від числа, щоб на ноутбуці й на проєкторі клешня працювала однаково довго */; this.tg = this.target(); this.x0 = this.cx }
   go(m) { this.mode = m; this.mt = 0 }
   capsule(x, y, r, col, a, gap = 0) {
     const g = this.g; g.save(); g.translate(x, y); g.rotate(a)

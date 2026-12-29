@@ -76,6 +76,10 @@ body.dr #tools{left:calc(50% - min(220px,46vw))}
 #bMod.has .n{background:var(--yellow);color:#17140a;animation:pulse 1.2s infinite}
 @keyframes pulse{50%{transform:scale(1.18)}}
 
+/* ---- екран для гостей: лише стіна ---- */
+.fh-show #tools,.fh-show #drawer,.fh-show #setup{display:none}
+.fh-show #stage{padding-bottom:4vh}
+
 /* ---- бокова панель модерації ---- */
 #drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,92vw);background:#12151e;border-left:1px solid var(--line);z-index:45;transform:translateX(105%);transition:transform .25s;display:flex;flex-direction:column;color:#f2f0ea}
 #drawer.open{transform:none}
@@ -254,7 +258,7 @@ function drawRemote() { /* QR пульта малюється, коли відо
 let order = 0; const nodes = new Map();
 function onState(s) {
   window.__rk = s.rk; drawRemote();
-  if (JSON.stringify(s.settings) !== JSON.stringify(settings) && !$('setup').classList.contains('open')) { settings = Object.assign({}, settings, s.settings); store(); applyTheme(); }
+  if (JSON.stringify(s.settings) !== JSON.stringify(settings) && !$('setup').classList.contains('open')) { settings = Object.assign({}, settings, s.settings); if (!FunHost.show) store(); applyTheme(); }
   panel.update(s);
   const n = s.pending.length;
   $('nPend').textContent = n; $('bMod').classList.toggle('has', n > 0);
@@ -303,7 +307,7 @@ addEventListener('keydown', (e) => {
 
 applyTheme();
 let saved = null; try { saved = localStorage.getItem(ROOMKEY); } catch (e) {}
-if (saved) start(); else openSetup(true);
+if (saved || FunHost.show) start(); else openSetup(true);
 </script>
 </body>
 </html>

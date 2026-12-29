@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="uk"><head><meta charset="utf-8"><title>Екран для гостей</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;user-select:none}
+.layer{position:fixed;inset:0;width:100vw;height:100vh;opacity:0;transition:opacity 0ms linear;pointer-events:none;border:0;background:#000}
+webview.layer{display:flex}video.layer{object-fit:cover}
+.layer.on{opacity:1}#black{z-index:1000000}
+</style></head>
+<body><video class="layer" id="dj" muted playsinline></video><div class="layer" id="black"></div>
+<script src="files.js"></script><script src="splash.js"></script><script src="output.js"></script></body></html>
