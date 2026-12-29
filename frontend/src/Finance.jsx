@@ -131,7 +131,7 @@ function Rates({ data, busy, send }) {
   const [from, setFrom] = useState(data.today)
   function submit(event) {
     event.preventDefault()
-    send('/rates', 'POST', { servicePercent: Number(service), taxPercent: Number(tax), from }, `Відсотки збережено, діють з ${day(from)}.`)
+    send('/rates', 'POST', { servicePercent: Number(service), taxPercent: Number(tax), from }, `Відсотки збережено, діють з ${day(from)}`)
   }
   return (
     <>

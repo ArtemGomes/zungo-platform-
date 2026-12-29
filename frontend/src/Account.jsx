@@ -203,13 +203,14 @@ function confirmOnce(token) {
   return confirmRequests.get(token)
 }
 
-export function ConfirmEmailChangePage({ token }) {
+export function ConfirmEmailChangePage({ token, signedIn, onDone }) {
   const [result, setResult] = useState(null)
   useEffect(() => {
     if (!token) return undefined
     let active = true
-    confirmOnce(token).then((response) => { if (active) setResult(response) })
+    confirmOnce(token).then((response) => { if (active) { setResult(response); if (response.ok) onDone() } })
     return () => { active = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
   const state = !token ? { ok: false, data: { error: 'Посилання недійсне' } } : result
   return (
@@ -219,7 +220,7 @@ export function ConfirmEmailChangePage({ token }) {
         <h1>Зміна пошти</h1>
         {!state && <p className="page-intro" role="status">Перевіряємо посилання…</p>}
         {state && <p className={`form-message ${state.ok ? 'success' : 'error'}`} role="status">{state.ok ? state.data.message : state.data.error}</p>}
-        {state && <a className="small-button panel-link" href="#account">{state.ok ? 'Увійти →' : 'До входу →'}</a>}
+        {state && <a className="small-button panel-link" href={signedIn ? '#cabinet' : '#account'}>{signedIn ? 'До кабінету →' : state.ok ? 'Увійти →' : 'До входу →'}</a>}
       </section>
     </main>
   )

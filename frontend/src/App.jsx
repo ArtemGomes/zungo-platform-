@@ -159,9 +159,10 @@ function TelegramLinkForm({ onDone, onLinkChange }) {
   )
 }
 
-function Cabinet({ name, email, access, discount, onNameChange, onAccessChange, onUser, tab }) {
+function Cabinet({ name, email, access, discount, payOnline, onNameChange, onAccessChange, onUser, tab }) {
   const [draft, setDraft] = useState(name)
   const [editing, setEditing] = useState(false)
+  const [nameError, setNameError] = useState('')
   // tab: посилання з бота відкриває «Запрошених», а новина про пульт відкриває привʼязку Telegram.
   const [section, setSection] = useState(tab === 'partner' ? 'partner' : tab === 'telegram' ? 'profile' : 'subscriptions')
   const [form, setForm] = useState(tab === 'telegram' ? 'telegram' : null)
@@ -186,8 +187,8 @@ function Cabinet({ name, email, access, discount, onNameChange, onAccessChange, 
 
   async function saveName(event) {
     event.preventDefault()
-    if (!draft.trim()) return
-    if (await onNameChange(draft.trim())) setEditing(false)
+    if (!draft.trim()) { setNameError('Впишіть ім’я.'); return }
+    if (await onNameChange(draft.trim())) { setEditing(false); setNameError('') } else setNameError('Не вдалося зберегти. Спробуйте ще раз.')
   }
 
   return (
@@ -214,7 +215,8 @@ function Cabinet({ name, email, access, discount, onNameChange, onAccessChange, 
             <form className="name-form" onSubmit={saveName}>
               <input aria-label="Ім’я профілю" value={draft} maxLength={40} onChange={(event) => setDraft(event.target.value)} autoFocus required />
               <button className="small-button" type="submit">Зберегти</button>
-              <button className="small-button" type="button" onClick={() => { setDraft(name); setEditing(false) }}>Скасувати</button>
+              <button className="small-button" type="button" onClick={() => { setDraft(name); setEditing(false); setNameError('') }}>Скасувати</button>
+              {nameError && <p className="form-message error" role="alert">{nameError}</p>}
             </form>
           ) : <h2>{name}</h2>}
           <p>{email}</p>
@@ -245,7 +247,9 @@ function Cabinet({ name, email, access, discount, onNameChange, onAccessChange, 
         ) : (
           <div className="empty-panel">
             <strong>Активного доступу поки немає</strong>
-            <p>Щоб запускати ігри, напишіть нам на <a href="mailto:support@funhost.app">support@funhost.app</a>.</p>
+            {payOnline
+              ? <p>Щоб запускати ігри, оберіть тариф і оплатіть на сайті. Доступ відкриється сам.</p>
+              : <p>Щоб запускати ігри, напишіть нам на <a href="mailto:support@funhost.app">support@funhost.app</a>.</p>}
             <a className="small-button panel-link" href="#tariffs">Переглянути тарифи →</a>
           </div>
         )}
@@ -481,9 +485,9 @@ function App() {
       </header>
       {inCabinet ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
-          : user ? <Cabinet name={user.name || 'Гравець'} email={user.email} access={user.access} discount={user.discount} onNameChange={saveName} onAccessChange={refreshUser} onUser={setUser} key={hashQuery.get('tab')} tab={hashQuery.get('tab')} />
+          : user ? <Cabinet payOnline={payOnline} name={user.name || 'Гравець'} email={user.email} access={user.access} discount={user.discount} onNameChange={saveName} onAccessChange={refreshUser} onUser={setUser} key={hashQuery.get('tab')} tab={hashQuery.get('tab')} />
             : <AccountPage notice="Увійдіть, щоб відкрити особистий кабінет." onAuth={handleAuth} />
-      ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} plan={hashQuery.get('plan')} /> : inConfirmEmail ? <ConfirmEmailChangePage key={hashToken} token={hashToken} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} plan={hashQuery.get('plan')} /> : inQuizzes ? (
+      ) : inVerify ? <VerifyEmailPage key={hashToken} token={hashToken} plan={hashQuery.get('plan')} /> : inConfirmEmail ? <ConfirmEmailChangePage key={hashToken} token={hashToken} signedIn={Boolean(user)} onDone={refreshUser} /> : inReset ? <ResetPasswordPage key={hashToken} token={hashToken} plan={hashQuery.get('plan')} /> : inQuizzes ? (
         authStatus === 'loading' ? <main className="cabinet"><p className="empty" role="status">Завантаження…</p></main>
           : user ? <QuizzesPage /> : <AccountPage notice="Увійдіть, щоб складати вікторини." onAuth={handleAuth} />
       ) : inMyPage ? (

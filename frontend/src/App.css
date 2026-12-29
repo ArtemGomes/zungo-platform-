@@ -406,7 +406,7 @@ nav { align-items: center; }
 .ph-ans { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqw; padding: 2cqw; text-align: center; border-radius: 5cqw; border: .8cqw solid var(--c); background: var(--card); font-weight: 700; font-size: 5cqw; overflow: hidden; word-break: break-word; }
 .ph-ans b { display: grid; place-items: center; width: 11cqw; height: 11cqw; border-radius: 3cqw; background: var(--c); color: #111; font-family: var(--display); font-size: 6cqw; }
 .ph-ans.o1 { --c: var(--o1); } .ph-ans.o2 { --c: var(--o2); } .ph-ans.o3 { --c: var(--o3); } .ph-ans.o4 { --c: var(--o4); }
-@media (max-width: 1180px) { .q-split { grid-template-columns: 1fr; } .q-live { position: static; margin-top: 0; } }
+@media (max-width: 1180px) { .q-split { grid-template-columns: minmax(0, 1fr); } .q-live { position: static; margin-top: 0; } }
 .q-card { margin-top: 18px; padding: 22px; border: 1px solid #302e42; background: #1b1a2a; border-radius: 18px; }
 .q-card h2 { font-size: 22px; margin: 0 0 8px; }
 .q-card h2 small { color: #8f8aa6; font-weight: 400; font-size: 15px; }
@@ -442,7 +442,7 @@ nav { align-items: center; }
 .q-actions { display: flex; gap: 12px; align-items: center; margin: 22px 0 40px; flex-wrap: wrap; }
 .q-actions .primary-button { margin-top: 0; }
 .form-message.ok { color: #7be0a0; }
-@media (max-width: 700px) { .q-options, .theme-picker { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .q-options, .theme-picker { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---- Картки ігор: обкладинка без обрізання, кнопки по одній лінії ---- */
 .game-art.cover-art, .game-art.cover-art:not(.large-art) { height: auto; aspect-ratio: 16 / 9; }
