@@ -95,6 +95,13 @@ body[data-theme=newyear]::before{content:"";position:fixed;left:0;top:-400px;wid
   background-image:radial-gradient(circle,#fff 0 1.8px,transparent 2.8px),radial-gradient(circle,#ffffffcc 0 1.3px,transparent 2.2px),radial-gradient(circle,#fff 0 2.3px,transparent 3.3px);
   background-size:200px 200px,400px 400px,400px 400px;background-position:20px 30px,150px 200px,330px 300px;animation:fhsnow 24s linear infinite}
 @keyframes fhsnow{to{transform:translateY(400px)}}
+/* ведучий відкрив гру на телефоні: лобі стовпчиком, кнопки в кілька рядів */
+@media (max-width:700px) and (orientation:portrait){
+  .tools{flex-wrap:wrap;justify-content:center;width:96vw;gap:6px}
+  body[data-phase=lobby] #lobby{flex-direction:column;justify-content:flex-start;gap:2vh;overflow:auto;padding-bottom:150px}
+  .steps{max-width:none}.steps small{display:none}.roster{flex:none;max-width:none;width:100%;padding-top:0}#qr svg{width:56vw;height:56vw}
+  body:not([data-phase=lobby]) #track{margin-bottom:150px}
+}
 @media (prefers-reduced-motion:reduce){.lane .car{transition:none}body[data-theme=newyear]::before{animation:none}}
 </style>
 </head>

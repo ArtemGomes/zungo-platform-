@@ -47,8 +47,8 @@ async function start(prisma, isProduction = false) {
   const hub = attachGames(server, { jwtSecret: SECRET, frontendUrl: "https://funhost.app", services: { prisma }, canHost: async () => false, onEvent: (e) => events.push(e) });
   await new Promise((r) => server.listen(0, r));
   const port = server.address().port;
-  const call = async (p, { method = "GET", ck, data, ip } = {}) => {
-    const headers = {}; if (ip) headers["x-real-ip"] = ip; if (ck) headers.cookie = ck; if (data) headers["content-type"] = "application/json";
+  const call = async (p, { method = "GET", ck, data, ip, accept } = {}) => {
+    const headers = {}; if (accept) headers.accept = accept; if (ip) headers["x-real-ip"] = ip; if (ck) headers.cookie = ck; if (data) headers["content-type"] = "application/json";
     const res = await fetch(`http://localhost:${port}${p}`, { method, headers, body: data ? JSON.stringify(data) : undefined });
     const text = await res.text(); let json = {}; try { json = JSON.parse(text); } catch { /* html */ }
     return { status: res.status, json, text, cookie: (res.headers.get("set-cookie") || "").split(";")[0] };
@@ -177,4 +177,14 @@ test("preview tags of the main page do not leak into other pages", () => {
   assert.match(out, /<title>Програма свята<\/title>/);
   assert.doesNotMatch(out, /og:|twitter:|name="description"/);
   assert.match(out, /name="viewport"/);
+});
+
+test("a wrong address shows a page with a way back to the site", async () => {
+  const s = await start(fakePrisma());
+  try {
+    const page = await s.call("/nema-takoi", { accept: "text/html" });
+    assert.equal(page.status, 404);
+    assert.match(page.text, /Сторінку не знайдено/); assert.match(page.text, /href="\/"/);
+    assert.equal((await s.call("/api/nema-takoi", { accept: "text/html" })).json.error, "Не знайдено", "API лишається з JSON");
+  } finally { s.close(); }
 });
